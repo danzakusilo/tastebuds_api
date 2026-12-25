@@ -69,7 +69,8 @@ class SecurityConfiguration {
             CorsConfiguration().apply {
                 allowedOrigins = properties.cors.allowedOrigins
                 allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE")
-                allowedHeaders = listOf("Authorization", "Content-Type", "Idempotency-Key", "If-None-Match")
+                allowedHeaders =
+                    listOf("Authorization", "Content-Type", "Idempotency-Key", "If-None-Match", "traceparent", "tracestate")
                 exposedHeaders = listOf("ETag", "Location", "Retry-After")
                 allowCredentials = false
                 maxAge = CORS_MAX_AGE_SECONDS
