@@ -1,7 +1,7 @@
 # Tastebuds API — Master Plan
 
 > Living document. Changes to scope or architecture go through a PR that edits this file.
-> Last revised: 2026-11-21 (D21: Traefik ingress; Phase 1: tasks 008–011, jOOQ codegen before Phase 2, k3d smoke test in
+> Last revised: 2026-12-26 (§6: what a media search answers). 2026-11-21 (D21: Traefik ingress; Phase 1: tasks 008–011, jOOQ codegen before Phase 2, k3d smoke test in
 > CI with the ZAP task). 2026-11-20: Phase 1 anon-session budgets move to Phase 3 with the cost meter. Earlier that day (client UX spec `tastebuds_spec`: D17–D20 added; §3.2 `library` module; §4 stars, library,
 > reactions, picks; §5.5 user links publish at once; §6 client contract, `GET /v1/explore` dropped (no client screen; Discover deals
 > user links only); Phases 3–5; risk register). Previous:
@@ -174,6 +174,7 @@ copies it into OpenAPI.
 
 | Area | Calls | Spec |
 |---|---|---|
+| Media search | `GET /v1/media/search` returns `{items, nextCursor}`: one page of `MediaSummary` (id, kind, title, year, creators, optional cover), best match first; nothing found is a 200 with empty `items` | F01 §6 |
 | Takes | `PUT /v1/me/takes/{mediaId}` `{rating?, text?, spoiler, loggedOn}` (D18); `GET` to prefill; `DELETE` | F01 §6, F07 §4 |
 | Quick match | `POST /v1/matches/quick` (empty body: the session's takes) and `GET /v1/matches/{id}` return a `QuickMatch`: `status` QUICK → REFINING → REFINED or SKIPPED, `fallback`, `picks[]` with tier, explanation, vibe tags and supporter count; the client polls while REFINING (SSE later, D8) | F01 §6 |
 | Me | `GET /v1/me` (summary incl. take count), `PUT /v1/me/visibility` `{PUBLIC \| ANONYMOUS}`, `PUT /v1/me/preferences` | F04 §3.3, F08 §2, F03 §5 |
