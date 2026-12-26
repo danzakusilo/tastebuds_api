@@ -1,7 +1,7 @@
 # Tastebuds API — Master Plan
 
 > Living document. Changes to scope or architecture go through a PR that edits this file.
-> Last revised: 2026-12-26 (§6: what a media search answers). 2026-11-21 (D21: Traefik ingress; Phase 1: tasks 008–011, jOOQ codegen before Phase 2, k3d smoke test in
+> Last revised: 2026-12-26 (§6: what a media search answers; `spoiler` and `loggedOn` of a take are optional). 2026-11-21 (D21: Traefik ingress; Phase 1: tasks 008–011, jOOQ codegen before Phase 2, k3d smoke test in
 > CI with the ZAP task). 2026-11-20: Phase 1 anon-session budgets move to Phase 3 with the cost meter. Earlier that day (client UX spec `tastebuds_spec`: D17–D20 added; §3.2 `library` module; §4 stars, library,
 > reactions, picks; §5.5 user links publish at once; §6 client contract, `GET /v1/explore` dropped (no client screen; Discover deals
 > user links only); Phases 3–5; risk register). Previous:
@@ -109,7 +109,7 @@ Keys = aggregate ID (ordering per entity). Schemas: JSON Schema, versioned, cont
 - **Media**(id, kind ∈ {FILM, TV, ANIME, GAME, BOOK, MUSIC_ALBUM, MUSIC_TRACK, MUSIC_WORK, PODCAST}, title, year, creators[], external_ids{}, description, catalog_vibe)
 - **User**(id, handle, visibility ∈ {PUBLIC, ANONYMOUS}, bio?, preferences, trust_score) — identity lives in `identity`; core holds a projection
 - **AnonSession**(id, expires_at, budget_remaining)
-- **Take**(id, owner(user|anon), media_id, rating? 0.5–5, sentiment −2..+2 (derived from rating), liked_aspects[], disliked_aspects[], text?, spoiler, logged_on, origin ∈ {APP, IMPORT}, extracted_aspects, vibe_vector, extraction_status) — one per owner per media; a take with text is a *review*
+- **Take**(id, owner(user|anon), media_id, rating? 0.5–5, sentiment −2..+2 (derived from rating), liked_aspects[], disliked_aspects[], text?, spoiler, logged_on?, origin ∈ {APP, IMPORT}, extracted_aspects, vibe_vector, extraction_status) — one per owner per media; a take with text is a *review*
 - **VibeLink**(media_a, media_b, score, shared_dims[], source ∈ {COMPUTED, USER}, votes, author?, note?) — user-proposed links ("connections") are first-class content: symmetric, note required, one per author per unordered pair
 - **LinkReaction**(user, vibe_link, reaction ∈ {LIKE, SAVE, PASS}, algo_version) — LIKE is the vote; SAVE and PASS come from the Discover deck and feed ranking
 - **LibraryEntry**(owner, media_id, status ∈ {WANT, IN_PROGRESS, DONE, DROPPED}, source_link_id? | source_take_id? | source_import?, added_at, status_changed_at)
@@ -175,7 +175,7 @@ copies it into OpenAPI.
 | Area | Calls | Spec |
 |---|---|---|
 | Media search | `GET /v1/media/search` returns `{items, nextCursor}`: one page of `MediaSummary` (id, kind, title, year, creators, optional cover), best match first; nothing found is a 200 with empty `items` | F01 §6 |
-| Takes | `PUT /v1/me/takes/{mediaId}` `{rating?, text?, spoiler, loggedOn}` (D18); `GET` to prefill; `DELETE` | F01 §6, F07 §4 |
+| Takes | `PUT /v1/me/takes/{mediaId}` `{rating?, text?, spoiler?, loggedOn?}` (D18): without `spoiler` the take counts as free of spoilers, without `loggedOn` its date is unknown; `GET` to prefill; `DELETE` | F01 §6, F07 §4 |
 | Quick match | `POST /v1/matches/quick` (empty body: the session's takes) and `GET /v1/matches/{id}` return a `QuickMatch`: `status` QUICK → REFINING → REFINED or SKIPPED, `fallback`, `picks[]` with tier, explanation, vibe tags and supporter count; the client polls while REFINING (SSE later, D8) | F01 §6 |
 | Me | `GET /v1/me` (summary incl. take count), `PUT /v1/me/visibility` `{PUBLIC \| ANONYMOUS}`, `PUT /v1/me/preferences` | F04 §3.3, F08 §2, F03 §5 |
 | Feed | `GET /v1/feed?cursor=&types=&kinds=`: items `REVIEW` (a take with text) and `CONNECTION` | F02 §4 |
