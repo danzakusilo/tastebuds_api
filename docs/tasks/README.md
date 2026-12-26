@@ -20,3 +20,4 @@ Every change made by an implementer agent starts as a spec in this folder: `NNN-
 | [013](013-docs-audit-fixes.md) | Documentation fixes from the spec audit (C1–C11): leaked keys and rotation, DNS lookups in forwarded headers, DB default privileges, error gaps | 1 | READY |
 | [014](014-tests-name-the-reason.md) | Tests name the reason: least-privilege SQLSTATE 42501, V2 default privileges, controllers only in the api role (audit D1, D2, D4) | 1 | READY |
 | [015](015-agentic-scripts-hardening.md) | Agentic scope scripts: fail-closed hook (EXIT trap, path checks, stale active-task hint), review-log text that cannot change spec structure, tested git listings | 1 | READY |
+| [016](016-ci-and-test-hygiene.md) | Pin GitHub Actions to commits, Boot security test starter so `@WithMockUser` works, un-ignore `docs/build/` | 1 | READY |
