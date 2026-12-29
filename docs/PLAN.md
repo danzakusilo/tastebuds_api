@@ -175,7 +175,7 @@ copies it into OpenAPI.
 | Area | Calls | Spec |
 |---|---|---|
 | Takes | `PUT /v1/me/takes/{mediaId}` `{rating?, text?, spoiler, loggedOn}` (D18); `GET` to prefill; `DELETE` | F01 §6, F07 §4 |
-| Quick match | `POST /v1/matches/quick` (empty body: the session's takes) and `GET /v1/matches/{id}` return a `QuickMatch`: `status` QUICK → REFINING → REFINED or SKIPPED, `fallback`, `picks[]` with tier, explanation, vibe tags and supporter count; the client polls while REFINING (SSE later, D8) | F01 §6 |
+| Quick match | `POST /v1/matches/quick` `{mediaIds}` (1 to 3; only the session's takes on these media count) and `GET /v1/matches/{id}` return a `QuickMatch`: `status` QUICK → REFINING → REFINED or SKIPPED, `fallback`, `picks[]` with tier, explanation, vibe tags and supporter count; the client polls while REFINING (SSE later, D8) | F01 §6 |
 | Me | `GET /v1/me` (summary incl. take count), `PUT /v1/me/visibility` `{PUBLIC \| ANONYMOUS}`, `PUT /v1/me/preferences` | F04 §3.3, F08 §2, F03 §5 |
 | Feed | `GET /v1/feed?cursor=&types=&kinds=`: items `REVIEW` (a take with text) and `CONNECTION` | F02 §4 |
 | Reviews | `GET /v1/takes/{id}`, `PUT`/`DELETE /v1/takes/{id}/like`, `GET /v1/takes/{id}/comments?cursor=`, `PATCH`/`DELETE /v1/comments/{id}` | F02 §3.4, §4 |
