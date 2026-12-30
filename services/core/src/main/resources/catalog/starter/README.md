@@ -21,6 +21,7 @@ Look through the result kind by kind before you commit it, and change the date a
 
 Another version of the file reaches a database with the next `migrate`. It adds and updates works and never removes one,
 because people's takes may point to it. What it says about a work replaces what was there, also when it leaves something out.
+Only a cover from a source other than Wikidata stays when the file has none.
 Live answers of the sources only add what the file doesn't have.
 
 ## A line

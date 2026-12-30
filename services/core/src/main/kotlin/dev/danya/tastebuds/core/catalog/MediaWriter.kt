@@ -83,8 +83,8 @@ internal class MediaWriter(
 
     /**
      * The starter catalogue was chosen and checked, so it decides about its works alone: a newer file replaces everything,
-     * also with nothing. Its data comes from Wikidata too, so what it leaves out isn't taken from there again. Another
-     * source can fill it in.
+     * also with nothing. Only a cover from another source stays when the file has none. The data of the file comes from
+     * Wikidata too, so what it leaves out isn't taken from there again. Another source can fill it in.
      */
     private fun describe(
         work: Work,
@@ -175,7 +175,11 @@ internal class MediaWriter(
 private fun MediaRecord.replaceWith(media: FoundMedia) {
     year = null
     description = null
-    coverUrl = null
+    // The works of the file have ids of Wikidata, so this is also the source of the file's covers.
+    if (coverSource == ExternalIdType.WIKIDATA.name) {
+        coverUrl = null
+        coverSource = null
+    }
     creators = emptyArray()
     tags = emptyArray()
     correctWith(media)
@@ -188,7 +192,7 @@ private fun MediaRecord.correctWith(media: FoundMedia) {
     searchTitle = storedForm(media.title)
     year = media.year ?: year
     description = descriptionOf(media) ?: description
-    coverUrl = coverOf(media) ?: coverUrl
+    takeCoverOf(media)
     creators = names(media.creators, MAX_CREATORS).ifEmpty { creators }
     tags = names(media.tags, MAX_TAGS).ifEmpty { tags }
 }
@@ -197,7 +201,7 @@ private fun MediaRecord.correctWith(media: FoundMedia) {
 private fun MediaRecord.fillWith(media: FoundMedia) {
     year = year ?: media.year
     description = description ?: descriptionOf(media)
-    coverUrl = coverUrl ?: coverOf(media)
+    if (coverUrl == null) takeCoverOf(media)
     creators = creators.ifEmpty { names(media.creators, MAX_CREATORS) }
     tags = tags.ifEmpty { names(media.tags, MAX_TAGS) }
 }
@@ -218,7 +222,10 @@ private fun titlesOf(media: FoundMedia): Array<String> =
 
 private fun descriptionOf(media: FoundMedia) = media.description?.let { clean(it, LONGEST_DESCRIPTION) }?.ifEmpty { null }
 
-private fun coverOf(media: FoundMedia) = media.coverUrl?.takeIf(HTTPS_ADDRESS::matches)
+private fun MediaRecord.takeCoverOf(media: FoundMedia) {
+    coverUrl = media.coverUrl?.takeIf(HTTPS_ADDRESS::matches) ?: return
+    coverSource = media.id.type.name
+}
 
 private fun names(
     names: List<String>,

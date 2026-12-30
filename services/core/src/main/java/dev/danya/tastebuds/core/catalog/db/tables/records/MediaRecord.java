@@ -130,6 +130,14 @@ public class MediaRecord extends UpdatableRecordImpl<MediaRecord> {
         return (Boolean) get(13);
     }
 
+    public void setCoverSource(String value) {
+        set(14, value);
+    }
+
+    public String getCoverSource() {
+        return (String) get(14);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -147,7 +155,7 @@ public class MediaRecord extends UpdatableRecordImpl<MediaRecord> {
         super(Media.MEDIA);
     }
 
-    public MediaRecord(UUID id, String kind, String title, Integer year, String[] creators, String description, String[] tags, String coverUrl, Integer popularity, String searchTitle, String searchTitles, String searchText, OffsetDateTime createdAt, Boolean isFromStarterCatalog) {
+    public MediaRecord(UUID id, String kind, String title, Integer year, String[] creators, String description, String[] tags, String coverUrl, Integer popularity, String searchTitle, String searchTitles, String searchText, OffsetDateTime createdAt, Boolean isFromStarterCatalog, String coverSource) {
         super(Media.MEDIA);
 
         setId(id);
@@ -164,6 +172,7 @@ public class MediaRecord extends UpdatableRecordImpl<MediaRecord> {
         setSearchText(searchText);
         setCreatedAt(createdAt);
         setIsFromStarterCatalog(isFromStarterCatalog);
+        setCoverSource(coverSource);
         resetTouchedOnNotNull();
     }
 }

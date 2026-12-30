@@ -76,6 +76,8 @@ public class Media extends TableImpl<MediaRecord> {
 
     public final TableField<MediaRecord, Boolean> IS_FROM_STARTER_CATALOG = createField(DSL.name("is_from_starter_catalog"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
 
+    public final TableField<MediaRecord, String> COVER_SOURCE = createField(DSL.name("cover_source"), SQLDataType.CLOB, this, "");
+
     private Media(Name alias, Table<MediaRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
