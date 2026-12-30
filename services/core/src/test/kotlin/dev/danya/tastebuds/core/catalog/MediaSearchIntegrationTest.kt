@@ -208,6 +208,7 @@ class MediaSearchIntegrationTest(
                 .toList()
                 .map { it.path("kind").asString() },
         )
+        waitUntilQuiet()
         assertEquals(setOf("wikidata", "openlibrary"), askedSources())
     }
 

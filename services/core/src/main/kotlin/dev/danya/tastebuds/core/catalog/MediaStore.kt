@@ -17,6 +17,8 @@ import kotlin.concurrent.withLock
 internal class FoundRow(
     val media: MediaSummary,
     val position: SearchPosition,
+    /** One of its titles starts with the text, and many people know it. So it is probably what the search is about. */
+    val isFamousAndFits: Boolean,
 )
 
 /** Our own media in Postgres: what the sources found, one row per work, and which searches they have answered. */
@@ -58,10 +60,19 @@ internal class MediaStore(
                 .limit(MAX_CANDIDATES)
         val candidates = best.union(withThisTitle).asTable(candidate)
         val score = score(candidate, text.normalized)
+        val isFamousAndFits = DSL.field(candidate.POPULARITY.ge(FAMOUS).and(titleStartsWith(candidate, text)))
         val matching =
             database
-                .select(candidate.ID, candidate.KIND, candidate.TITLE, candidate.YEAR, candidate.CREATORS, candidate.COVER_URL, score)
-                .from(candidates)
+                .select(
+                    candidate.ID,
+                    candidate.KIND,
+                    candidate.TITLE,
+                    candidate.YEAR,
+                    candidate.CREATORS,
+                    candidate.COVER_URL,
+                    score,
+                    isFamousAndFits,
+                ).from(candidates)
                 .orderBy(score.desc(), candidate.ID)
         val page = if (after == null) matching.limit(size) else matching.seek(after.score, after.id).limit(size)
         return page.fetch { row ->
@@ -75,6 +86,7 @@ internal class MediaStore(
                     coverUrl = row[candidate.COVER_URL],
                 ),
                 SearchPosition(row[score], row[candidate.ID]),
+                row[isFamousAndFits],
             )
         }
     }
@@ -82,6 +94,14 @@ internal class MediaStore(
     private fun hasWord(word: String): Condition {
         val start = if (isWrittenWithoutSpaces(word)) "%" else "% "
         return MEDIA.SEARCH_TEXT.like(start + escape(word, ESCAPE) + "%", ESCAPE)
+    }
+
+    private fun titleStartsWith(
+        media: Media,
+        text: SearchText,
+    ): Condition {
+        val end = if (text.lastWordMayContinue) "%" else " %"
+        return media.SEARCH_TITLES.like("%| " + escape(text.normalized, ESCAPE) + end, ESCAPE)
     }
 
     /**
@@ -164,6 +184,9 @@ internal class MediaStore(
         private const val MAX_CANDIDATES = 1_000
         private const val ESCAPE = '!'
         const val WRITER_LOCK = 0x6d65646961L // "media"
+
+        /** Works that 14 or more Wikipedia languages cover, or about as many people know. */
+        private const val FAMOUS = 50
         private const val SHOWN_TITLE = 100
         private const val OTHER_TITLE = 80
         private const val START_OF_TITLE = 50

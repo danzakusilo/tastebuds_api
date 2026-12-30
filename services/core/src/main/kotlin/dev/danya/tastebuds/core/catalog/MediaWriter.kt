@@ -156,7 +156,8 @@ private fun MediaRecord.correctWith(media: FoundMedia) {
     description = descriptionOf(media) ?: description
     coverUrl = coverOf(media) ?: coverUrl
     creators = names(media.creators, MAX_CREATORS).ifEmpty { creators }
-    tags = names(media.tags, MAX_TAGS).ifEmpty { tags }
+    // A search gets only the genres from Wikidata. The starter catalogue has more from there.
+    tags = names(media.tags, MAX_TAGS).takeIf { it.size >= tags.size } ?: tags
 }
 
 /** Takes only what is missing. */

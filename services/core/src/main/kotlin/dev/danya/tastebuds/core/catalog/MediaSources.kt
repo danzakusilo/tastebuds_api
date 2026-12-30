@@ -37,8 +37,8 @@ internal class SearchCaller(
 )
 
 /**
- * Asks the sources and stores what they find. A search waits [timeout] at most. A source that needs longer gets
- * [LONGEST_ANSWER], and what it says is stored for the next search.
+ * Asks the sources and stores what they find. A search waits for them for [timeout] at most, or not at all. A source may
+ * take [LONGEST_ANSWER], and what it says then is there for the next search.
  */
 internal class MediaSources(
     private val sources: List<MediaSource>,
@@ -49,16 +49,40 @@ internal class MediaSources(
 ) : AutoCloseable {
     private val threads = Executors.newVirtualThreadPerTaskExecutor()
 
-    /** What became of asking: the answers that are [there], and those that can still come until the [deadline]. */
+    /** The requests to one [source]: the [first], and then the [rest]. */
+    class Running(
+        val source: MediaSource,
+        val first: Future<SourceAnswer>,
+        val rest: Future<List<SourceAnswer>>,
+    )
+
+    /**
+     * What became of asking: the answers that are [there], and requests that are [running]. These go on and store what they
+     * find, whether somebody waits for them or not. Waiting ends at the [deadline].
+     */
     inner class Asked(
         private val there: List<SourceAnswer>,
-        private val toCome: List<Future<List<SourceAnswer>>> = emptyList(),
-        private val deadline: Long = 0,
+        private val running: List<Running>,
+        private val deadline: Long,
     ) {
+        private val first by lazy {
+            running.map { it.first.getUntil(deadline, late = TOO_LATE).also { answer -> report(it.source, answer) } }
+        }
+
+        /** Waits for the first request to each source. */
+        fun waitForFirst() {
+            first
+        }
+
         /** One answer for each request that this search needs, now or from memory. */
-        fun waitForAll(): List<SourceAnswer> = there + toCome.flatMap { it.getUntil(deadline, late = listOf(TOO_LATE)) }
+        fun waitForAll(): List<SourceAnswer> {
+            // A request that had no turn is tried again with the rest, so that is where its answer comes from.
+            val answers = there + first.filter { it.outcome != SourceOutcome.BUSY }
+            return answers + running.flatMap { it.rest.getUntil(deadline, late = listOf(TOO_LATE)) }
+        }
     }
 
+    /** Sends the requests and doesn't wait for them. */
     fun ask(
         text: SearchText,
         kinds: Set<MediaKind>,
@@ -71,11 +95,11 @@ internal class MediaSources(
         remembered.zip(fromMemory).forEach { (request, answer) -> report(request.source, answer) }
         val refusal = if (open.isEmpty()) null else refusalOf(caller)
         return when {
-            open.isEmpty() -> Asked(fromMemory)
-            refusal == null -> askOpen(open, text, caller, fromMemory, deadline)
+            open.isEmpty() -> Asked(fromMemory, emptyList(), deadline)
+            refusal == null -> Asked(fromMemory, run(open, text, caller), deadline)
             else -> {
                 open.forEach { report(it.source, refusal) }
-                Asked(fromMemory + refusal)
+                Asked(fromMemory + refusal, emptyList(), deadline)
             }
         }
     }
@@ -110,32 +134,24 @@ internal class MediaSources(
         return RequestLimit(searches * source.requestsPerSearch, MINUTE)
     }
 
-    private fun askOpen(
-        open: List<SourceRequest>,
+    private fun run(
+        requests: List<SourceRequest>,
         text: SearchText,
         caller: SearchCaller,
-        fromMemory: List<SourceAnswer>,
-        deadline: Long,
-    ): Asked {
+    ): List<Running> {
         val span = observations.currentObservation
-        val asked =
-            open.groupBy { it.source }.mapValues { (_, itsRequests) ->
-                val first = threads.submit(Callable { askAndStore(itsRequests.first(), text, caller, span, patiently = false) })
-                val rest =
-                    threads.submit(
-                        Callable {
-                            val isOpen = first.get().outcome == SourceOutcome.BUSY
-                            val left = if (isOpen) itsRequests else itsRequests.drop(1)
-                            left.map { askAndStore(it, text, caller, span, patiently = true) }
-                        },
-                    )
-                first to rest
-            }
-        val answers = asked.mapValues { (_, it) -> it.first.getUntil(deadline, late = TOO_LATE) }
-        answers.forEach(::report)
-        // A request that had no turn is tried again with the rest, so that is where its answer comes from.
-        val there = fromMemory + answers.values.filter { it.outcome != SourceOutcome.BUSY }
-        return Asked(there, asked.values.map { it.second }, deadline)
+        return requests.groupBy { it.source }.map { (source, itsRequests) ->
+            val first = threads.submit(Callable { askAndStore(itsRequests.first(), text, caller, span, patiently = false) })
+            val rest =
+                threads.submit(
+                    Callable {
+                        val isOpen = first.get().outcome == SourceOutcome.BUSY
+                        val left = if (isOpen) itsRequests else itsRequests.drop(1)
+                        left.map { askAndStore(it, text, caller, span, patiently = true) }
+                    },
+                )
+            Running(source, first, rest)
+        }
     }
 
     private fun <T> Future<T>.getUntil(

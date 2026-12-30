@@ -1,6 +1,6 @@
 # 020: Well-known works are there before anyone searches
 
-- **Status:** BUILDING
+- **Status:** HANDOFF
 - **Serves:** Phase 2 exit, "an anonymous user searches across kinds", and Phase 3: matching needs media that it can suggest.
 
 ## Why

@@ -162,7 +162,7 @@ internal class Wikidata(
                 title = title,
                 year = year(),
                 creators = creators.mapNotNull(names::get),
-                popularity = popularity(links, FAMOUS),
+                popularity = popularityOf(links),
                 otherIds = idsOfOtherSources().toSet(),
                 otherTitles =
                     entity.values(TITLE) + entity.path("labels").mapNotNull { it.text("value") } +
@@ -222,6 +222,10 @@ internal class Wikidata(
 
     companion object {
         const val REQUESTS_PER_SEARCH = 3
+
+        /** [links] is the number of Wikipedia languages and sister projects that cover a work. */
+        fun popularityOf(links: Int) = popularity(links, FAMOUS)
+
         private val JSON = arrayOf("format" to "json", "formatversion" to "2")
 
         /** The details of a famous work are 10 to 30 KB, and Wikidata sends them slowly at times. */

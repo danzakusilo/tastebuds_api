@@ -20,6 +20,9 @@ internal class CatalogConfiguration {
     fun sourceClient(properties: CatalogProperties) = SourceClient(properties.userAgent)
 
     @Bean
+    fun starterCatalog() = StarterCatalog()
+
+    @Bean
     fun mediaStore(database: DSLContext) = MediaStore(database)
 
     @Bean

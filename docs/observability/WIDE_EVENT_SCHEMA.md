@@ -69,7 +69,8 @@ Never the client address, the session id or the bucket key (personal data).
 | Field | Type | Description |
 |---|---|---|
 | `catalog.results` | int | Items in the page. Absent when the search was refused, or when we have nothing and a source is missing (429 or 503) |
-| `catalog.source.<name>` | string | What became of asking `wikidata`, `anilist`, `open_library` or `musicbrainz`: `answered`; `remembered` (it answered the same search within a day, so it wasn't asked); `busy` (our own limit for it is used up; it is asked again for a few seconds after the search); `over_limit` (this session or address has sent as many searches on to the sources as one person may); `paused` (it refused or failed a moment ago); `refused` (429 or 503); `failed`; `too_late` (it needed longer than `tastebuds.catalog.sources-timeout`; its answer is stored for the next search). For MusicBrainz it says what became of the first of its two requests. Absent for a source that doesn't have the kind or can't search for this text, and on every page after the first |
+| `catalog.waited` | bool | On the first page: whether the search waited for the sources. `false` when we already know a famous work whose title starts with the text. The sources are asked all the same, and only the spans say what became of that |
+| `catalog.source.<name>` | string | What became of asking `wikidata`, `anilist`, `open_library` or `musicbrainz`: `answered`; `remembered` (it answered the same search within a day, so it wasn't asked); `busy` (our own limit for it is used up; it is asked again for a few seconds after the search); `over_limit` (this session or address has sent as many searches on to the sources as one person may); `paused` (it refused or failed a moment ago); `refused` (429 or 503); `failed`; `too_late` (it needed longer than `tastebuds.catalog.sources-timeout`; its answer is stored for the next search). For MusicBrainz it says what became of the first of its two requests. Absent when the search didn't wait for the answer, for a source that doesn't have the kind or can't search for this text, and on every page after the first |
 | `catalog.failure.<name>` | string | With `refused` and `failed`: why, as one of our own short texts (`answered with status 500`, `reported cirrussearch-too-busy-error`) or the type of the exception |
 
 Never the text of the search. Each request to a source is also a span `catalog.source` with the attributes `catalog.source`
@@ -82,6 +83,7 @@ and `catalog.outcome` (and a timer of the same name). It has no address, because
 | `flyway.migrations_executed` | int | Migrations applied by this run (0 when the schema was current); absent when the run failed |
 | `flyway.schema_version` | string | Schema version after the run, e.g. `2`; absent when the run failed or no migration was ever applied |
 | `takes.deleted` | long | Only with `delete_ended_takes`: how many takes this run deleted, 0 when no session had ended. When the run failed, those that it deleted before the failure; absent when it failed before it could delete any |
+| `catalog.starter.works` | int | Works of the starter catalogue that this run added or updated (0 when the database has had this file before); absent when the run failed |
 
 The `migrate` command writes its event to the console only (no OTLP export); read it with `kubectl logs job/<release>-migrate`.
 `<release>` is the chart fullname, as defined in the [chart README](../../deploy/helm/tastebuds-core/README.md).

@@ -55,6 +55,14 @@ is the Gradle project version (`version` in `gradle.properties`, for example `0.
 to the console. In Kubernetes a Helm pre-install/pre-upgrade Job (task 009) runs it before new pods start, and
 api/worker pods set `SPRING_FLYWAY_ENABLED=false`. It fails loudly when `app_rw` is missing (V2) or Flyway is disabled.
 
+### The starter catalogue
+
+After the migrations the same command loads the well-known works that every installation starts with. They are in the
+application, so this needs no internet. All of them are stored or none, and the database remembers which versions of the
+file it has had, so a later run changes nothing until a release brings a new one. A new version adds and updates works and
+never removes one. If a line is broken, the command fails and names it. How the file is made:
+[starter catalogue](../../services/core/src/main/resources/catalog/starter/README.md).
+
 ## Generated classes
 
 The jOOQ classes in `services/core/src/main/java` are generated from the migrations and committed, so that compiling

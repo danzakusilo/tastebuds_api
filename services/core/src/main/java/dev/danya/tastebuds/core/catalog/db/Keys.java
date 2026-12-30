@@ -8,10 +8,12 @@ import dev.danya.tastebuds.core.catalog.db.tables.AnsweredSearch;
 import dev.danya.tastebuds.core.catalog.db.tables.Media;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaEntry;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaMention;
+import dev.danya.tastebuds.core.catalog.db.tables.StarterCatalog;
 import dev.danya.tastebuds.core.catalog.db.tables.records.AnsweredSearchRecord;
 import dev.danya.tastebuds.core.catalog.db.tables.records.MediaEntryRecord;
 import dev.danya.tastebuds.core.catalog.db.tables.records.MediaMentionRecord;
 import dev.danya.tastebuds.core.catalog.db.tables.records.MediaRecord;
+import dev.danya.tastebuds.core.catalog.db.tables.records.StarterCatalogRecord;
 
 import org.jooq.ForeignKey;
 import org.jooq.TableField;
@@ -32,6 +34,7 @@ public class Keys {
     public static final UniqueKey<MediaRecord> MEDIA_PKEY = Internal.createUniqueKey(Media.MEDIA, DSL.name("media_pkey"), new TableField[] { Media.MEDIA.ID }, true);
     public static final UniqueKey<MediaEntryRecord> MEDIA_ENTRY_PKEY = Internal.createUniqueKey(MediaEntry.MEDIA_ENTRY, DSL.name("media_entry_pkey"), new TableField[] { MediaEntry.MEDIA_ENTRY.SOURCE, MediaEntry.MEDIA_ENTRY.EXTERNAL_ID }, true);
     public static final UniqueKey<MediaMentionRecord> MEDIA_MENTION_PKEY = Internal.createUniqueKey(MediaMention.MEDIA_MENTION, DSL.name("media_mention_pkey"), new TableField[] { MediaMention.MEDIA_MENTION.SOURCE, MediaMention.MEDIA_MENTION.EXTERNAL_ID, MediaMention.MEDIA_MENTION.MEDIA_ID }, true);
+    public static final UniqueKey<StarterCatalogRecord> STARTER_CATALOG_PKEY = Internal.createUniqueKey(StarterCatalog.STARTER_CATALOG, DSL.name("starter_catalog_pkey"), new TableField[] { StarterCatalog.STARTER_CATALOG.SHA256 }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions

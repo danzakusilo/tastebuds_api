@@ -1,9 +1,10 @@
 package dev.danya.tastebuds.core.catalog
 
+import dev.danya.tastebuds.core.catalog.sources.SourceAnswer
 import dev.danya.tastebuds.observability.WideEvent
 
 /**
- * Searches our database, after asking the sources to fill it. Only the first page of a search asks them. A late answer, or
+ * Searches our database, and asks the sources to fill it. Only the first page of a search asks them. A late answer, or
  * another search, can still add works between two pages. Then an item can come twice, or a new one can be missed.
  */
 internal class MediaSearch(
@@ -32,22 +33,33 @@ internal class MediaSearch(
         )
     }
 
-    /** Waits for the requests that had no turn yet only when there is nothing to show without them. */
+    /**
+     * Asks the sources every time, but waits for them only when we know no famous work with such a title. The requests that
+     * had no turn yet count only when there is nothing to show without them.
+     */
     private fun firstPage(
         text: SearchText,
         kinds: Set<MediaKind>,
         caller: SearchCaller,
     ): List<FoundRow> {
         fun look() = store.search(text, kinds, after = null, PAGE_SIZE + 1)
+        val known = look()
         val asked = sources.ask(text, kinds, caller)
-        val found = look()
-        if (found.isNotEmpty()) return found
-        val answers = asked.waitForAll()
+        val isKnown = known.any { it.isFamousAndFits }
+        WideEvent.current()?.put("catalog.waited", !isKnown)
+        if (isKnown) return known
+        asked.waitForFirst()
         return look().ifEmpty {
-            answers.mapNotNull { it.retryAfter }.maxOrNull()?.let { throw TooManySearches(it) }
-            if (answers.any { !it.isAnswered }) throw SourcesUnavailable()
-            emptyList()
+            val answers = asked.waitForAll()
+            look().ifEmpty { nothingFound(answers) }
         }
+    }
+
+    /** "Nothing found" is only true when every source has said so. */
+    private fun nothingFound(answers: List<SourceAnswer>): List<FoundRow> {
+        answers.mapNotNull { it.retryAfter }.maxOrNull()?.let { throw TooManySearches(it) }
+        if (answers.any { !it.isAnswered }) throw SourcesUnavailable()
+        return emptyList()
     }
 
     private companion object {

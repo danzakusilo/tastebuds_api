@@ -16,8 +16,11 @@ import org.springframework.http.HttpHeaders
 import org.springframework.test.context.ActiveProfiles
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -51,8 +54,12 @@ internal class AskingSourcesTest(
         text: String,
         vararg sources: MediaSource,
         budget: RequestBudget = RequestBudget { _, _ -> BudgetAnswer.Granted },
+        afterwards: () -> Unit = {},
     ) = MediaSources(sources.toList(), store, budget, Duration.ofSeconds(5), ObservationRegistry.NOOP).use {
-        MediaSearch(it, store).search(SearchText(text), setOf(MediaKind.ANIME), null, SearchCaller(UUID.randomUUID(), "ip"))
+        MediaSearch(
+            it,
+            store,
+        ).search(SearchText(text), setOf(MediaKind.ANIME), null, SearchCaller(UUID.randomUUID(), "ip")).also { afterwards() }
     }
 
     @Test
@@ -63,6 +70,36 @@ internal class AskingSourcesTest(
         val page = search("unharmed", broken, fine, Source("odd") { error("unexpected") })
 
         assertEquals(listOf("Unharmed"), page.items.map { it.title })
+    }
+
+    @Test
+    fun `nobody waits for the sources when a famous work has such a title, but their answers are stored`() {
+        fun anime(
+            title: String,
+            popularity: Int,
+        ) = FoundMedia(ExternalId(ExternalIdType.ANILIST, title), MediaKind.ANIME, title, null, emptyList(), popularity)
+        search("clockwork", Source("first") { listOf(anime("Clockwork Lighthouse", popularity = 50), anime("Obscure Lighthouse", 49)) })
+        val asked = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        val slow =
+            Source("slow") {
+                asked.countDown()
+                assertTrue(answer.await(4, TimeUnit.SECONDS), "the search waited for this answer")
+                listOf(anime("Clockwork Lightship", 10))
+            }
+
+        // The threads of the sources are awaited when the search is over, so the latch has to open before that.
+        val page =
+            search("clockwork lighth", slow, broken) {
+                asked.await(4, TimeUnit.SECONDS)
+                answer.countDown()
+            }
+
+        assertEquals(listOf("Clockwork Lighthouse"), page.items.map { it.title })
+        assertEquals(listOf("Clockwork Lightship"), search("clockwork lightship").items.map { it.title })
+        // Of this one nobody can say whether it is meant, so the search waits.
+        val better = Source("better") { listOf(anime("Obscure Lighthouse Keeper", 80)) }
+        assertEquals(listOf("Obscure Lighthouse Keeper", "Obscure Lighthouse"), search("obscure", better).items.map { it.title })
     }
 
     @Test
