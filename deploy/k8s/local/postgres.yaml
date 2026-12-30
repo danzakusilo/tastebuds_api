@@ -1,0 +1,56 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: tastebuds-db
+  namespace: tastebuds
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie   # "standard" images include pgvector
+  enableSuperuserAccess: false
+  storage:
+    size: 2Gi
+  resources:
+    requests: {cpu: 100m, memory: 512Mi}
+    limits: {memory: 1Gi}
+  bootstrap:
+    initdb:
+      database: tastebuds
+      owner: migrator                     # schema owner, not superuser (docs/deploy/DATABASE.md)
+      secret:
+        name: tastebuds-db-migrator       # basic-auth, created by cluster-up.sh
+      postInitApplicationSQL:
+        # pgvector is untrusted: only the superuser may create it, once, before the first migration.
+        # The superuser owns it, so after an image change with a newer pgvector a superuser runs
+        # ALTER EXTENSION vector UPDATE (docs/deploy/LOCAL_CLUSTER.md) before the migrate Job; never a migration.
+        - CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: app-rw
+  namespace: tastebuds
+spec:
+  cluster:
+    name: tastebuds-db
+  name: app_rw
+  comment: Runtime data access in schema core, granted by migration V2. Group role, no login.
+  login: false
+  databaseRoleReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: tastebuds-app
+  namespace: tastebuds
+spec:
+  cluster:
+    name: tastebuds-db
+  name: tastebuds_app
+  comment: Login role of the api and worker pods.
+  login: true
+  inRoles:
+    - app_rw
+  connectionLimit: 40
+  passwordSecret:
+    name: tastebuds-db-app                # basic-auth, created by cluster-up.sh
+  databaseRoleReclaimPolicy: retain

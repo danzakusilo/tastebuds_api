@@ -1,0 +1,47 @@
+# shellcheck shell=bash
+# Source it, never execute it. Pins every tool and every kubectl/helm call to the local cluster: the user's kubeconfig,
+# current context and Helm configuration are never read or changed.
+
+root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)" || return 1
+
+# shellcheck disable=SC2034  # used by the scripts that source this file
+CLUSTER_NAME=tastebuds
+KUBE_CONTEXT=k3d-tastebuds
+# shellcheck disable=SC2034
+NAMESPACE=tastebuds
+
+export KUBECONFIG="$root/.tools/kubeconfig"
+# kubectl and Helm otherwise write their discovery cache to ~/.kube/cache, even with KUBECONFIG set.
+export KUBECACHEDIR="$root/.tools/kube-cache"
+export HELM_CONFIG_HOME="$root/.tools/helm/config"
+export HELM_CACHE_HOME="$root/.tools/helm/cache"
+export HELM_DATA_HOME="$root/.tools/helm/data"
+
+tools_bin="$("$root/scripts/k8s/tools.sh")" || return 1
+PATH="$tools_bin:$PATH"
+
+kube() { kubectl --context "$KUBE_CONTEXT" "$@"; }
+helm_local() { helm --kube-context "$KUBE_CONTEXT" "$@"; }
+
+# retry <attempts> <delay-seconds> <command...>
+retry() {
+  local attempts="$1" delay="$2" attempt=1 status
+  shift 2
+  while true; do
+    status=0
+    "$@" || status=$?
+    if (( status == 0 || attempt >= attempts )); then return "$status"; fi
+    attempt=$((attempt + 1))
+    sleep "$delay"
+  done
+}
+
+require_docker() {
+  docker info >/dev/null 2>&1 || { echo "error: Docker is not running" >&2; exit 1; }
+}
+
+# show_state <namespace>: what the pods are doing, for a wait that failed.
+show_state() {
+  kube -n "$1" get pods -o wide >&2 || true
+  kube -n "$1" get events --sort-by=.metadata.creationTimestamp 2>&1 | tail -n 20 >&2 || true
+}

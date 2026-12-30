@@ -41,7 +41,10 @@ release that needs the new version.
 ## Where each environment provisions them
 
 - Tests and `bootTestRun`: `services/core/src/test/resources/testcontainers/postgres-init.sql`.
-- Local k3d cluster: CloudNativePG (task 010).
+- Local k3d cluster ([LOCAL_CLUSTER.md](LOCAL_CLUSTER.md)): CloudNativePG, in
+  [`deploy/k8s/local/postgres.yaml`](../../deploy/k8s/local/postgres.yaml). It creates the database with the owner
+  `migrator`, then pgvector as superuser (`postInitApplicationSQL`). Two `DatabaseRole`s create `app_rw` and
+  `tastebuds_app`.
 - Your own Postgres: the SQL above.
 
 ## The `migrate` command
