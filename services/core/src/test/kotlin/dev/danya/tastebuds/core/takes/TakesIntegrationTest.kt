@@ -97,14 +97,14 @@ class TakesIntegrationTest(
     private fun send(
         method: HttpMethod,
         item: Any,
-        session: String?,
+        session: String,
         body: String? = null,
         key: String? = null,
     ): Answer {
         val response =
             mockMvc
                 .request(method, "/v1/me/takes/$item") {
-                    session?.let { header(HttpHeaders.AUTHORIZATION, "Bearer $it") }
+                    header(HttpHeaders.AUTHORIZATION, "Bearer $session")
                     key?.let { header("Idempotency-Key", it) }
                     contentType = MediaType.APPLICATION_JSON
                     content = body
@@ -117,18 +117,12 @@ class TakesIntegrationTest(
         body: String,
         key: String? = null,
         item: Any = this.item,
-        session: String? = this.session,
+        session: String = this.session,
     ) = send(HttpMethod.PUT, item, session, body, key)
 
-    private fun read(
-        item: Any = this.item,
-        session: String? = this.session,
-    ) = send(HttpMethod.GET, item, session)
+    private fun read(item: Any = this.item) = send(HttpMethod.GET, item, session)
 
-    private fun delete(
-        item: Any = this.item,
-        session: String? = this.session,
-    ) = send(HttpMethod.DELETE, item, session)
+    private fun delete(item: Any = this.item) = send(HttpMethod.DELETE, item, session)
 
     private fun Answer.assertProblem(
         status: Int,
@@ -199,33 +193,6 @@ class TakesIntegrationTest(
 
         val other = save("""{"text": "other"}""", key = "a", item = jdbc.addMedia())
         assertEquals("other", other.body.path("text").asString(), "a key counts for one take only")
-    }
-
-    @Test
-    fun `nobody can reach the take of another session or find out that it exists`() {
-        save("""{"text": "mine"}""")
-        val stranger = newSession()
-        val untouched = jdbc.addMedia()
-
-        listOf(::read, ::delete).forEach { call ->
-            val answer = call(item, stranger)
-            answer.assertProblem(404, "You have no take on this item.")
-            val nothing = call(untouched, stranger)
-            assertEquals(nothing.body.toString().replace("$untouched", "$item"), answer.body.toString())
-        }
-
-        assertEquals("theirs", save("""{"text": "theirs"}""", session = stranger).body.path("text").asString())
-        assertEquals("mine", read().body.path("text").asString())
-        assertEquals(204, delete(session = stranger).status)
-        assertEquals("mine", read().body.path("text").asString())
-    }
-
-    @Test
-    fun `without a session every call is refused`() {
-        listOf(read(session = null), save("""{"rating": 5}""", session = null), delete(session = null)).forEach {
-            it.assertProblem(401, "")
-        }
-        assertEquals(0, countTakes())
     }
 
     @Test

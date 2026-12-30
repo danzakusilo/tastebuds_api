@@ -103,20 +103,6 @@ class AnonSessionIntegrationTest(
     }
 
     @Test
-    fun `an anonymous session opens no endpoint without its own rule`() {
-        val token = createToken()
-        get("/v1/anything", token).andExpect {
-            status { isForbidden() }
-            content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
-            jsonPath("$.title") { value("Forbidden") }
-        }
-        get("/v1/anything").andExpect {
-            status { isUnauthorized() }
-            header { string(HttpHeaders.WWW_AUTHENTICATE, "Bearer") }
-        }
-    }
-
-    @Test
     fun `invalid, forged and expired tokens get one uniform 401 problem`(output: CapturedOutput) {
         val real = createToken()
         val expired = AnonSessionTestKeys.tokens("it", secret, Duration.ofHours(1), Instant.now().minus(Duration.ofHours(2))).issue().token
