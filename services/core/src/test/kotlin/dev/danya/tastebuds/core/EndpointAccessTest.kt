@@ -26,6 +26,7 @@ import org.springframework.web.servlet.HandlerMapping
 import org.springframework.web.servlet.function.support.RouterFunctionMapping
 import org.springframework.web.servlet.handler.AbstractUrlHandlerMapping
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping
+import tools.jackson.databind.json.JsonMapper
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -94,6 +95,22 @@ class EndpointAccessTest(
             missing = { jdbc.addMedia() },
         )
 
+    private val match =
+        Thing(
+            address = { "/v1/matches/$it" },
+            create = { session ->
+                val answer = api.succeed("POST", "/v1/matches/quick", session, """{"mediaIds": ["${take.create(session)}"]}""")
+                UUID.fromString(
+                    JsonMapper
+                        .shared()
+                        .readTree(answer.body)
+                        .path("id")
+                        .asString(),
+                )
+            },
+            missing = UUID::randomUUID,
+        )
+
     private val access =
         mapOf(
             "GET /v1/meta" to Access.Everyone,
@@ -102,6 +119,8 @@ class EndpointAccessTest(
             "GET /v1/me/takes/{mediaId}" to Access.OwnerOnly(take),
             "PUT /v1/me/takes/{mediaId}" to Access.OwnerOnly(take) { """{"text": "theirs"}""" },
             "DELETE /v1/me/takes/{mediaId}" to Access.OwnerOnly(take),
+            "POST /v1/matches/quick" to Access.OwnerOnly(take) { """{"mediaIds": ["$it"]}""" },
+            "GET /v1/matches/{id}" to Access.OwnerOnly(match),
             // Spring Boot adds the rest: its error page, static files (we have none) and the endpoints for operators.
             "ANY /error" to Access.Nobody,
             "ANY /**" to Access.Nobody,
