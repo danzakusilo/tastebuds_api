@@ -29,6 +29,7 @@ work="$(mktemp -d)"
 undo() {
   "$@" >"$work/undo" 2>&1 && return
   cat "$work/undo" >&2
+  touch "$work/incomplete"
   { echo "error: the clean-up is not complete. To repeat this step in bash, from the root of the repository:"
     echo "  source scripts/k8s/env.sh; $(printf '%q ' "$@")"; } >&2
 }
@@ -47,6 +48,7 @@ undo_all() {
 }
 is_reconfigured=""
 cleanup() {
+  local status=$?
   trap '' HUP INT TERM PIPE
   set +e
   step "Undoing the settings of the scan. This takes about half a minute and can't be interrupted."
@@ -54,7 +56,9 @@ cleanup() {
   set -m
   undo_all </dev/null &
   wait $!
+  if [[ -e "$work/incomplete" && $status == 0 ]]; then status=1; fi
   rm -rf "$work"
+  exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM PIPE
@@ -140,10 +144,10 @@ prometheus() {
 }
 retry 30 3 prometheus "timestamp($REQUESTS{uri=\"/v1/meta\", status=\"200\"}) > $finished" >/dev/null \
   || die "the counters of the api didn't arrive in Prometheus"
-# Without this, a scan whose attacks all stop at the login or a limit would pass. An endpoint that nobody may call has no count.
+# Without this, a scan whose attacks all stop at the login or a limit would pass. Nobody can call /error, so it has no count.
 prometheus "sum by (method, uri) ($REQUESTS{status!=\"429\"} and timestamp($REQUESTS) > $finished)" \
   | jq -c --slurpfile listed "$security/endpoints.json" -s '
-      . as $counts | $listed[0] | map(select(.expect != 401) | .endpoint) | unique[] | split(" ") as [$method, $path]
+      . as $counts | $listed[0] | map(.endpoint) - ["ANY /error"] | unique[] | split(" ") as [$method, $path]
       | {$method, $path, count: ([$counts[] | select(.metric == {method: $method, uri: $path}) | .value[1] | tonumber] | add // 0)}
     ' > "$work/attacks"
 jq -r '"    \(.count) requests got as far as \(.method) \(.path)"' "$work/attacks" >&2
