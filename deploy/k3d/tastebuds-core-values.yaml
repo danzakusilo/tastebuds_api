@@ -1,0 +1,28 @@
+# Values for the local k3d cluster (scripts/k8s/deploy-core.sh). No secrets: the scripts create the Secrets.
+environment: local
+image:
+  repository: tastebuds-core
+  pullPolicy: Never          # imported with `k3d image import`; deploy-core.sh sets image.tag
+database:
+  url: jdbc:postgresql://tastebuds-db-rw.tastebuds.svc:5432/tastebuds
+  appSecret: tastebuds-db-app
+  migratorSecret: tastebuds-db-migrator
+redis:
+  host: redis.tastebuds.svc
+anonSession:
+  existingSecret: tastebuds-anon-session
+otel:
+  endpoint: http://lgtm.observability.svc:4318
+api:
+  replicas: 1
+extraEnv:
+  # Demo limits for scripts/k8s/smoke.sh: every port-forwarded request shares the loopback IP bucket, so the IP bucket
+  # is large and the session bucket small, and the session bucket is the one that rejects. Defaults: application.yaml.
+  - name: TASTEBUDS_RATELIMIT_CAPACITY
+    value: "600"
+  - name: TASTEBUDS_RATELIMIT_REFILLTOKENS
+    value: "600"
+  - name: TASTEBUDS_RATELIMIT_SESSION_CAPACITY
+    value: "20"
+  - name: TASTEBUDS_RATELIMIT_SESSION_REFILLTOKENS
+    value: "20"
