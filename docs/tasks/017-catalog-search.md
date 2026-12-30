@@ -1,6 +1,6 @@
 # 017: Someone can search for films, books, music, games and more
 
-- **Status:** BUILDING
+- **Status:** HANDOFF
 - **Serves:** Phase 2 exit, "an anonymous user searches across kinds" (docs/PLAN.md §11), and the app's page "Something you love"
 
 ## Why
@@ -26,8 +26,14 @@ The app's demo starts with a search, and until now it only talks to a made-up se
 - **jOOQ (D11) with generated classes** from the Flyway migrations. The build must not need a running database just to
   compile, and a check fails when the classes no longer match the migrations. This adds `jooq` and its code generator,
   in the version of the Spring Boot BOM. `pg_trgm` serves the search index.
-- **One row per work.** Items are the same when a source gives them the same id. Two sources that both know a work are
-  joined when they share an external id (Wikidata lists ids of other sources), never by title alone.
+- **Rows are never merged.** Anyone can edit Wikidata, and its item for "Dune" lists the id of "Dune Messiah", so a shared id
+  proves too little. Something new joins a stored work only when a source gives it the same id as before; or when it shares
+  an id of another source and the title fits; or when kind, title, year and a creator are all the same. Joining adds ids and
+  fills empty fields. It never changes a title, kind or creator. A few works will be there twice, which does less harm
+  than a wrong merge, because takes point to these ids.
+- **One person can't use up the sources for everybody.** Each session and address may send only some searches a minute on to
+  the sources, and each source has a shared limit for the whole deployment. Above either, a search answers from our
+  database. Without Redis, no search goes to a source with such a limit.
 - **Text of a search is private.** It goes to the sources without anything about the person. It appears in no log, wide
   event, trace or stored row in readable form: the memory of answered searches keeps a hash. Watch out for the
   HTTP client's trace spans, which contain the full address by default.
@@ -56,7 +62,7 @@ TMDB and IGDB (018), takes (019), a page for one item, covers served by us.
 
 ## How we know it works
 - A search over all kinds, one kind and several kinds, with pages that neither repeat nor skip an item.
-- Refused: no session, a query under 2 or over 100 characters, an unknown kind, a cursor that isn't ours or belongs to
+- Refused: no session, a query under 2 or over 200 characters (the app's limit), an unknown kind, a cursor that isn't ours or belongs to
   another search. Each is a problem+json answer.
 - With one source down, slow or sending nonsense, the others' results still come within the time limit.
 - `%`, `_`, quotes and other scripts (Cyrillic, Japanese) in a search are ordinary text.

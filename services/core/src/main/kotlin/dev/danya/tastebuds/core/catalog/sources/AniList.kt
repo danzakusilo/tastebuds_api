@@ -1,19 +1,26 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
+import dev.danya.tastebuds.core.catalog.RequestBudget
+import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
 import tools.jackson.databind.JsonNode
 import java.net.URI
+import java.time.Duration
 
 /** Anime, from https://docs.anilist.co. */
 internal class AniList(
     private val client: SourceClient,
     private val address: URI,
+    budget: RequestBudget,
 ) : MediaSource {
     override val name = "anilist"
-    override val guard = SourceGuard(parallelRequests = 3)
+    override val guard = SourceGuard(parallelRequests = 3) { budget.take(name, 1, LIMIT) }
 
-    override fun requests(kinds: Set<MediaKind>) = if (MediaKind.ANIME in kinds) listOf(setOf(MediaKind.ANIME)) else emptyList()
+    override fun requests(
+        text: SearchText,
+        kinds: Set<MediaKind>,
+    ) = if (MediaKind.ANIME in kinds) listOf(setOf(MediaKind.ANIME)) else emptyList()
 
     override fun search(
         text: SearchText,
@@ -32,21 +39,17 @@ internal class AniList(
         val titles = listOfNotNull(title.text("english"), title.text("romaji"), title.text("native"))
         if (id == null || titles.isEmpty()) return null
         return FoundMedia(
+            id = ExternalId(ExternalIdType.ANILIST, id.toString()),
             kind = MediaKind.ANIME,
             title = titles.first(),
             year = anime.path("startDate").int("year"),
             creators = anime.path("studios").path("nodes").mapNotNull { it.text("name") },
             popularity = popularity((anime.int("popularity") ?: 0) / USERS_PER_POINT, FAMOUS),
-            ids =
-                setOfNotNull(
-                    ExternalId(ExternalIdType.ANILIST, id.toString()),
-                    anime.int("idMal")?.let { ExternalId(ExternalIdType.MYANIMELIST, it.toString()) },
-                ),
+            otherIds = setOfNotNull(anime.int("idMal")?.let { ExternalId(ExternalIdType.MYANIMELIST, it.toString()) }),
             otherTitles = titles.drop(1) + anime.texts("synonyms"),
-            description = anime.text("description")?.replace(HTML_TAG, ""),
+            description = anime.text("description")?.take(LONGEST_DESCRIPTION)?.replace(HTML_TAG, ""),
             tags = anime.texts("genres") + anime.path("tags").filter(::isTelling).mapNotNull { it.text("name") },
             coverUrl = anime.path("coverImage").text("large"),
-            preferred = true,
         )
     }
 
@@ -57,7 +60,11 @@ internal class AniList(
         const val USERS_PER_POINT = 1_000
         const val FAMOUS = 1_000
         const val LOWEST_RANK = 60
-        val HTML_TAG = Regex("<[^>]*>")
+        const val LONGEST_DESCRIPTION = 10_000
+        val HTML_TAG = Regex("<[^<>]*>")
+
+        /** What they allow at the moment. It is 90 when their server is well. */
+        val LIMIT = RequestLimit(30, Duration.ofMinutes(1))
         val QUERY =
             """
             query (${'$'}text: String) {

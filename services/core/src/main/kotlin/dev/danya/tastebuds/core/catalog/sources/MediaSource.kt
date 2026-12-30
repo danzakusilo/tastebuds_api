@@ -13,10 +13,13 @@ internal interface MediaSource {
     val guard: SourceGuard
 
     /**
-     * The requests that this source needs to search all of [kinds], the most useful one first. One search sends only the
-     * first request that the source hasn't answered yet.
+     * The kinds of each request that this source needs to search all of [kinds], the most useful request first. None when it
+     * doesn't have these kinds, or can't search for this [text]. A search waits only for the first request.
      */
-    fun requests(kinds: Set<MediaKind>): List<Set<MediaKind>>
+    fun requests(
+        text: SearchText,
+        kinds: Set<MediaKind>,
+    ): List<Set<MediaKind>>
 
     /** Runs one of the [requests]. Throws when the source doesn't give a proper answer. */
     fun search(
@@ -27,21 +30,22 @@ internal interface MediaSource {
 
 /** One work, as a source describes it. */
 internal data class FoundMedia(
+    /** The id that the source itself gives to this work. */
+    val id: ExternalId,
     val kind: MediaKind,
     val title: String,
     val year: Int?,
     val creators: List<String>,
     /** 0 (nobody knows it) to 100 (everybody does), see [popularity]. */
     val popularity: Int,
-    val ids: Set<ExternalId>,
+    /** What the source says are the ids of the same work in other places. That can be wrong. */
+    val otherIds: Set<ExternalId> = emptySet(),
     /** Titles in other languages, and other names. A search finds these too. */
     val otherTitles: List<String> = emptyList(),
     val description: String? = null,
     /** Genres and topics, the most fitting ones first. */
     val tags: List<String> = emptyList(),
     val coverUrl: String? = null,
-    /** True when this source describes this kind best: what it says replaces what others said. */
-    val preferred: Boolean = false,
 )
 
 /** What an [ExternalId] identifies. The names are stored. */

@@ -22,6 +22,9 @@ public class Indexes {
     // -------------------------------------------------------------------------
 
     public static final Index ANSWERED_SEARCH_ANSWERED_AT_IDX = Internal.createIndex(DSL.name("answered_search_answered_at_idx"), AnsweredSearch.ANSWERED_SEARCH, new OrderField[] { AnsweredSearch.ANSWERED_SEARCH.ANSWERED_AT }, false);
+    public static final Index MEDIA_DETAILS_IDX = Internal.createIndex(DSL.name("media_details_idx"), Media.MEDIA, new OrderField[] { Media.MEDIA.SEARCH_TITLE, Media.MEDIA.KIND, Media.MEDIA.YEAR }, false);
+    public static final Index MEDIA_EXTERNAL_ID_GIVEN_IDX = Internal.createIndex(DSL.name("media_external_id_given_idx"), MediaExternalId.MEDIA_EXTERNAL_ID, new OrderField[] { MediaExternalId.MEDIA_EXTERNAL_ID.SOURCE, MediaExternalId.MEDIA_EXTERNAL_ID.EXTERNAL_ID }, true);
     public static final Index MEDIA_EXTERNAL_ID_MEDIA_ID_IDX = Internal.createIndex(DSL.name("media_external_id_media_id_idx"), MediaExternalId.MEDIA_EXTERNAL_ID, new OrderField[] { MediaExternalId.MEDIA_EXTERNAL_ID.MEDIA_ID }, false);
+    public static final Index MEDIA_POPULARITY_IDX = Internal.createIndex(DSL.name("media_popularity_idx"), Media.MEDIA, new OrderField[] { Media.MEDIA.POPULARITY.desc(), Media.MEDIA.ID }, false);
     public static final Index MEDIA_SEARCH_TEXT_IDX = Internal.createIndex(DSL.name("media_search_text_idx"), Media.MEDIA, new OrderField[] { Media.MEDIA.SEARCH_TEXT }, false);
 }

@@ -17,7 +17,6 @@ import java.util.UUID;
 
 import org.jooq.Condition;
 import org.jooq.Field;
-import org.jooq.ForeignKey;
 import org.jooq.Index;
 import org.jooq.Name;
 import org.jooq.PlainSQL;
@@ -67,11 +66,11 @@ public class Media extends TableImpl<MediaRecord> {
 
     public final TableField<MediaRecord, Integer> POPULARITY = createField(DSL.name("popularity"), SQLDataType.INTEGER.nullable(false), this, "");
 
+    public final TableField<MediaRecord, String> SEARCH_TITLE = createField(DSL.name("search_title"), SQLDataType.CLOB.nullable(false), this, "");
+
     public final TableField<MediaRecord, String> SEARCH_TITLES = createField(DSL.name("search_titles"), SQLDataType.CLOB.nullable(false), this, "");
 
     public final TableField<MediaRecord, String> SEARCH_TEXT = createField(DSL.name("search_text"), SQLDataType.CLOB.nullable(false), this, "");
-
-    public final TableField<MediaRecord, UUID> MERGED_INTO = createField(DSL.name("merged_into"), SQLDataType.UUID, this, "");
 
     public final TableField<MediaRecord, OffsetDateTime> CREATED_AT = createField(DSL.name("created_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.TIMESTAMPWITHTIMEZONE)), this, "");
 
@@ -102,17 +101,12 @@ public class Media extends TableImpl<MediaRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.MEDIA_SEARCH_TEXT_IDX);
+        return Arrays.asList(Indexes.MEDIA_DETAILS_IDX, Indexes.MEDIA_POPULARITY_IDX, Indexes.MEDIA_SEARCH_TEXT_IDX);
     }
 
     @Override
     public UniqueKey<MediaRecord> getPrimaryKey() {
         return Keys.MEDIA_PKEY;
-    }
-
-    @Override
-    public List<ForeignKey<MediaRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.MEDIA__MEDIA_MERGED_INTO_FKEY);
     }
 
     @Override

@@ -27,9 +27,11 @@ Highlights already in place:
 - Media search (`GET /v1/media/search`, anonymous sessions only) asks public databases at fixed HTTPS addresses. They get
   the words of the search and a neutral client name, nothing about the person: no address, session or trace header. The
   words appear in no log, wide event, span or stored row; the memory of answered searches keeps a SHA-256 hash (short
-  words could still be guessed from it). Answers are capped at 8 MB and treated as untrusted: redirects are not followed,
-  texts are cut to size, and cover addresses must be HTTPS. Requests to each source are limited, and MusicBrainz' one
-  request per second is shared by all instances through Redis; without Redis MusicBrainz is skipped
+  words could still be guessed from it). Answers are capped at 2 MB (Wikidata 6 MB) and treated as untrusted:
+  redirects are not followed, texts are cut to size and lose invisible characters, cover addresses must be HTTPS, and what
+  one source says never changes the title, kind or creators of a stored work. A session may send 20 searches a minute on
+  to the sources and an address 40, and each source has a limit for the whole deployment. All of this is counted in Redis;
+  without Redis no source is asked
 - Distroless non-root container image; Trivy, CodeQL, gitleaks and Renovate in CI
 - Helm chart: every pod runs with the restricted Pod Security profile (non-root, read-only root filesystem, all
   capabilities dropped, `RuntimeDefault` seccomp, no service-account token, no service links); only the migration Job

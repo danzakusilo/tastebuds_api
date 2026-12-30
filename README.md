@@ -34,7 +34,8 @@ token=$(curl -s -X POST localhost:8080/v1/sessions/anonymous | jq -r .token)
 curl -H "Authorization: Bearer $token" 'localhost:8080/v1/media/search?q=dune'
 ```
 The search asks Wikidata, Open Library, MusicBrainz and AniList. Wikimedia allows only 10 requests a minute (about three
-new searches) until the name we send has contact details: `TASTEBUDS_CATALOG_USERAGENT="media-catalog/1.0 (you@example.org)"`.
+new searches) until the name we send has contact details. Then set both
+`TASTEBUDS_CATALOG_USERAGENT="media-catalog/1.0 (you@example.org)"` and `TASTEBUDS_CATALOG_WIKIDATAREQUESTSPERMINUTE=200`.
 
 Then open Grafana → Explore → Tempo/Loki and search for service `tastebuds-core`.
 

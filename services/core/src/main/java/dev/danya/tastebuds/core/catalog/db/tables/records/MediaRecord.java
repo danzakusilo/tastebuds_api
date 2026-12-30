@@ -90,28 +90,28 @@ public class MediaRecord extends UpdatableRecordImpl<MediaRecord> {
         return (Integer) get(8);
     }
 
-    public void setSearchTitles(String value) {
+    public void setSearchTitle(String value) {
         set(9, value);
     }
 
-    public String getSearchTitles() {
+    public String getSearchTitle() {
         return (String) get(9);
     }
 
-    public void setSearchText(String value) {
+    public void setSearchTitles(String value) {
         set(10, value);
     }
 
-    public String getSearchText() {
+    public String getSearchTitles() {
         return (String) get(10);
     }
 
-    public void setMergedInto(UUID value) {
+    public void setSearchText(String value) {
         set(11, value);
     }
 
-    public UUID getMergedInto() {
-        return (UUID) get(11);
+    public String getSearchText() {
+        return (String) get(11);
     }
 
     public void setCreatedAt(OffsetDateTime value) {
@@ -139,7 +139,7 @@ public class MediaRecord extends UpdatableRecordImpl<MediaRecord> {
         super(Media.MEDIA);
     }
 
-    public MediaRecord(UUID id, String kind, String title, Integer year, String[] creators, String description, String[] tags, String coverUrl, Integer popularity, String searchTitles, String searchText, UUID mergedInto, OffsetDateTime createdAt) {
+    public MediaRecord(UUID id, String kind, String title, Integer year, String[] creators, String description, String[] tags, String coverUrl, Integer popularity, String searchTitle, String searchTitles, String searchText, OffsetDateTime createdAt) {
         super(Media.MEDIA);
 
         setId(id);
@@ -151,9 +151,9 @@ public class MediaRecord extends UpdatableRecordImpl<MediaRecord> {
         setTags(tags);
         setCoverUrl(coverUrl);
         setPopularity(popularity);
+        setSearchTitle(searchTitle);
         setSearchTitles(searchTitles);
         setSearchText(searchText);
-        setMergedInto(mergedInto);
         setCreatedAt(createdAt);
         resetTouchedOnNotNull();
     }

@@ -1,6 +1,7 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
+import dev.danya.tastebuds.core.catalog.RequestBudget
 import dev.danya.tastebuds.core.catalog.SearchText
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Answer
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.recorded
@@ -15,15 +16,18 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTimedValue
 
 /** What each source makes of real answers, recorded from it (Open Library's and the others' on 2026-12-30). */
 class MediaSourcesTest {
     private val fake = FakeMediaSources()
     private val client = SourceClient("test-agent/1")
-    private val wikidata = Wikidata(client, fake.wikidata)
-    private val aniList = AniList(client, fake.aniList)
-    private val openLibrary = OpenLibrary(client, fake.openLibrary)
-    private val musicBrainz = MusicBrainz(client, fake.musicBrainz) { true }
+    private val unlimited = RequestBudget { _, _, _ -> true }
+    private val wikidata = Wikidata(client, fake.wikidata, unlimited, requestsPerMinute = 10)
+    private val aniList = AniList(client, fake.aniList, unlimited)
+    private val openLibrary = OpenLibrary(client, fake.openLibrary, unlimited)
+    private val musicBrainz = MusicBrainz(client, fake.musicBrainz, unlimited)
     private val dune = SearchText("dune")
     private val everyKind = MediaKind.entries.toSet()
 
@@ -37,7 +41,7 @@ class MediaSourcesTest {
     fun `Wikidata's items get their kind, first year, creators and the ids of the other sources`() {
         fake.answer("wikidata", ::recordedWikidata)
 
-        val found = wikidata.search(dune, everyKind).associateBy { it.ids.first().value }
+        val found = wikidata.search(dune, everyKind).associateBy { it.id.value }
 
         // "The Hobbit trilogy" is a series of films, which is none of our kinds.
         assertEquals(setOf("Q190192", "Q60834962", "Q155653", "Q187745", "Q186162", "Q18357077"), found.keys)
@@ -68,12 +72,13 @@ class MediaSourcesTest {
     }
 
     @Test
-    fun `Wikidata's details are asked for the works with exactly this title and for the best known others`() {
+    fun `Wikidata's details are asked for the works that can have exactly this title and for the best known others`() {
         val pages =
             (1..50).map {
                 """{"title": "Q$it", "index": $it, "pageprops": {"wb-sitelinks": "${it + 9}"}, "entityterms": {"label": ["Dune $it"]}}"""
             } +
-                """{"title": "Q99", "index": 51, "entityterms": {"label": ["DUNE!"]}}"""
+                """{"title": "Q99", "index": 51, "entityterms": {"label": ["DUNE!"]}}""" +
+                """{"title": "Q98", "index": 52}"""
         fake.answer("wikidata") { request ->
             Answer(if ("action=query" in request) """{"query": {"pages": [${pages.joinToString()}]}}""" else """{"entities": {}}""")
         }
@@ -87,7 +92,7 @@ class MediaSourcesTest {
                 .substringAfter("ids=")
                 .substringBefore("&")
                 .split("|")
-        assertEquals(listOf("Q99") + (50 downTo 32).map { "Q$it" }, asked)
+        assertEquals(listOf("Q99", "Q98") + (50 downTo 33).map { "Q$it" }, asked)
     }
 
     @Test
@@ -98,8 +103,8 @@ class MediaSourcesTest {
 
         assertEquals(MediaKind.ANIME, film.kind)
         assertEquals(
-            setOf(ExternalIdType.WIKIDATA to "Q155653", ExternalIdType.ANILIST to "199", ExternalIdType.MYANIMELIST to "199"),
-            film.ids.map { it.type to it.value }.toSet(),
+            setOf(ExternalIdType.ANILIST to "199", ExternalIdType.MYANIMELIST to "199"),
+            film.otherIds.map { it.type to it.value }.toSet(),
         )
     }
 
@@ -138,16 +143,40 @@ class MediaSourcesTest {
     }
 
     @Test
-    fun `Open Library's entries with the same title and author are one book`() {
+    fun `a description that is made to be slow is cut before it is read`() {
+        val description = "<".repeat(500_000)
+        fake.answer("anilist", FakeMediaSources.aniListPage("""{"id": 1, "title": {"english": "Slow"}, "description": "$description"}"""))
+
+        val (anime, time) = measureTimedValue { aniList.search(dune, setOf(MediaKind.ANIME)).single() }
+
+        assertEquals("Slow", anime.title)
+        assertTrue(time < 2.seconds, "took $time")
+    }
+
+    @Test
+    fun `Open Library's books have their first year, authors and covers`() {
         fake.answer("openlibrary", recorded("open-library"))
 
-        val books = openLibrary.search(SearchText("the sparrow"), setOf(MediaKind.BOOK))
+        val sparrow = openLibrary.search(SearchText("the sparrow"), setOf(MediaKind.BOOK)).first()
 
-        val sparrow = books.first()
+        assertEquals(ExternalId(ExternalIdType.OPEN_LIBRARY_WORK, "OL2732491W"), sparrow.id)
         assertEquals(listOf(MediaKind.BOOK, "The Sparrow", 1996, listOf("Mary Doria Russell")), sparrow.summary())
-        assertEquals(setOf("OL2732491W", "OL31361088W"), sparrow.ids(ExternalIdType.OPEN_LIBRARY_WORK))
         assertEquals("https://covers.openlibrary.org/b/id/809738-M.jpg", sparrow.coverUrl)
-        assertEquals(4, books.size, "the same title by other authors is another book")
+    }
+
+    @Test
+    fun `a source is only asked for what it can search for`() {
+        fun asked(text: String) =
+            listOf(
+                wikidata,
+                aniList,
+                openLibrary,
+                musicBrainz,
+            ).filter { it.requests(SearchText(text), everyKind).isNotEmpty() }.map { it.name }
+
+        assertEquals(listOf("wikidata", "anilist", "open_library", "musicbrainz"), asked("it!" + " a"))
+        assertEquals(listOf("wikidata", "anilist", "musicbrainz"), asked("it!"))
+        assertEquals(listOf("anilist"), asked("!!!"))
     }
 
     @Test
@@ -192,7 +221,7 @@ class MediaSourcesTest {
         listOf("wikidata", "anilist", "openlibrary", "musicbrainz").forEach { fake.answer(it, """{"hello": [1]}""") }
 
         listOf(wikidata, aniList, openLibrary, musicBrainz).forEach { source ->
-            assertFailsWith<IOException>(source.name) { source.search(dune, source.requests(everyKind).first()) }
+            assertFailsWith<IOException>(source.name) { source.search(dune, source.requests(dune, everyKind).first()) }
         }
     }
 
@@ -216,8 +245,19 @@ class MediaSourcesTest {
     }
 
     @Test
+    fun `an answer about the text is told apart from an outage`() {
+        val aboutTheText =
+            listOf(400, 422, 401, 403, 408, 500).associateWith { status ->
+                fake.answer("openlibrary") { Answer("", status) }
+                assertFailsWith<SourceFailure> { openLibrary.search(dune, setOf(MediaKind.BOOK)) } is QueryRefusal
+            }
+
+        assertEquals(mapOf(400 to true, 422 to true, 401 to false, 403 to false, 408 to false, 500 to false), aboutTheText)
+    }
+
+    @Test
     fun `an endless answer is cut off`() {
-        fake.answer("openlibrary", """{"docs": [], "more": "${"x".repeat(9 * 1024 * 1024)}"}""")
+        fake.answer("openlibrary", """{"docs": [], "more": "${"x".repeat(3 * 1024 * 1024)}"}""")
 
         val error = assertFailsWith<IOException> { openLibrary.search(dune, setOf(MediaKind.BOOK)) }
 
@@ -238,5 +278,5 @@ class MediaSourcesTest {
 
     private fun FoundMedia.summary() = listOf(kind, title, year, creators)
 
-    private fun FoundMedia.ids(type: ExternalIdType) = ids.filter { it.type == type }.map { it.value }.toSet()
+    private fun FoundMedia.ids(type: ExternalIdType) = otherIds.filter { it.type == type }.map { it.value }.toSet()
 }

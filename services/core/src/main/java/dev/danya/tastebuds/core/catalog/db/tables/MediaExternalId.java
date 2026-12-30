@@ -54,6 +54,8 @@ public class MediaExternalId extends TableImpl<MediaExternalIdRecord> {
 
     public final TableField<MediaExternalIdRecord, UUID> MEDIA_ID = createField(DSL.name("media_id"), SQLDataType.UUID.nullable(false), this, "");
 
+    public final TableField<MediaExternalIdRecord, Boolean> IS_MENTION = createField(DSL.name("is_mention"), SQLDataType.BOOLEAN.nullable(false), this, "");
+
     private MediaExternalId(Name alias, Table<MediaExternalIdRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -81,7 +83,7 @@ public class MediaExternalId extends TableImpl<MediaExternalIdRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.MEDIA_EXTERNAL_ID_MEDIA_ID_IDX);
+        return Arrays.asList(Indexes.MEDIA_EXTERNAL_ID_GIVEN_IDX, Indexes.MEDIA_EXTERNAL_ID_MEDIA_ID_IDX);
     }
 
     @Override

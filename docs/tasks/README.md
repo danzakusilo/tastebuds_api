@@ -25,4 +25,4 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [014](014-tests-name-the-reason.md) | Tests name the reason: least-privilege SQLSTATE 42501, V2 default privileges, controllers only in the api role (audit D1, D2, D4) | 1 | DONE |
 | [015](015-agentic-scripts-hardening.md) | Agentic scope scripts: fail-closed hook (EXIT trap, path checks, stale active-task hint), review-log text that cannot change spec structure, tested git listings | 1 | DONE |
 | [016](016-ci-and-test-hygiene.md) | Pin GitHub Actions to commits, Boot security test starter so `@WithMockUser` works, un-ignore `docs/build/` | 1 | READY |
-| [017](017-catalog-search.md) | Someone can search for films, books, music, games and more | 2 | BUILDING |
+| [017](017-catalog-search.md) | Someone can search for films, books, music, games and more | 2 | HANDOFF |

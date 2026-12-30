@@ -24,6 +24,11 @@ internal class SourceRefusal(
     val retryAfter: Duration,
 ) : SourceFailure("refused the request")
 
+/** The source doesn't accept what we search for. Other searches still work, so this is no reason to pause. */
+internal class QueryRefusal(
+    status: Int,
+) : SourceFailure("answered with status $status")
+
 /**
  * Sends requests to the sources and reads their JSON. It uses the JDK's client directly because addresses contain what
  * people search for: Spring's clients put the address into trace spans, this one leaves no trace. Interrupting the
@@ -40,12 +45,14 @@ internal class SourceClient(
             .build()
     private val json = JsonMapper.builder().build()
 
+    /** Accepts an answer of up to [maxBytes]. */
     fun get(
         address: URI,
         vararg parameters: Pair<String, String>,
+        maxBytes: Int = MAX_ANSWER_BYTES,
     ): JsonNode {
         val query = parameters.joinToString("&") { (name, value) -> name + "=" + URLEncoder.encode(value, Charsets.UTF_8) }
-        return send(HttpRequest.newBuilder(URI.create("$address?$query")))
+        return send(HttpRequest.newBuilder(URI.create("$address?$query")), maxBytes)
     }
 
     fun post(
@@ -57,9 +64,13 @@ internal class SourceClient(
                 .newBuilder(address)
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body))),
+            MAX_ANSWER_BYTES,
         )
 
-    private fun send(request: HttpRequest.Builder): JsonNode {
+    private fun send(
+        request: HttpRequest.Builder,
+        maxBytes: Int,
+    ): JsonNode {
         request
             .header(HttpHeaders.USER_AGENT, userAgent)
             .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
@@ -68,17 +79,19 @@ internal class SourceClient(
         return response.body().use { body ->
             requireSuccess(response)
             val zipped = response.headers().firstValue(HttpHeaders.CONTENT_ENCODING).orElse("") == "gzip"
-            val content = (if (zipped) GZIPInputStream(body) else body).readNBytes(MAX_ANSWER_BYTES + 1)
-            if (content.size > MAX_ANSWER_BYTES) throw SourceFailure("sent more than $MAX_ANSWER_BYTES bytes")
+            val content = (if (zipped) GZIPInputStream(body) else body).readNBytes(maxBytes + 1)
+            if (content.size > maxBytes) throw SourceFailure("sent more than $maxBytes bytes")
             json.readTree(content)
         }
     }
 
     private fun requireSuccess(response: HttpResponse<*>) {
-        when (response.statusCode()) {
-            HttpStatus.OK.value() -> Unit
-            HttpStatus.TOO_MANY_REQUESTS.value(), HttpStatus.SERVICE_UNAVAILABLE.value() -> throw SourceRefusal(retryAfter(response))
-            else -> throw SourceFailure("answered with status ${response.statusCode()}")
+        val status = response.statusCode()
+        if (status == HttpStatus.OK.value()) return
+        throw when (status) {
+            HttpStatus.TOO_MANY_REQUESTS.value(), HttpStatus.SERVICE_UNAVAILABLE.value() -> SourceRefusal(retryAfter(response))
+            in ABOUT_THE_QUERY -> QueryRefusal(status)
+            else -> SourceFailure("answered with status $status")
         }
     }
 
@@ -94,9 +107,14 @@ internal class SourceClient(
     override fun close() = http.close()
 
     private companion object {
-        const val MAX_ANSWER_BYTES = 8 * 1024 * 1024
+        const val MAX_ANSWER_BYTES = 2 * 1024 * 1024
+
+        /** The client errors, except those that would meet every request. */
+        val ABOUT_THE_QUERY =
+            (HttpStatus.BAD_REQUEST.value()..<HttpStatus.INTERNAL_SERVER_ERROR.value()) -
+                listOf(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, HttpStatus.REQUEST_TIMEOUT).map { it.value() }.toSet()
         const val MAX_RETRY_AFTER_SECONDS = 3_600L
-        val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(2)
+        val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(1)
         val DEFAULT_RETRY_AFTER: Duration = Duration.ofSeconds(5)
     }
 }

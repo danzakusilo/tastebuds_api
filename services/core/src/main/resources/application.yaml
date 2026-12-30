@@ -17,6 +17,8 @@ spring:
         currentSchema: core,public
         # Hard cap on any single statement: a slow query must not exhaust the pool.
         options: "-c statement_timeout=5000"
+        # An error message would otherwise quote the values of the row that failed, and it can end up in the log.
+        logServerErrorDetail: false
   flyway:
     schemas: core
     default-schema: core
@@ -100,6 +102,12 @@ management:
         step: 30s
 
 logging:
+  level:
+    # These two quote the address of a malformed request at INFO, and the address of a search contains its text.
+    org.apache.coyote.http11.Http11Processor: warn
+    org.apache.tomcat.util.http.Parameters: warn
+    # Logs a failed batch with the values in it. The exception gets to us anyway.
+    org.springframework.boot.jooq.autoconfigure.ExceptionTranslatorExecuteListener: off
   structured:
     format:
       console: ecs
@@ -150,6 +158,8 @@ tastebuds:
     # "media-catalog/1.0 (https://example.org; admin@example.org)": Wikimedia allows a client without them only 10
     # requests a minute (200 with them), and one search takes three.
     user-agent: media-catalog/1.0
+    # For the whole deployment. Raise it to 200 together with contact details in user-agent, never without them.
+    wikidata-requests-per-minute: 10
     sources-timeout: 2500ms # for all sources together; what is missing by then is left out
     sources:
       open-library: https://openlibrary.org

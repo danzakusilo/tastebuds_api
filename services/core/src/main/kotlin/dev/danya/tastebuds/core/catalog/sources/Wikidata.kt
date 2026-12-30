@@ -1,12 +1,15 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
+import dev.danya.tastebuds.core.catalog.RequestBudget
+import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
 import dev.danya.tastebuds.core.catalog.searchForm
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.net.URLEncoder
 import java.security.MessageDigest
+import java.time.Duration
 import java.util.HexFormat
 
 /**
@@ -17,19 +20,27 @@ import java.util.HexFormat
 internal class Wikidata(
     private val client: SourceClient,
     private val address: URI,
+    budget: RequestBudget,
+    requestsPerMinute: Int,
 ) : MediaSource {
     override val name = "wikidata"
 
     /** Wikimedia asks for at most 3 at once. */
-    override val guard = SourceGuard(parallelRequests = 3)
+    override val guard =
+        SourceGuard(parallelRequests = 3) {
+            budget.take(name, REQUESTS_PER_SEARCH, RequestLimit(requestsPerMinute, Duration.ofMinutes(1)))
+        }
 
-    override fun requests(kinds: Set<MediaKind>) = listOf(kinds)
+    override fun requests(
+        text: SearchText,
+        kinds: Set<MediaKind>,
+    ) = if (text.words.isEmpty()) emptyList() else listOf(kinds)
 
     override fun search(
         text: SearchText,
         kinds: Set<MediaKind>,
     ): List<FoundMedia> {
-        val matches = if (text.words.isEmpty()) emptyMap() else bestMatches(text, kinds)
+        val matches = bestMatches(text, kinds)
         if (matches.isEmpty()) return emptyList()
         val items =
             entities(matches.keys, "labels|aliases|descriptions|claims").mapNotNull { entity ->
@@ -41,7 +52,8 @@ internal class Wikidata(
 
     /**
      * The ids of the best matches, with the number of Wikipedia languages and sister projects that cover them. Up to half
-     * of them have exactly this title, because for a common word 50 works with longer titles can be better known.
+     * of them have exactly this title, because for a common word 50 works with longer titles can be better known. A name that
+     * is the same in all languages is not in this answer, so an item without a name can have this title too.
      */
     private fun bestMatches(
         text: SearchText,
@@ -71,7 +83,11 @@ internal class Wikidata(
                 .path("pages")
                 .sortedBy { it.int("index") ?: Int.MAX_VALUE }
                 .sortedByDescending { it.links() }
-        val sameTitle = pages.filter { page -> page.path("entityterms").texts("label").any { searchForm(it) == text.normalized } }
+        val sameTitle =
+            pages.filter { page ->
+                val names = page.path("entityterms").texts("label")
+                names.isEmpty() || names.any { searchForm(it) == text.normalized }
+            }
         return (sameTitle.take(MAX_ITEMS / 2) + pages)
             .mapNotNull { page -> page.text("title")?.let { it to page.links() } }
             .distinct()
@@ -86,7 +102,16 @@ internal class Wikidata(
         properties: String,
         vararg more: Pair<String, String>,
     ): List<JsonNode> {
-        val answer = client.get(address, "action" to "wbgetentities", "ids" to ids.joinToString("|"), "props" to properties, *more, *JSON)
+        val answer =
+            client.get(
+                address,
+                "action" to "wbgetentities",
+                "ids" to ids.joinToString("|"),
+                "props" to properties,
+                *more,
+                *JSON,
+                maxBytes = MAX_BYTES,
+            )
         return answer.path("entities").takeIf { it.isObject }?.toList() ?: throw SourceFailure("sent no entities")
     }
 
@@ -132,20 +157,19 @@ internal class Wikidata(
             val title = entity.label() ?: entity.values(TITLE).firstOrNull()
             if (id == null || title == null) return null
             return FoundMedia(
+                id = ExternalId(ExternalIdType.WIKIDATA, id),
                 kind = kind,
                 title = title,
                 year = year(),
                 creators = creators.mapNotNull(names::get),
                 popularity = popularity(links, FAMOUS),
-                ids = setOf(ExternalId(ExternalIdType.WIKIDATA, id)) + idsOfOtherSources(),
+                otherIds = idsOfOtherSources().toSet(),
                 otherTitles =
                     entity.values(TITLE) + entity.path("labels").mapNotNull { it.text("value") } +
                         entity.path("aliases").flatMap { language -> language.mapNotNull { it.text("value") } },
                 description = entity.path("descriptions").path("en").text("value"),
                 tags = genres.mapNotNull(names::get),
                 coverUrl = cover(),
-                // AniList has more about anime, and names that people know it by.
-                preferred = kind != MediaKind.ANIME,
             )
         }
 
@@ -196,44 +220,48 @@ internal class Wikidata(
         ) = entity.values(property).map { ExternalId(type, it) }
     }
 
-    private companion object {
-        val JSON = arrayOf("format" to "json", "formatversion" to "2")
+    companion object {
+        const val REQUESTS_PER_SEARCH = 3
+        private val JSON = arrayOf("format" to "json", "formatversion" to "2")
 
         /** The details of a famous work are 10 to 30 KB, and Wikidata sends them slowly at times. */
-        const val MAX_ITEMS = 20
-        const val MAX_NAMES = 50
-        const val MAX_CREATORS = 3
-        const val MAX_GENRES = 5
+        private const val MAX_ITEMS = 20
+
+        /** The details of the 20 best known films were 4.6 MB on 2026-12-30. */
+        private const val MAX_BYTES = 6 * 1024 * 1024
+        private const val MAX_NAMES = 50
+        private const val MAX_CREATORS = 3
+        private const val MAX_GENRES = 5
 
         /** The best known works are covered by about 200 languages and sister projects. */
-        const val FAMOUS = 200
+        private const val FAMOUS = 200
 
-        const val INSTANCE_OF = "P31"
-        const val FORM = "P7937"
-        const val TITLE = "P1476"
-        const val GENRE = "P136"
-        const val PUBLISHED = "P577"
-        const val STARTED = "P580"
-        const val FIRST_PERFORMED = "P1191"
-        const val INCEPTION = "P571"
-        const val ANILIST_ID = "P8729"
-        const val MYANIMELIST_ID = "P4086"
-        const val OPEN_LIBRARY_ID = "P648"
-        const val RELEASE_GROUP_ID = "P436"
-        const val WORK_ID = "P435"
-        const val POSTER = "P3383"
-        const val LOGO = "P154"
+        private const val INSTANCE_OF = "P31"
+        private const val FORM = "P7937"
+        private const val TITLE = "P1476"
+        private const val GENRE = "P136"
+        private const val PUBLISHED = "P577"
+        private const val STARTED = "P580"
+        private const val FIRST_PERFORMED = "P1191"
+        private const val INCEPTION = "P571"
+        private const val ANILIST_ID = "P8729"
+        private const val MYANIMELIST_ID = "P4086"
+        private const val OPEN_LIBRARY_ID = "P648"
+        private const val RELEASE_GROUP_ID = "P436"
+        private const val WORK_ID = "P435"
+        private const val POSTER = "P3383"
+        private const val LOGO = "P154"
 
-        const val AUTHOR = "P50"
-        const val DIRECTOR = "P57"
-        const val CREATOR = "P170"
-        const val DEVELOPER = "P178"
-        const val PERFORMER = "P175"
-        const val COMPOSER = "P86"
-        const val PRESENTER = "P371"
+        private const val AUTHOR = "P50"
+        private const val DIRECTOR = "P57"
+        private const val CREATOR = "P170"
+        private const val DEVELOPER = "P178"
+        private const val PERFORMER = "P175"
+        private const val COMPOSER = "P86"
+        private const val PRESENTER = "P371"
 
         /** Per kind, where to look for the people behind it. The first property that has a value counts. */
-        val CREATOR_PROPERTIES =
+        private val CREATOR_PROPERTIES =
             mapOf(
                 MediaKind.FILM to listOf(DIRECTOR),
                 MediaKind.TV to listOf(CREATOR, DIRECTOR),
@@ -245,8 +273,8 @@ internal class Wikidata(
                 MediaKind.MUSIC_WORK to listOf(COMPOSER),
                 MediaKind.PODCAST to listOf(PRESENTER, CREATOR),
             )
-        val PROBLEM_CODE = Regex("[a-z-]{1,60}")
-        val YEAR = Regex("^\\+0*(\\d{1,4})-")
+        private val PROBLEM_CODE = Regex("[a-z-]{1,60}")
+        private val YEAR = Regex("^\\+0*(\\d{1,4})-")
     }
 }
 
