@@ -75,6 +75,10 @@ a new module needs an entry in `JooqClasses.kt`.
 During a rolling deploy the previous release keeps serving against the new schema. Every migration must be backward
 compatible with the release before it: expand, deploy, then contract in a later release.
 
+One exception: a release from before task 022 doesn't know the statuses `REFINING` and `REFINED` of a match. It answers `500` when somebody
+reads such a match. That happens during the rolling update to the first release with 022, for the seconds in which old and new
+api pods run together, and after going back to an older one. Those matches end with their sessions, after 30 days at most.
+
 ## Going back to an older release
 
 The worker stores with every work how it feels, and which version of the word table computed that. It never replaces what a

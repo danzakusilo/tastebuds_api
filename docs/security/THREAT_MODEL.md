@@ -15,7 +15,7 @@ Everything can be used without an account. A session is free, so assume that an 
 | save 2,000 takes a day from one address, 8,000 from one IPv6 network of the size /48, and more from more networks | read, change or delete the take of another session, or find out that it exists |
 | use up what we may ask the media sources, so that others find only what is stored already. Two or three addresses are enough | make the service call an address of their choice, or put a work of their own into the catalog through our API |
 | use up the daily limits of the people who share their address: nobody there can save a take or find anything new until the next day | act as another session without its token |
-| use up the money for reading texts with about two hundred addresses, so that nobody's text counts until the next month | make us spend more than the limit of the month, or change with a text what others see |
+| use up the money of a day for reading texts, with as few as 8 addresses, so that nobody's new text counts until the next day | make us spend more than the limits of the day and the month, or change with a text what others see |
 | see from the id of a work when it was first found here, and test whether somebody searched for an exact text in the last day | see who searched for it, who has a take on it, or how many have |
 
 ## What is worth attacking
@@ -150,9 +150,10 @@ When somebody asks for a match and has written about a favourite, a language mod
 
 | Someone tries to | What stops them | Where |
 |---|---|---|
-| spend our money | Each call is set aside with its highest price before it is sent, in one statement that does nothing over the limit of the month (20 dollars). So parallel workers can't exceed it. A session can have 20 new texts read a day, an address 60 and an IPv6 /48 network 240. Without Redis nothing is read | `CallLedger`, `NoteReader`, `NoteReaderTest`, `RefinedMatchIntegrationTest` |
+| spend our money | Each call is set aside with its highest price before it is sent, in one statement that does nothing over the limit of the day (2 dollars) or the month (20). So parallel workers can't exceed them. A session can have 20 new texts read a day, an address 60 and an IPv6 /48 network 240. Without Redis nothing is read | `CallLedger`, `NoteReader`, `NoteReaderTest`, `RefinedMatchIntegrationTest` |
 | have more read than was counted, by changing a text at the right moment | Only the texts that were counted are read. When one was replaced in the meantime, the match does without | `MatchMaker`, `RefinedMatchIntegrationTest` |
 | make a text give orders to the model | The model gets it as data, apart from our rules, and has no tools. Of its answer we use only 32 numbers, cut to their range. A text that fools it changes only the match of its own writer | `ModelClient`, `NoteReaderTest` |
+| stop the reading for everybody with a text | Three failures in a row pause it, but whatever a text makes the model write is no failure ([what is left](../matching/README.md#what-it-costs-and-what-stops-it)) | `ModelClient`, `NoteReaderTest` |
 | steer the picks of others with a text | What a text says counts only in that match. The feel of the work and what others love stay as they are | `MatchRefinement`, `NoteFeel` |
 | find texts, the key or answers of the model in logs, events, traces or Kafka | They are never written there. A message has the id of a match and nothing else | `RefinedMatchIntegrationTest` |
 | get the key | It comes from a Secret that only the worker reads. The api only knows whether there is one | `deployment-worker.yaml`, `deployment_api_test.yaml` |
@@ -165,9 +166,9 @@ What people write about themselves goes along, so the app has to tell them befor
 **What is stored:** 32 numbers for each text, under a hash of the text, the work and the version of our rules. They are deleted
 with the last take that has this text. Of each call we keep the time, the price and how it went, without a hint at whose text it was. That stays.
 
-**Open:** about two hundred addresses, or fifty /48 networks, can use up the money of a month in a day. Then matches go on without
-texts until the next month, or until somebody raises the limit. There is no limit for a day that would spread the
-money over the month.
+**Open:** 8 addresses, or two /48 networks, can use up the money of a day with the most expensive texts, and about 30 addresses with
+short ones ([the numbers](../matching/README.md#what-it-costs-and-what-stops-it)). Then new texts don't count until the next day. Doing
+that on ten days uses up the month.
 
 **Open:** the same text about the same work is read only once, for everybody. So somebody who guesses a text word for word can notice
 that their match is refined faster, and conclude that somebody has written exactly this. It doesn't tell who.
@@ -227,7 +228,7 @@ The worst first. "Backlog" links to the item with the details.
 | Gap | What it allows | When |
 |---|---|---|
 | Two addresses can use up what we may ask the sources | Others find only what is stored already | Higher limits at the sources, with our contact details |
-| About two hundred addresses can use up the money for reading texts | Nobody's text counts until the next month | To be decided before there is a key in production ([above](#reading-what-people-wrote)) |
+| 8 addresses can use up the money of a day for reading texts, and that of the month in ten days | Nobody's new text counts until the next day or month | To be decided before there is a key in production ([above](#reading-what-people-wrote)) |
 | Someone with many /48 networks or rented machines gets the limits that often | Filling the database slowly | Cloudflare, Phase 6 |
 | Search stores every work that it finds, and nothing deletes works | Filling the database, with up to 295,000 works a day from one address | [Backlog](../backlog/2026-12-30-works-are-never-deleted.md) |
 | Every request writes an event and a trace, also a refused one | Filling their storage | [Backlog](../backlog/2026-12-30-refused-requests-fill-telemetry.md), with the ingress |

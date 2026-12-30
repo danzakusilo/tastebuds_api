@@ -128,34 +128,46 @@ app stops asking after 30.
 
 ### What it costs, and what stops it
 Every call is a row in `core.llm_call`, without a hint at whose text it was. Before a call, the highest price that it can have is
-added to the month in `core.llm_month`, in one statement that does nothing when the limit would be exceeded. Afterwards it is
-replaced by the price of the tokens that were used. So the sum of a month never exceeds the limit, however many workers there are.
+added to the month and the day in `core.llm_month`, in one statement that does nothing when a limit would be exceeded. Afterwards it is
+replaced by the price of the tokens that were used. So the sums never exceed the limits, however many workers there are.
 When nobody knows what a call has cost (a timeout, an error of the server, a worker that died), it keeps the highest price.
 
 | Limit | Default | Setting under `tastebuds.reading` |
 |---|---|---|
 | A calendar month (UTC), everything together | 20 dollars | `dollars-per-month` |
+| A day (UTC), everything together | 2 dollars | `dollars-per-day` |
 | New texts of a session in 24 hours | 20 | `notes-per-session-and-day` |
 | New texts of an address in 24 hours | 60, and 240 for a whole IPv6 /48 network | `notes-per-address-and-day` |
 
 By the prices of 2026-12-30 (0.10 dollars for a million tokens of input, 0.50 for output) a short text costs about 0.0004 dollars,
-**estimated** with 2,500 tokens of input and 350 of output, and at most 0.0016. So 20 dollars are enough for at least 12,000 short
-texts, and probably for 50,000. The longest text can cost up to 0.005 dollars.
+**estimated** with 2,500 tokens of input and 350 of output, and at most 0.0012. The longest text, 4,000 characters that each need many
+bytes, can cost up to 0.0047. So the 2 dollars of a day are enough for at least 1,700 short texts, probably for 5,000, but perhaps
+only for 430 of the most expensive ones.
 
-The two limits for a day are counted in Redis, before the match is answered. Without Redis no new text is read. The same text about
-the same work is read once, for everybody who wrote it, but counts once for each take. Only the texts that were counted are
-read: when one is replaced in the meantime, the match is `SKIPPED`. **Somebody with about two hundred addresses, or fifty IPv6 /48
-networks, can still use up the month in a day.** Then matches go on without texts until the
-next month, or until somebody raises the limit.
+The limits for a session and an address are counted in Redis, before the match is answered. Without Redis no new text is read. The
+same text about the same work is read once, for everybody who wrote it, but counts once for each take. A text that was replaced and
+came back counts again, because it has to be read again. **Somebody with 8 addresses, or two IPv6 /48 networks, can use up the money
+of a day with the most expensive texts,** and with about 30 addresses with short ones. Doing that on ten days uses up the month.
+Then matches go on without new texts until the next day or month, or until somebody raises the limit.
 
 Reading pauses for everybody when the model refuses requests (for as long as it asks, or five minutes), and for five minutes after
-three failures in a row. An answer that we can't use, or a request that it doesn't accept, is no reason for a pause, because a text
-could cause it.
+three failures in a row: errors of the server, no answer within 60 seconds, or an answer that isn't from the model. Nothing that a
+text can make the model write counts as one: an answer that is odd, too long or cut off is unusable, and the text isn't sent again.
+
+A match waits for the model until about 22 seconds after it was asked for. The call goes on after that for up to 60 seconds, and the
+next match has the answer. That matters most for the first text of a day: Anthropic prepares the form of the answer at its first use
+and again after 24 hours without use, and doesn't say how long that takes. Three things can still pause reading without anything being
+broken:
+
+- That preparation, if it takes longer than 60 seconds for three texts in a row.
+- Three texts in a row that make the server itself fail, or need a minute for their 600 tokens of answer. We know of no such text.
+- Many texts in a short time, if together they reach the limit that Anthropic sets for our requests. It then says how long we have to
+  wait, and reading pauses for everybody that long, up to an hour.
 
 What was spent, and on what:
 ```sql
 SELECT month, cost / 1e9 AS dollars FROM core.llm_month ORDER BY month DESC;
-SELECT called_at::date AS day, outcome, count(*), sum(cost) / 1e9 AS dollars, max(paused_until) AS paused_until
+SELECT day, outcome, count(*), sum(cost) / 1e9 AS dollars, max(paused_until) AS paused_until
 FROM core.llm_call GROUP BY 1, 2 ORDER BY 1 DESC, 2;
 ```
 Every message also leaves a wide event with the price ([schema](../observability/WIDE_EVENT_SCHEMA.md)).
@@ -164,12 +176,12 @@ Every message also leaves a wide event with the price ([schema](../observability
 | What | What happens |
 |---|---|
 | No key, over a limit of a day, or no Redis | `SKIPPED` in the first answer. Nothing is sent |
-| Over the limit of the month, or a pause | `REFINING`, and `SKIPPED` as soon as the worker sees it |
-| The model fails, is slower than 8 seconds or answers nonsense | `SKIPPED`. The text isn't sent again for this match. It is for the next one, unless the answer was nonsense |
-| Kafka is down | Matches and takes go on. The event waits in `core.event_publication` and is sent again every few seconds. A match that waited too long is `SKIPPED` |
+| Over the limit of the day or month, or a pause | `SKIPPED` in the first answer, and nothing counts towards the limits of the session and the address. When it begins only after that answer, `SKIPPED` as soon as the worker sees it, and the text has counted |
+| The model fails, is too slow or answers nonsense | `SKIPPED`. The text isn't sent again for this match. For the next one it is after a failure, but not after nonsense, and a late answer is there already |
+| Kafka is down, or its address is unknown | Matches and takes go on. The event waits in `core.event_publication` and is sent again every few seconds. A match that waited too long is `SKIPPED`. A worker that starts at this moment does its other work, and looks for Kafka every 10 seconds |
 | No worker runs, or it is too slow | `SKIPPED` after 25 seconds. Messages that come too late do nothing |
 | A worker stops for an update | It finishes the match it is working on. The other messages go to the next worker |
-| A worker is killed during a call | The message comes again, but the text isn't sent again, because nobody knows whether the call was paid. The match is `SKIPPED`. The next match with this text reads it, from one minute later |
+| A worker is killed during a call | The message comes again, but the text isn't sent again, because nobody knows whether the call was paid. The match is `SKIPPED`. The next match with this text reads it, from two minutes later |
 | A message fails three times | It goes to `matching.recompute-requested.dlq` ([how to see and repeat it](../deploy/LOCAL_CLUSTER.md#messages-that-were-put-aside)) |
 
 ### What a text can't do

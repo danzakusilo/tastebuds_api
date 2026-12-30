@@ -121,7 +121,7 @@ printf '%s' "$key" | kube -n tastebuds create secret generic tastebuds-anthropic
 scripts/k8s/deploy-core.sh
 ```
 
-The limit is 20 dollars a month. For another one, add `TASTEBUDS_READING_DOLLARSPERMONTH` to `extraEnv`.
+The limits are 2 dollars a day and 20 a month. For others, add `TASTEBUDS_READING_DOLLARSPERDAY` and `TASTEBUDS_READING_DOLLARSPERMONTH` to `extraEnv`.
 
 ## Messages that were put aside
 
