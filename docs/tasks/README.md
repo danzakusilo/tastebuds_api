@@ -19,7 +19,7 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [008](008-migrate-command-and-db-roles.md) | `migrate` command (Flyway as a separate process with the non-superuser schema owner), test roles mirror production, DB role docs | 1 | DONE |
 | [009](009-helm-chart-core.md) | Helm chart for core: api/worker Deployments, migration Job hook, restricted pod security, `scripts/k8s/lint.sh` in CI (depends on 008) | 1 | DONE |
 | [010](010-local-k3d-cluster.md) | Local k3d cluster: pinned tools, CloudNativePG with roles and pgvector, Redis (depends on 008, 009) | 1 | DONE |
-| [011](011-deploy-core-local-smoke.md) | Deploy core to k3d with in-cluster LGTM; exit-criterion smoke test (depends on 009, 010) | 1 | READY |
+| [011](011-deploy-core-local-smoke.md) | Deploy core to k3d with in-cluster LGTM; exit-criterion smoke test (depends on 009, 010) | 1 | DONE |
 | [012](012-rate-limit-contention-fail-closed.md) | Cap parallel calls per bucket: in-flight cap per key + Bucket4j retry cap, contention gets 429 instead of failing open; fail-open tests name the failure (audit B1, D3) | 1 | DONE |
 | [013](013-docs-audit-fixes.md) | Documentation fixes from the spec audit (C1–C11): leaked keys and rotation, DNS lookups in forwarded headers, DB default privileges, error gaps | 1 | DONE |
 | [014](014-tests-name-the-reason.md) | Tests name the reason: least-privilege SQLSTATE 42501, V2 default privileges, controllers only in the api role (audit D1, D2, D4) | 1 | DONE |
@@ -28,3 +28,4 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [017](017-catalog-search.md) | Someone can search for films, books, music, games and more | 2 | DONE |
 | [019](019-takes.md) | Someone without an account can save what they love about an item | 2 | DONE |
 | [024](024-who-may-do-what.md) | Threat model, and a test that asks every endpoint whose data it hands out | 1 | HANDOFF |
+| [025](025-limits-and-traces.md) | Limits hold for people with many addresses, and traces don't say what someone loves | 1 | BUILDING |
