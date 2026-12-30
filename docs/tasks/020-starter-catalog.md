@@ -46,6 +46,7 @@ TMDB and IGDB (018), vibes of the works (021).
 - `docs/tasks/017-catalog-search.md`
 - `docs/PLAN.md`
 - `SECURITY.md`
+- `docs/security/**`
 - `docs/observability/**`
 - `docs/deploy/**`
 - `docs/catalog/**`
