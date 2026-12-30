@@ -34,7 +34,8 @@ take of the session that sends the request. A session has at most one take on ea
 - **An address can send 2000 `PUT`s a day** (`per-address-and-day` of the rule under `tastebuds.rate-limit.rules`), because
   anyone can get a new session. The day begins with the first one. Every `PUT` counts, also one that is refused or changes
   nothing. After that the answer is a `429` with `Retry-After`, which can be up to 86400 seconds. People who share an address
-  share this limit. An IPv6 address stands for its /64 network.
+  share this limit. An IPv6 address stands for its /64 network, and all networks
+  of a /48 together can send four times as many (`tastebuds.web.clients-per-ipv6-network`).
 - **While Redis is down, the limit for the address doesn't work**, like every rate limit (docs/PLAN.md §8.2). The limit for the
   session still does, because it counts rows in Postgres, but nothing limits how many sessions somebody gets.
 - **Whose take it is** comes only from the token. A take of another session gets the same `404` as one that doesn't exist.

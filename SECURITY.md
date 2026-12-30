@@ -23,7 +23,7 @@ Highlights already in place:
   `migrate` process, and integration tests use the same roles. See [docs/deploy/DATABASE.md](docs/deploy/DATABASE.md)
 - Actuator on a separate, non-public port with only health/info exposed
 - Postgres statement timeout (5 s); request limits: headers 16 KB, any request body 1 MB (413 problem+json), form posts 1 MB
-- Per-client rate limiting on `/v1/**`: cost-weighted token buckets in Redis, keyed by client IP (IPv6 by /64) and, for requests with a valid anonymous session token, also by session (both buckets must allow), checked before authentication; over the limit: 429 problem+json with `Retry-After`. Fails open while Redis is unavailable (unreachable, or no answer within `tastebuds.rate-limit.timeout`, 250 ms by default); parallel requests on one bucket beyond 16 in flight on one pod (also while Redis does not answer on an open connection), or after 32 lost compare-and-swap attempts, get 429 with `Retry-After: 1`; the calls in flight (at most 16 per bucket and pod) still fail open when Redis answers too slowly
+- Per-client rate limiting on `/v1/**`: cost-weighted token buckets in Redis, keyed by client IP (IPv6 by /64, and by /48 with four times the limit) and, for requests with a valid anonymous session token, also by session (both buckets must allow), checked before authentication; over the limit: 429 problem+json with `Retry-After`. Fails open while Redis is unavailable (unreachable, or no answer within `tastebuds.rate-limit.timeout`, 250 ms by default); parallel requests on one bucket beyond 16 in flight on one pod (also while Redis does not answer on an open connection), or after 32 lost compare-and-swap attempts, get 429 with `Retry-After: 1`; the calls in flight (at most 16 per bucket and pod) still fail open when Redis answers too slowly
 - Anonymous sessions (`POST /v1/sessions/anonymous`): HMAC-SHA256-signed bearer tokens with a fixed lifetime (30 days by default), verified without server state; invalid or expired tokens get one uniform 401 problem+json. A session opens only endpoints whose rule allows it; unlisted paths need a signed-in account. Format and key rotation: [docs/security/ANON_SESSIONS.md](docs/security/ANON_SESSIONS.md)
 - Media search (`GET /v1/media/search`, anonymous sessions only) asks public databases at fixed HTTPS addresses. They get
   the words of the search and a neutral client name, nothing about the person: no address, session or trace header. The
@@ -31,13 +31,13 @@ Highlights already in place:
   words could still be guessed from it). Answers are capped at 2 MB (Wikidata 6 MB) and treated as untrusted:
   redirects are not followed, texts are cut to size and lose invisible characters, cover addresses must be HTTPS, and only
   the source that described a work can correct it, and nobody can merge two works. A session may send 20 searches a minute on
-  to the sources and an address 40, and each source has a limit for the whole deployment, of which one address gets
+  to the sources and an address 40, at most 1,000 a day, and each source has a limit for the whole deployment, of which one address gets
   at most half. All of this is counted in Redis;
   without Redis no source is asked
 - Takes (`/v1/me/takes/{mediaId}`, anonymous sessions only) are private to the session that saved them. The owner comes only
   from the token, and a take of another session gets the same 404 as one that doesn't exist. What people write appears in no
   log, wide event, span or error answer. The worker deletes takes when their session has ended. So that nobody can fill
-  the database, a session can have 500 takes, and an address can send 2,000 requests a day that save one. The second
+  the database, a session can have 500 takes, and an address can send 2,000 requests a day that save one (an IPv6 /48 8,000). The second
   limit is counted in Redis, whose key contains the address in plain form for up to a day (that of the other rate limits
   for a few minutes), and it fails open like them
 - Distroless non-root container image; Trivy, CodeQL, gitleaks and Renovate in CI
