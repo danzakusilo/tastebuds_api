@@ -14,3 +14,6 @@ internal class Pick(
     /** How many people who love a favourite love this work too. */
     val supporterCount: Int,
 )
+
+/** Whether nobody who loves a favourite is behind any of [picks]. */
+internal fun isFallback(picks: List<Pick>) = picks.none { it.supporterCount > 0 }

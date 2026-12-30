@@ -63,6 +63,18 @@ public class QuickMatch extends TableImpl<QuickMatchRecord> {
 
     public final TableField<QuickMatchRecord, OffsetDateTime> EXPIRES_AT = createField(DSL.name("expires_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
+    public final TableField<QuickMatchRecord, UUID[]> FAVOURITES = createField(DSL.name("favourites"), SQLDataType.UUID.array(), this, "");
+
+    public final TableField<QuickMatchRecord, UUID[]> TEXTS = createField(DSL.name("texts"), SQLDataType.UUID.array(), this, "");
+
+    public final TableField<QuickMatchRecord, byte[]> LOT = createField(DSL.name("lot"), SQLDataType.BLOB, this, "");
+
+    public final TableField<QuickMatchRecord, OffsetDateTime> REFINE_UNTIL = createField(DSL.name("refine_until"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
+
+    public final TableField<QuickMatchRecord, JSONB> REFINED_PICKS = createField(DSL.name("refined_picks"), SQLDataType.JSONB, this, "");
+
+    public final TableField<QuickMatchRecord, String> REFINED_VERSION = createField(DSL.name("refined_version"), SQLDataType.CLOB, this, "");
+
     private QuickMatch(Name alias, Table<QuickMatchRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

@@ -75,6 +75,54 @@ public class QuickMatchRecord extends UpdatableRecordImpl<QuickMatchRecord> {
         return (OffsetDateTime) get(6);
     }
 
+    public void setFavourites(UUID[] value) {
+        set(7, value);
+    }
+
+    public UUID[] getFavourites() {
+        return (UUID[]) get(7);
+    }
+
+    public void setTexts(UUID[] value) {
+        set(8, value);
+    }
+
+    public UUID[] getTexts() {
+        return (UUID[]) get(8);
+    }
+
+    public void setLot(byte[] value) {
+        set(9, value);
+    }
+
+    public byte[] getLot() {
+        return (byte[]) get(9);
+    }
+
+    public void setRefineUntil(OffsetDateTime value) {
+        set(10, value);
+    }
+
+    public OffsetDateTime getRefineUntil() {
+        return (OffsetDateTime) get(10);
+    }
+
+    public void setRefinedPicks(JSONB value) {
+        set(11, value);
+    }
+
+    public JSONB getRefinedPicks() {
+        return (JSONB) get(11);
+    }
+
+    public void setRefinedVersion(String value) {
+        set(12, value);
+    }
+
+    public String getRefinedVersion() {
+        return (String) get(12);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -92,7 +140,7 @@ public class QuickMatchRecord extends UpdatableRecordImpl<QuickMatchRecord> {
         super(QuickMatch.QUICK_MATCH);
     }
 
-    public QuickMatchRecord(UUID id, UUID ownerId, String status, Boolean fallback, String algoVersion, JSONB picks, OffsetDateTime expiresAt) {
+    public QuickMatchRecord(UUID id, UUID ownerId, String status, Boolean fallback, String algoVersion, JSONB picks, OffsetDateTime expiresAt, UUID[] favourites, UUID[] texts, byte[] lot, OffsetDateTime refineUntil, JSONB refinedPicks, String refinedVersion) {
         super(QuickMatch.QUICK_MATCH);
 
         setId(id);
@@ -102,6 +150,12 @@ public class QuickMatchRecord extends UpdatableRecordImpl<QuickMatchRecord> {
         setAlgoVersion(algoVersion);
         setPicks(picks);
         setExpiresAt(expiresAt);
+        setFavourites(favourites);
+        setTexts(texts);
+        setLot(lot);
+        setRefineUntil(refineUntil);
+        setRefinedPicks(refinedPicks);
+        setRefinedVersion(refinedVersion);
         resetTouchedOnNotNull();
     }
 }
