@@ -237,7 +237,7 @@ internal class MediaStoreTest(
     }
 
     @Test
-    fun `the source that describes a work can correct everything but its kind`() {
+    fun `the source that describes a work can correct everything`() {
         val wrong =
             book(
                 openLibrary("OL1W"),
@@ -259,7 +259,7 @@ internal class MediaStoreTest(
         save(right)
 
         val corrected = search("dune").single()
-        assertEquals(MediaSummary(id, MediaKind.BOOK, "Dune", 1965, listOf("F. Herbert"), right.coverUrl), corrected)
+        assertEquals(MediaSummary(id, MediaKind.MUSIC_WORK, "Dune", 1965, listOf("F. Herbert"), right.coverUrl), corrected)
         assertEquals(emptyList(), search("sandworms"), "its old titles are gone")
         assertEquals(listOf(corrected), search("дюна"), "those of the other source are not")
         val stored = jdbc.sql("select popularity, tags::text from media").query { row, _ -> row.getInt(1) to row.getString(2) }

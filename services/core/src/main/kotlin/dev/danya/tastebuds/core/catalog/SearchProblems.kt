@@ -16,7 +16,10 @@ internal class SearchRefused(
 internal class SourcesUnavailable :
     ErrorResponseException(
         HttpStatus.SERVICE_UNAVAILABLE,
-        ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "The media sources can't be reached. Try again in a moment."),
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.SERVICE_UNAVAILABLE,
+            "We found nothing, but not all media sources answered, so something may be missing. Try again in a moment.",
+        ),
         null,
     )
 
