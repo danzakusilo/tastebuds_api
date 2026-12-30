@@ -79,7 +79,8 @@ or changed." Defines:
 - `export KUBECONFIG="$root/.tools/kubeconfig"`; `export HELM_CONFIG_HOME="$root/.tools/helm/config"`,
   `HELM_CACHE_HOME="$root/.tools/helm/cache"`, `HELM_DATA_HOME="$root/.tools/helm/data"`;
   `export KUBECACHEDIR="$root/.tools/kube-cache"` (kubectl and Helm otherwise write their API discovery cache to
-  `~/.kube/cache`, even with `KUBECONFIG` set).
+  `~/.kube/cache`, even with `KUBECONFIG` set). `export KUBERC=off`, so that `~/.kube/kuberc` is not read. All other
+  `HELM_*` variables are unset first: `HELM_KUBEAPISERVER`, for example, wins over `--kube-context`.
 - `PATH="$("$root/scripts/k8s/tools.sh"):$PATH"` (pinned tools first, so a different system version never runs).
 - `kube() { kubectl --context "$KUBE_CONTEXT" "$@"; }` and `helm_local() { helm --kube-context "$KUBE_CONTEXT" "$@"; }`:
   scripts call only these, never bare `kubectl`/`helm` against a cluster. Never wrap kubectl or helm in another
@@ -140,7 +141,7 @@ metadata:
   namespace: tastebuds
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie   # "standard" images include pgvector
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-202612070809-standard-trixie   # dated build with pgvector 0.8.7
   enableSuperuserAccess: false
   storage:
     size: 2Gi
@@ -249,14 +250,12 @@ Deployment `redis` (1 replica) and Service `redis` (ClusterIP, port 6379 → `re
 | Check | SQL | Expected |
 |---|---|---|
 | database owner | `select pg_get_userbyid(datdba) from pg_database where datname = 'tastebuds'` | `migrator` |
-| migrator | `select concat(rolsuper::text, ',', rolcanlogin::text) from pg_roles where rolname = 'migrator'` | `false,true` |
-| app_rw | `select rolcanlogin::text from pg_roles where rolname = 'app_rw'` | `false` |
-| app login role | `select concat(rolsuper::text, ',', rolcanlogin::text, ',', pg_has_role('tastebuds_app', 'app_rw', 'member')::text) from pg_roles where rolname = 'tastebuds_app'` | `false,true,true` |
+| roles | for `app_rw`, `migrator` and `tastebuds_app`: `rolcanlogin`, and whether any of superuser, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS is set (query in `cluster-up.sh`) | only `migrator` and `tastebuds_app` log in; none has an extra right |
+| memberships | every row of `pg_auth_members` in which one of the three roles is the member or the group | `tastebuds_app in app_rw` only |
 | pgvector | `select count(*) from pg_extension where extname = 'vector'` | `1` |
 
-   The app login role row checks the DATABASE.md contract "LOGIN, member of `app_rw`, nothing else" as far as role
-   attributes go: not superuser, can log in, member of `app_rw`. A missing role gives empty output, which is a
-   mismatch.
+   These rows check the DATABASE.md contract, including "member of `app_rw`, nothing else". A missing role changes the
+   output, which is a mismatch.
 
    Before the first query, wait until Postgres answers `select 1` (12 attempts, 5 s apart). After a hard stop of the
    cluster the `Ready` condition from before the stop is still there for a few seconds, while the pod isn't up yet.
@@ -345,13 +344,13 @@ cluster on 2026-12-30 (Linux, amd64).
 | The 12 checksums in §1 match the projects' checksum files | Audit (downloaded and hashed all 12). This amendment downloaded kubectl and Helm for linux-amd64 again: `sha256sum` equals the table |
 | Chart `cloudnative-pg` 0.29.2 ships operator 1.30.2; the `DatabaseRole` CRD has every field used, including `status.applied` | Audit |
 | The pinned CRDs-catalog commit has the Cluster and DatabaseRole schemas; `kubeconform -strict` passes `postgres.yaml` | Audit |
-| `postgresql:17.12-standard-trixie` exists for amd64 and arm64 and has pgvector, which is not trusted. The tag moves: it had pgvector 0.8.7 on 2026-11-21 and has 1.0.0 since its rebuild of 2026-12-28 | Audit, Build |
+| `postgresql:17.12-202612070809-standard-trixie` exists for amd64 and arm64 and has pgvector, which is not trusted. The tag without a date moves: its builds have pgvector 1.0.0 since 2026-12-14. This is the newest build with 0.8.7, the version of the test containers | Audit, Build |
 | `postInitApplicationSQL` runs as superuser; with `initdb.secret` set, CNPG creates no `<cluster>-app` Secret | Audit |
 | The superuser owns `vector`; `ALTER EXTENSION vector UPDATE` as `migrator` fails with "must be owner of extension vector" | Audit (C8, pgvector 0.8.7 container) |
 | `rancher/k3s:v1.35.10-k3s1` exists; `k3d cluster get` exits 1 for a missing cluster | Audit |
 | `redis:8.10.3-alpine` runs as 999:1000 with protected mode off and starts read-only as non-root | Audit |
 | Helm 4 `--wait` with no value selects the watcher strategy | Audit (Helm 4.3 help) |
-| The §7 step 9 queries print exactly the expected strings, and the app login role row catches a superuser app role | Ran on `postgres:17` after the DATABASE.md bootstrap SQL: `false,true`, `false`, `false,true,true`; after `ALTER ROLE tastebuds_app SUPERUSER`: `true,true,true`; for a missing role: empty output |
+| The §7 step 9 queries accept the planned roles, and refuse CREATEDB on `migrator` and an extra membership of `tastebuds_app` | Build |
 | The AC 3 `grep` finds bare calls at command position, ignores comments and plain mentions, and prints nothing on the current tree | Ran on the current tree: no output. Ran on simulated `env.sh`, `tools.sh` and `cluster-up.sh` from this spec plus a file with five bare-call forms (line start, `$(`, `if`, after `\|`, after `&&`): all five found; in the clean files only the two wrapper definitions match. Without `-H`, grep prints no file name when only `lint.sh` matches, so a `grep -v '^scripts/k8s/lint.sh:'` filter removes nothing |
 | bash 3.2 writes a heredoc to a temporary file; a pipe from the builtin `printf` stays a pipe | Ran `bash:3.2.57` and `bash:5.2.37`: heredoc stdin is `/tmp/sh-thd-… (deleted)` in 3.2 and a pipe in 5.2; `printf … \|` gives a pipe in both |
 | curl `--retry` retries timeouts (exit 28) with a 1 s, 2 s, 4 s backoff; `--speed-time` alone uses a 1 byte/s floor | curl 7.81 manual |
@@ -417,7 +416,7 @@ No automated test framework exists for these scripts; the checks below are requi
 - `scripts/k8s/lint.sh` (shellcheck covers `env.sh`, `tools.sh`, `cluster-up.sh`, `cluster-down.sh`; kubeconform covers
   the three manifests).
 - Two consecutive `scripts/k8s/cluster-up.sh` runs (AC 1), with the Secret `resourceVersion`s before and after; the
-  step 9 output shows all five checks, including `false,true,true` for the app login role.
+  step 9 output shows all checks.
 - The checksum-mismatch run of `tools.sh` (AC 2, negative): its stderr line with both hashes, exit code 1, and
   `ls -a .tools/bin .tools` showing no `helm`, no `.helm.version` and no temporary directory.
 - The AC 3a `grep` output (two `env.sh` lines) and the AC 3b scratch-home run with the empty `find` output.

@@ -12,20 +12,29 @@ You need Linux or macOS with Docker, git, curl and openssl. The cluster itself u
 6 GB free when core and the observability stack run in it too. The scripts download k3d, kubectl and Helm in fixed
 versions into `.tools/` (ignored by git) and check their SHA-256 first. The first run downloads about 600 MB in total.
 
+A cluster that you leave running starts again together with Docker, for example after a reboot, and takes its 1 GB of
+memory again. To stop it and keep the database until the next `cluster-up.sh`:
+
+```bash
+source scripts/k8s/env.sh && k3d cluster stop tastebuds
+```
+
 ## What it creates
 
 | Component | Namespace | Details |
 |---|---|---|
 | k3d cluster `tastebuds` | | One node with k3s v1.35.10. The API listens on 127.0.0.1:6550 only. No Traefik |
 | CloudNativePG operator 1.30.2 | `cnpg-system` | Helm release `cnpg`; runs Postgres |
-| Postgres `tastebuds-db` | `tastebuds` | 17.12 with pgvector, one instance, database `tastebuds` owned by `migrator` |
+| Postgres `tastebuds-db` | `tastebuds` | 17.12 with pgvector 0.8.7 (a dated image build), one instance, database `tastebuds` owned by `migrator` |
 | Roles `app_rw` and `tastebuds_app` | `tastebuds` | `DatabaseRole` resources; see [DATABASE.md](DATABASE.md) for what each role may do |
 | Redis 8.10 | `tastebuds` | Service `redis`, port 6379. No password, nothing stored on disk, 64 MB of data at most |
 
 The namespace `tastebuds` enforces the `restricted` Pod Security Standard, so Kubernetes refuses a pod that asks for more
 rights than it needs.
 
-At the end `cluster-up.sh` checks in the database that the roles are as DATABASE.md describes them, and fails if not.
+At the end `cluster-up.sh` checks in the database that the roles are as DATABASE.md describes them, and fails if not:
+the owner, who can log in, no extra rights such as `SUPERUSER` or `CREATEDB`, and `tastebuds_app` in `app_rw` as the
+only membership.
 
 ## Passwords
 
@@ -50,8 +59,8 @@ kube -n tastebuds exec -it tastebuds-db-1 -c postgres -- psql tastebuds   # as t
 ```
 
 `kube` and `helm_local` are kubectl and Helm, tied to this cluster. Sourcing the file points `KUBECONFIG`,
-`KUBECACHEDIR`, the `HELM_*_HOME` variables and `PATH` of that shell to `.tools/`. Your own `~/.kube/config` and Helm
-configuration are never read or changed.
+`KUBECACHEDIR`, the `HELM_*_HOME` variables and `PATH` of that shell to `.tools/`, and removes every other `HELM_*`
+variable from it. Your own `~/.kube` and Helm configuration are never read or changed.
 
 ## Newer pgvector
 
@@ -65,7 +74,7 @@ kube -n tastebuds exec tastebuds-db-1 -c postgres -- psql -d tastebuds -c 'ALTER
 ## What is kept
 
 - `cluster-down.sh` deletes the database, Redis, the passwords and `.tools/kubeconfig`. The tools in `.tools/` stay.
-- Stopping the cluster (`k3d cluster stop tastebuds` after sourcing `env.sh`, or a reboot) keeps the database.
+- Stopping the cluster or rebooting keeps the database.
 - Redis loses its data on every restart.
 - Deleting a `DatabaseRole` resource keeps the role in Postgres.
 

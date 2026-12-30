@@ -11,8 +11,12 @@ KUBE_CONTEXT=k3d-tastebuds
 NAMESPACE=tastebuds
 
 export KUBECONFIG="$root/.tools/kubeconfig"
+# Defaults and aliases from ~/.kube/kuberc would apply to our kubectl calls too.
+export KUBERC=off
 # kubectl and Helm otherwise write their discovery cache to ~/.kube/cache, even with KUBECONFIG set.
 export KUBECACHEDIR="$root/.tools/kube-cache"
+# Any HELM_* variable of the user can send Helm elsewhere: HELM_KUBEAPISERVER even wins over --kube-context.
+unset "${!HELM_@}"
 export HELM_CONFIG_HOME="$root/.tools/helm/config"
 export HELM_CACHE_HOME="$root/.tools/helm/cache"
 export HELM_DATA_HOME="$root/.tools/helm/data"
