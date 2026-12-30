@@ -1,0 +1,266 @@
+{
+ "created": "2026-12-30T15:00:00.000Z",
+ "count": 2,
+ "offset": 0,
+ "release-groups": [
+  {
+   "id": "1b022e01-4da6-387b-8658-8678046e4cef",
+   "score": 100,
+   "count": 100,
+   "title": "Nevermind",
+   "first-release-date": "1991-09-24",
+   "primary-type": "Album",
+   "tags": [
+    {
+     "count": 7,
+     "name": "rock"
+    },
+    {
+     "count": 0,
+     "name": "pop"
+    },
+    {
+     "count": 24,
+     "name": "alternative rock"
+    },
+    {
+     "count": 0,
+     "name": "90s"
+    },
+    {
+     "count": 0,
+     "name": "punk"
+    },
+    {
+     "count": -1,
+     "name": "metal"
+    },
+    {
+     "count": 3,
+     "name": "punk rock"
+    },
+    {
+     "count": 52,
+     "name": "grunge"
+    },
+    {
+     "count": 0,
+     "name": "alternative"
+    },
+    {
+     "count": 0,
+     "name": "heavy"
+    },
+    {
+     "count": 0,
+     "name": "melodic"
+    },
+    {
+     "count": 0,
+     "name": "alternative pop"
+    },
+    {
+     "count": -2,
+     "name": "1991"
+    },
+    {
+     "count": -2,
+     "name": "black"
+    },
+    {
+     "count": -2,
+     "name": "rock and indie"
+    },
+    {
+     "count": -2,
+     "name": "dave 1991"
+    },
+    {
+     "count": 0,
+     "name": "dense"
+    },
+    {
+     "count": 0,
+     "name": "surf punk"
+    },
+    {
+     "count": -2,
+     "name": "hidden track"
+    },
+    {
+     "count": 0,
+     "name": "existential"
+    },
+    {
+     "count": 0,
+     "name": "angry"
+    },
+    {
+     "count": 0,
+     "name": "energetic"
+    },
+    {
+     "count": 0,
+     "name": "depressive"
+    },
+    {
+     "count": 0,
+     "name": "male vocalist"
+    },
+    {
+     "count": 0,
+     "name": "poetic"
+    },
+    {
+     "count": 0,
+     "name": "lonely"
+    },
+    {
+     "count": 0,
+     "name": "aggressive"
+    },
+    {
+     "count": 0,
+     "name": "nihilistic"
+    },
+    {
+     "count": 0,
+     "name": "passionate"
+    },
+    {
+     "count": 0,
+     "name": "anthemic"
+    },
+    {
+     "count": -2,
+     "name": "rerip grunge"
+    },
+    {
+     "count": -2,
+     "name": "hardnheavy"
+    },
+    {
+     "count": -2,
+     "name": "pop/rock"
+    },
+    {
+     "count": 0,
+     "name": "alternative/indie rock"
+    },
+    {
+     "count": 0,
+     "name": "alternative pop/rock"
+    },
+    {
+     "count": 1,
+     "name": "alternative/indie"
+    },
+    {
+     "count": 0,
+     "name": "alienation"
+    },
+    {
+     "count": 0,
+     "name": "anxious"
+    },
+    {
+     "count": 0,
+     "name": "sarcastic"
+    },
+    {
+     "count": 0,
+     "name": "rebellious"
+    },
+    {
+     "count": -1,
+     "name": "offizielle charts"
+    },
+    {
+     "count": 0,
+     "name": "cryptic"
+    },
+    {
+     "count": 1,
+     "name": "seattle sound"
+    },
+    {
+     "count": 0,
+     "name": "misanthropic"
+    },
+    {
+     "count": 0,
+     "name": "pessimistic"
+    },
+    {
+     "count": 0,
+     "name": "self-hatred"
+    },
+    {
+     "count": -1,
+     "name": "jahrescharts 2021"
+    },
+    {
+     "count": -2,
+     "name": "pop/rock/indie/electronic"
+    },
+    {
+     "count": -2,
+     "name": "aktuelle charts"
+    },
+    {
+     "count": -1,
+     "name": "discogs/the most popular album released every year from 1950 to 2020"
+    },
+    {
+     "count": -1,
+     "name": "jahrescharts 2022"
+    },
+    {
+     "count": 0,
+     "name": "nsfw cover art"
+    },
+    {
+     "count": 0,
+     "name": "5+ wochen"
+    },
+    {
+     "count": 0,
+     "name": "apathetic"
+    },
+    {
+     "count": 0,
+     "name": "jahrescharts 2024"
+    },
+    {
+     "count": 1,
+     "name": "punk/hardcore"
+    }
+   ],
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  },
+  {
+   "id": "21590daa-5b86-327d-b090-05f2546d2d4a",
+   "score": 87,
+   "count": 1,
+   "title": "Nevermind Sessions",
+   "primary-type": "Album",
+   "artist-credit": [
+    {
+     "name": "Nirvana",
+     "artist": {
+      "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+      "name": "Nirvana"
+     }
+    }
+   ]
+  }
+ ]
+}

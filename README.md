@@ -20,7 +20,7 @@ observability, security, scalability and transparent agentic development.
 
 ## Stack
 Kotlin 2.3 · Java 21 (virtual threads) · Spring Boot 4.1 · Spring Security / Authorization Server · PostgreSQL 17 + pgvector ·
-Flyway · Kafka · Redis · OpenTelemetry · Grafana LGTM · Testcontainers · Kubernetes (k3d / k3s) · GitHub Actions
+jOOQ · Flyway · Kafka · Redis · OpenTelemetry · Grafana LGTM · Testcontainers · Kubernetes (k3d / k3s) · GitHub Actions
 
 ## Run it
 Requirements: JDK 21, Docker.
@@ -30,7 +30,12 @@ Requirements: JDK 21, Docker.
 docker compose -f deploy/compose/compose.yaml up -d    # optional: Grafana on http://localhost:3000
 ./gradlew :services:core:bootTestRun                   # core API on :8080 (Postgres and Redis via Testcontainers)
 curl localhost:8080/v1/meta
+token=$(curl -s -X POST localhost:8080/v1/sessions/anonymous | jq -r .token)
+curl -H "Authorization: Bearer $token" 'localhost:8080/v1/media/search?q=dune'
 ```
+The search asks Wikidata, Open Library, MusicBrainz and AniList. Wikimedia allows only 10 requests a minute (about three
+new searches) until the name we send has contact details: `TASTEBUDS_CATALOG_USERAGENT="media-catalog/1.0 (you@example.org)"`.
+
 Then open Grafana → Explore → Tempo/Loki and search for service `tastebuds-core`.
 
 ## Repository map

@@ -1,0 +1,70 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 1,
+    "ns": 0,
+    "title": "Q190192",
+    "index": 1,
+    "pageprops": {
+     "wb-sitelinks": "78"
+    }
+   },
+   {
+    "pageid": 2,
+    "ns": 0,
+    "title": "Q60834962",
+    "index": 2,
+    "pageprops": {
+     "wb-sitelinks": "71"
+    }
+   },
+   {
+    "pageid": 3,
+    "ns": 0,
+    "title": "Q155653",
+    "index": 3,
+    "pageprops": {
+     "wb-sitelinks": "110"
+    }
+   },
+   {
+    "pageid": 4,
+    "ns": 0,
+    "title": "Q187745",
+    "index": 4,
+    "pageprops": {
+     "wb-sitelinks": "64"
+    }
+   },
+   {
+    "pageid": 5,
+    "ns": 0,
+    "title": "Q186162",
+    "index": 5,
+    "pageprops": {
+     "wb-sitelinks": "64"
+    }
+   },
+   {
+    "pageid": 6,
+    "ns": 0,
+    "title": "Q18357077",
+    "index": 6,
+    "pageprops": {
+     "wb-sitelinks": "8"
+    }
+   },
+   {
+    "pageid": 7,
+    "ns": 0,
+    "title": "Q74331",
+    "index": 7,
+    "pageprops": {
+     "wb-sitelinks": "51"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,80 @@
+{
+ "created": "2026-12-30T15:00:00.000Z",
+ "count": 2,
+ "offset": 0,
+ "works": [
+  {
+   "id": "41c94a08-a551-3c86-bb17-d9a52e3a618b",
+   "type": "Song",
+   "score": 100,
+   "title": "Bohemian Rhapsody",
+   "language": "eng",
+   "relations": [
+    {
+     "type": "lyricist",
+     "direction": "backward",
+     "artist": {
+      "id": "022589ac-7177-460d-a178-9976cf70e29f",
+      "name": "Freddie Mercury"
+     }
+    },
+    {
+     "type": "composer",
+     "direction": "backward",
+     "artist": {
+      "id": "022589ac-7177-460d-a178-9976cf70e29f",
+      "name": "Freddie Mercury"
+     }
+    },
+    {
+     "type": "performance",
+     "direction": "backward"
+    },
+    {
+     "type": "performance",
+     "direction": "backward"
+    },
+    {
+     "type": "performance",
+     "direction": "backward"
+    }
+   ]
+  },
+  {
+   "id": "84e83b46-e81a-414f-b403-2ace9b483dac",
+   "score": 100,
+   "title": "Moonlight Sonata",
+   "language": "zxx",
+   "relations": [
+    {
+     "type": "orchestrator",
+     "direction": "backward",
+     "artist": {
+      "id": "cf446851-7c71-4822-a3b9-333b87ff2b60",
+      "name": "Leopold Stokowski"
+     }
+    },
+    {
+     "type": "composer",
+     "direction": "backward",
+     "artist": {
+      "id": "1f9df192-a621-4f54-8850-2c5373b7eac9",
+      "name": "Ludwig van Beethoven"
+     }
+    },
+    {
+     "type": "performance",
+     "direction": "backward"
+    },
+    {
+     "type": "performance",
+     "direction": "backward"
+    },
+    {
+     "type": "performance",
+     "direction": "backward"
+    }
+   ]
+  }
+ ]
+}

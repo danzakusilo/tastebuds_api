@@ -1,0 +1,1599 @@
+{
+ "entities": {
+  "Q190192": {
+   "type": "item",
+   "id": "Q190192",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Der Wüstenplanet"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "デューン"
+    },
+    "ru": {
+     "language": "ru",
+     "value": "Дюна"
+    },
+    "en": {
+     "language": "en",
+     "value": "Dune"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "1965 science fiction novel by Frank Herbert"
+    }
+   },
+   "aliases": {
+    "de": [
+     {
+      "language": "de",
+      "value": "Dune"
+     },
+     {
+      "language": "de",
+      "value": "Dune – die erste Trilogie"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7725634,
+         "id": "Q7725634"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P7937": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P7937",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 8261,
+         "id": "Q8261"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "Dune",
+         "language": "en"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 905770,
+         "id": "Q905770"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 2630193,
+         "id": "Q2630193"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 944250,
+         "id": "Q944250"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+1965-00-00T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 9,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P648": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL893527W",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL893415W",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P648",
+       "datavalue": {
+        "value": "OL893461W",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P435": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P435",
+       "datavalue": {
+        "value": "3ed68e7e-68fd-4fe6-9f11-bf281a40e799",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P50": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P50",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7934,
+         "id": "Q7934"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P154": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P154",
+       "datavalue": {
+        "value": "Dune Frank Herbert logo.svg",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P18": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P18",
+       "datavalue": {
+        "value": "Dune by Frank Herbert first edition cover.jpg",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q60834962": {
+   "type": "item",
+   "id": "Q60834962",
+   "labels": {
+    "ru": {
+     "language": "ru",
+     "value": "Дюна"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "デューン"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Dune"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "2021 film directed by Denis Villeneuve"
+    }
+   },
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 11424,
+         "id": "Q11424"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "Dune",
+         "language": "en"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "DUNE",
+         "language": "ja"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 471839,
+         "id": "Q471839"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 188473,
+         "id": "Q188473"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 319221,
+         "id": "Q319221"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2021-09-03T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2021-09-15T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2021-09-16T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P50": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P50",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7934,
+         "id": "Q7934"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P57",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 548823,
+         "id": "Q548823"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P86": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 76364,
+         "id": "Q76364"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q155653": {
+   "type": "item",
+   "id": "Q155653",
+   "labels": {
+    "ru": {
+     "language": "ru",
+     "value": "Унесённые призраками"
+    },
+    "de": {
+     "language": "de",
+     "value": "Chihiros Reise ins Zauberland"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "千と千尋の神隠し"
+    },
+    "en": {
+     "language": "en",
+     "value": "Spirited Away"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "2001 anime film directed by Hayao Miyazaki"
+    }
+   },
+   "aliases": {
+    "de": [
+     {
+      "language": "de",
+      "value": "Spirited Away"
+     },
+     {
+      "language": "de",
+      "value": "Sen to Chihiro no Kamikakushi"
+     }
+    ],
+    "en": [
+     {
+      "language": "en",
+      "value": "Sen to Chihiro no Kamikakushi"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 20650540,
+         "id": "Q20650540"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "千と千尋の神隠し",
+         "language": "ja"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "Spirited Away",
+         "language": "en"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "Унесённые призраками",
+         "language": "ru"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 157394,
+         "id": "Q157394"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 15637301,
+         "id": "Q15637301"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 2143665,
+         "id": "Q2143665"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2001-07-20T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2003-06-19T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2002-09-20T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P8729": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P8729",
+       "datavalue": {
+        "value": "199",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P4086": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P4086",
+       "datavalue": {
+        "value": "199",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P435": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P435",
+       "datavalue": {
+        "value": "b5b1e456-5e1e-4148-8c6b-cd992fe7fb69",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P57",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 55400,
+         "id": "Q55400"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P86": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 275900,
+         "id": "Q275900"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q187745": {
+   "type": "item",
+   "id": "Q187745",
+   "labels": {
+    "de": {
+     "language": "de",
+     "value": "Bohemian Rhapsody"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ボヘミアン・ラプソディ"
+    },
+    "en": {
+     "language": "en",
+     "value": "Bohemian Rhapsody"
+    },
+    "ru": {
+     "language": "ru",
+     "value": "Bohemian Rhapsody"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Bohemian Rhapsody"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "1975 Queen song written and composed by Freddie Mercury"
+    }
+   },
+   "aliases": {
+    "de": [
+     {
+      "language": "de",
+      "value": "Bo Rhap"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 105543609,
+         "id": "Q105543609"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P7937": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P7937",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7366,
+         "id": "Q7366"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "Bohemian Rhapsody",
+         "language": "en"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 49451,
+         "id": "Q49451"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 83270,
+         "id": "Q83270"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 3397882,
+         "id": "Q3397882"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+1975-10-31T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P435": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P435",
+       "datavalue": {
+        "value": "41c94a08-a551-3c86-bb17-d9a52e3a618b",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P175": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P175",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 15862,
+         "id": "Q15862"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "preferred"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P175",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 15862,
+         "id": "Q15862"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P86": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 15869,
+         "id": "Q15869"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q186162": {
+   "type": "item",
+   "id": "Q186162",
+   "labels": {
+    "ja": {
+     "language": "ja",
+     "value": "椿姫"
+    },
+    "ru": {
+     "language": "ru",
+     "value": "Травиата"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "La traviata"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "opera by Giuseppe Verdi"
+    }
+   },
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 58483083,
+         "id": "Q58483083"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 785522,
+         "id": "Q785522"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P7937": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P7937",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1344,
+         "id": "Q1344"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "La traviata",
+         "language": "it"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 80930,
+         "id": "Q80930"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 1344,
+         "id": "Q1344"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+1900-00-00T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 7,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1191": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1191",
+       "datavalue": {
+        "value": {
+         "time": "+1853-03-06T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P571": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P571",
+       "datavalue": {
+        "value": {
+         "time": "+1852-00-00T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 9,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P435": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P435",
+       "datavalue": {
+        "value": "24df0a9b-7977-4ff6-a4dc-7ad71db6972c",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P435",
+       "datavalue": {
+        "value": "12fff04c-7a82-4113-b9f3-54d7d898fa29",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P86": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 7317,
+         "id": "Q7317"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q18357077": {
+   "type": "item",
+   "id": "Q18357077",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Serial"
+    },
+    "ru": {
+     "language": "ru",
+     "value": "Serial (подкаст)"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Serial"
+    },
+    "de": {
+     "language": "de",
+     "value": "Serial"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "American podcast"
+    }
+   },
+   "aliases": {},
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 24634210,
+         "id": "Q24634210"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "Serial",
+         "language": "en"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 105012024,
+         "id": "Q105012024"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 74303978,
+         "id": "Q74303978"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     },
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 106704934,
+         "id": "Q106704934"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P580": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P580",
+       "datavalue": {
+        "value": {
+         "time": "+2014-10-03T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 11,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P371": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P371",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 18738656,
+         "id": "Q18738656"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P154": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P154",
+       "datavalue": {
+        "value": "Serial podcast logo.png",
+        "type": "string"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  },
+  "Q74331": {
+   "type": "item",
+   "id": "Q74331",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "The Hobbit trilogy"
+    },
+    "de": {
+     "language": "de",
+     "value": "Der Hobbit"
+    },
+    "ja": {
+     "language": "ja",
+     "value": "ホビット"
+    },
+    "ru": {
+     "language": "ru",
+     "value": "Хоббит"
+    }
+   },
+   "descriptions": {
+    "en": {
+     "language": "en",
+     "value": "film series consisting of three films based on the 1937 novel \"The Hobbit\" by J. R. R. Tolkien"
+    }
+   },
+   "aliases": {
+    "en": [
+     {
+      "language": "en",
+      "value": "Hobbit trilogy"
+     },
+     {
+      "language": "en",
+      "value": "The Hobbit"
+     }
+    ]
+   },
+   "claims": {
+    "P31": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P31",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 13593818,
+         "id": "Q13593818"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P1476": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P1476",
+       "datavalue": {
+        "value": {
+         "text": "The Hobbit",
+         "language": "en"
+        },
+        "type": "monolingualtext"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P136": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P136",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 157394,
+         "id": "Q157394"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P577": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P577",
+       "datavalue": {
+        "value": {
+         "time": "+2012-01-01T00:00:00Z",
+         "timezone": 0,
+         "before": 0,
+         "after": 0,
+         "precision": 9,
+         "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+        },
+        "type": "time"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P57": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P57",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 4465,
+         "id": "Q4465"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ],
+    "P86": [
+     {
+      "mainsnak": {
+       "snaktype": "value",
+       "property": "P86",
+       "datavalue": {
+        "value": {
+         "entity-type": "item",
+         "numeric-id": 207773,
+         "id": "Q207773"
+        },
+        "type": "wikibase-entityid"
+       }
+      },
+      "type": "statement",
+      "rank": "normal"
+     }
+    ]
+   }
+  }
+ },
+ "success": 1
+}

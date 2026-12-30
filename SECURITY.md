@@ -24,6 +24,12 @@ Highlights already in place:
 - Postgres statement timeout (5 s); request limits: headers 16 KB, any request body 1 MB (413 problem+json), form posts 1 MB
 - Per-client rate limiting on `/v1/**`: cost-weighted token buckets in Redis, keyed by client IP (IPv6 by /64) and, for requests with a valid anonymous session token, also by session (both buckets must allow), checked before authentication; over the limit: 429 problem+json with `Retry-After`. Fails open while Redis is unavailable (unreachable, or no answer within `tastebuds.rate-limit.timeout`, 250 ms by default); parallel requests on one bucket beyond 16 in flight on one pod (also while Redis does not answer on an open connection), or after 32 lost compare-and-swap attempts, get 429 with `Retry-After: 1`; the calls in flight (at most 16 per bucket and pod) still fail open when Redis answers too slowly
 - Anonymous sessions (`POST /v1/sessions/anonymous`): HMAC-SHA256-signed bearer tokens with a fixed lifetime (30 days by default), verified without server state; invalid or expired tokens get one uniform 401 problem+json. A session opens only endpoints whose rule allows it; unlisted paths need a signed-in account. Format and key rotation: [docs/security/ANON_SESSIONS.md](docs/security/ANON_SESSIONS.md)
+- Media search (`GET /v1/media/search`, anonymous sessions only) asks public databases at fixed HTTPS addresses. They get
+  the words of the search and a neutral client name, nothing about the person: no address, session or trace header. The
+  words appear in no log, wide event, span or stored row; the memory of answered searches keeps a SHA-256 hash (short
+  words could still be guessed from it). Answers are capped at 8 MB and treated as untrusted: redirects are not followed,
+  texts are cut to size, and cover addresses must be HTTPS. Requests to each source are limited, and MusicBrainz' one
+  request per second is shared by all instances through Redis; without Redis MusicBrainz is skipped
 - Distroless non-root container image; Trivy, CodeQL, gitleaks and Renovate in CI
 - Helm chart: every pod runs with the restricted Pod Security profile (non-root, read-only root filesystem, all
   capabilities dropped, `RuntimeDefault` seccomp, no service-account token, no service links); only the migration Job

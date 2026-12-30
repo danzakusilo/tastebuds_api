@@ -33,6 +33,9 @@ spring:
       # SPRING_DATA_REDIS_USERNAME / SPRING_DATA_REDIS_PASSWORD. Local dev: Testcontainers (bootTestRun).
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # Lettuce's defaults (10s and 60s) are longer than any request may wait. The rate limiter has its own timeout.
+      connect-timeout: 500ms
+      timeout: 500ms
   mvc:
     problemdetails:
       enabled: false # handled by ProblemDetailsAdvice
@@ -139,6 +142,20 @@ tastebuds:
       - method: POST
         pattern: /v1/sessions/anonymous
         cost: 10
+      - method: GET
+        pattern: /v1/media/search
+        cost: 2            # a new search asks other people's servers; still one a second while somebody types
+  catalog:
+    # Sent to the media sources as User-Agent. In production add contact details, for example
+    # "media-catalog/1.0 (https://example.org; admin@example.org)": Wikimedia allows a client without them only 10
+    # requests a minute (200 with them), and one search takes three.
+    user-agent: media-catalog/1.0
+    sources-timeout: 2500ms # for all sources together; what is missing by then is left out
+    sources:
+      open-library: https://openlibrary.org
+      music-brainz: https://musicbrainz.org
+      ani-list: https://graphql.anilist.co
+      wikidata: https://www.wikidata.org/w/api.php
   observability:
     wide-events:
       exclude-paths:

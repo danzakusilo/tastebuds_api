@@ -20,3 +20,10 @@ tastebuds:
   anon-session:
     # A random signing key per test context, so no key is ever committed. Tests that mint tokens set their own keys.
     ephemeral-signing-key: true
+  catalog:
+    # Tests never call the internet. A test of the search points these at its own server.
+    sources:
+      open-library: http://localhost:1
+      music-brainz: http://localhost:1
+      ani-list: http://localhost:1
+      wikidata: http://localhost:1

@@ -1,0 +1,74 @@
+{
+ "numFound": 5,
+ "start": 0,
+ "docs": [
+  {
+   "author_name": [
+    "Mary Doria Russell"
+   ],
+   "cover_i": 809738,
+   "first_publish_year": 1996,
+   "key": "/works/OL2732491W",
+   "title": "The Sparrow",
+   "subject": [
+    "Fiction",
+    "Historical Fiction",
+    "Jesuits",
+    "Life on other planets"
+   ],
+   "readinglog_count": 169
+  },
+  {
+   "author_name": [
+    "Dean McLaughlin"
+   ],
+   "cover_i": 1956465,
+   "first_publish_year": 1976,
+   "key": "/works/OL6899415W",
+   "title": "Hawk among the sparrows",
+   "subject": [
+    "American Science fiction",
+    "Fiction in English",
+    "Fiction, science fiction, general"
+   ],
+   "readinglog_count": 18
+  },
+  {
+   "author_name": [
+    "Mary Hocking",
+    "Mary Hocking"
+   ],
+   "cover_i": 10156669,
+   "first_publish_year": 1964,
+   "key": "/works/OL11248735W",
+   "title": "The sparrow",
+   "subject": [
+    "Fiction in English",
+    "Fiction, general"
+   ],
+   "readinglog_count": 0
+  },
+  {
+   "author_name": [
+    "Edward Augustus Kendall"
+   ],
+   "first_publish_year": 1798,
+   "key": "/works/OL226158W",
+   "title": "The sparrow",
+   "subject": [
+    "Juvenile fiction",
+    "Birds",
+    "Animal welfare"
+   ]
+  },
+  {
+   "author_name": [
+    "Mary Doria RUSSELL"
+   ],
+   "first_publish_year": 1996,
+   "key": "/works/OL31361088W",
+   "title": "The Sparrow",
+   "readinglog_count": 1
+  }
+ ]
+}

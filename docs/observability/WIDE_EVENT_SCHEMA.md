@@ -65,6 +65,16 @@ Never the token, the session id or a key id.
 
 Never the client address, the session id or the bucket key (personal data).
 
+### Catalog (`GET /v1/media/search`)
+| Field | Type | Description |
+|---|---|---|
+| `catalog.results` | int | Items in the page. Absent when the search was refused or no source could be reached (503) |
+| `catalog.source.<name>` | string | What became of asking `wikidata`, `anilist`, `open_library` or `musicbrainz`: `answered`; `remembered` (it answered the same search within a day, so it wasn't asked); `busy` (our own limit for it was in use); `paused` (it refused or failed a moment ago); `refused` (429 or 503); `failed`; `too_late` (it needed longer than `tastebuds.catalog.sources-timeout`; its answer is stored for the next search). Absent for a source that doesn't have the kind, and on every page after the first |
+| `catalog.failure.<name>` | string | With `refused` and `failed`: why, as one of our own short texts (`answered with status 500`, `reported cirrussearch-too-busy-error`) or the type of the exception |
+
+Never the text of the search. Each request to a source is also a span `catalog.source` with the attributes `catalog.source`
+and `catalog.outcome` (and a timer of the same name). It has no address, because the address contains the text.
+
 ### Jobs (`work.kind = job`)
 | Field | Type | Description |
 |---|---|---|
@@ -78,4 +88,4 @@ The `migrate` command writes its event to the console only (no OTLP export); rea
 ### Reserved namespaces (to be filled by their modules)
 `auth.*`, `principal.*`, `db.*`
 (`db.query_count`), `llm.*` (`llm.model`, `llm.tokens_in`, `llm.tokens_out`, `llm.cost_usd`, `llm.cache_hit`),
-`matching.*` (`matching.algo_version`, `matching.candidates`), `kafka.*`, `catalog.*`, `import.*`.
+`matching.*` (`matching.algo_version`, `matching.candidates`), `kafka.*`, `import.*`.
