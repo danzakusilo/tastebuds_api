@@ -1,5 +1,6 @@
 package dev.danya.tastebuds.core.catalog
 
+import dev.danya.tastebuds.core.RecordedSpans
 import dev.danya.tastebuds.core.RedisTestcontainersConfiguration
 import dev.danya.tastebuds.core.TestcontainersConfiguration
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources
@@ -8,23 +9,16 @@ import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.aniLi
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.anime
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.recorded
 import dev.danya.tastebuds.core.platform.ratelimit.RateLimitProperties
-import io.opentelemetry.context.Context
-import io.opentelemetry.sdk.trace.ReadWriteSpan
-import io.opentelemetry.sdk.trace.ReadableSpan
-import io.opentelemetry.sdk.trace.SpanProcessor
-import io.opentelemetry.sdk.trace.data.SpanData
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.http.HttpHeaders
@@ -41,8 +35,6 @@ import tools.jackson.databind.json.JsonMapper
 import java.net.InetAddress
 import java.net.Socket
 import java.time.Duration
-import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -57,7 +49,7 @@ import kotlin.time.toJavaDuration
 )
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration::class, RedisTestcontainersConfiguration::class, MediaSearchIntegrationTest.Spans::class)
+@Import(TestcontainersConfiguration::class, RedisTestcontainersConfiguration::class, RecordedSpans::class)
 @ExtendWith(OutputCaptureExtension::class)
 class MediaSearchIntegrationTest(
     @Autowired private val mockMvc: MockMvc,
@@ -65,32 +57,10 @@ class MediaSearchIntegrationTest(
     @Autowired private val flyway: Flyway,
     @Autowired private val redis: StringRedisTemplate,
     @Autowired private val rateLimit: RateLimitProperties,
+    @Autowired private val spans: RecordedSpans,
     @param:LocalServerPort private val port: Int,
 ) {
     private val json = JsonMapper.builder().build()
-
-    @TestConfiguration(proxyBeanMethods = false)
-    class Spans {
-        @Bean
-        fun recordingSpanProcessor(): SpanProcessor =
-            object : SpanProcessor {
-                override fun onStart(
-                    parent: Context,
-                    span: ReadWriteSpan,
-                ) {
-                    running.incrementAndGet()
-                }
-
-                override fun isStartRequired() = true
-
-                override fun onEnd(span: ReadableSpan) {
-                    spans += span.toSpanData()
-                    running.decrementAndGet()
-                }
-
-                override fun isEndRequired() = true
-            }
-    }
 
     private data class Result(
         val status: Int,
@@ -109,7 +79,7 @@ class MediaSearchIntegrationTest(
         // A search that works, so that the failures of the test before don't add up to a pause.
         redis.delete(redis.keys("catalog:*"))
         search("q" to "warming up", "kind" to "ANIME", "kind" to "BOOK", "kind" to "MUSIC_ALBUM")
-        waitUntilQuiet()
+        spans.waitUntilQuiet()
         redis.delete(redis.keys("catalog:*"))
         fake.reset()
         spans.clear()
@@ -160,15 +130,6 @@ class MediaSearchIntegrationTest(
         assertEquals(400, result.status, "$detail: ${result.body}")
         assertContains(result.contentType, MediaType.APPLICATION_PROBLEM_JSON_VALUE)
         assertContains(result.body.path("detail").asString(), detail)
-    }
-
-    /** Some requests go on after the search that sent them. */
-    private fun waitUntilQuiet() {
-        var quiet = 0
-        waitUntil("no source is being asked") {
-            quiet = if (running.get() == 0) quiet + 1 else 0
-            quiet > 10
-        }
     }
 
     private fun askedSources() = fake.received.map { it.source }.toSet()
@@ -435,9 +396,9 @@ class MediaSearchIntegrationTest(
         assertTrue(fake.received.any { word in it.text }, "the sources need the words")
         assertTrue(wideEvents(output).count { it.at("/http/route").asString() == "/v1/media/search" } >= 4)
         assertFalse(word in output.all)
-        val searched = spans.filter { it.name == "catalog.source" }
+        val searched = spans.ended.filter { it.name == "catalog.source" }
         assertTrue(searched.map { it.attributes.asMap().values }.any { "anilist" in it && "answered" in it }, "$searched")
-        assertTrue(spans.any { it.spanId == searched.first().parentSpanId }, "a source's span belongs to its request")
+        assertTrue(spans.ended.any { it.spanId == searched.first().parentSpanId }, "a source's span belongs to its request")
         assertFalse(word in spans.toString())
         assertEquals(0, jdbc.sql("select count(*) from answered_search a where a::text like '%$word%'").query(Int::class.java).single())
         assertTrue(countAnswered() > 0)
@@ -470,10 +431,6 @@ class MediaSearchIntegrationTest(
 
     companion object {
         private val fake = FakeMediaSources()
-        private val spans = CopyOnWriteArrayList<SpanData>()
-
-        /** Spans that have started and not ended. */
-        private val running = AtomicInteger()
 
         @JvmStatic
         @DynamicPropertySource
