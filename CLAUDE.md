@@ -5,11 +5,14 @@ similar *vibe*, including cross-media links ("this book reads like this nocturne
 Open source, portfolio-grade, built to carry real traffic. **Read `docs/PLAN.md` before any design work.**
 
 ## Scope discipline (most important rule)
-- Do exactly what the task asks. **Never fix an unrelated issue in place**, even in the same file, even if trivial.
-  Record it in `docs/backlog/` (format in `docs/backlog/README.md`) and carry on.
-- When `.claude/active-task` exists, a task spec is active: you may only edit its **Allowed paths**. A hook enforces
+- **Finish the work: no temporary fixes, and no part of the task goes to the backlog.** If the proper fix needs more
+  files, change the plan with the user.
+- **Build for a caller.** A parameter, a setting, a public function or a module needs a caller in the same change.
+- **Never fix an unrelated issue in place**, even a trivial one in a file that you are changing anyway. If it is a real
+  problem, file it in `docs/backlog/` (its README has the format) and name it in your report.
+- When `.claude/active-task` exists, a plan is active: you may only edit its **Allowed paths**. A hook enforces
   this. Don't work around it with shell commands; report `SCOPE_BLOCKED` instead.
-- Larger work goes through the agent workflow: `/plan-task` → `/run-task`. See `docs/agentic/WORKFLOW.md`.
+- Work of more than a few files goes through `/task`. See `docs/agentic/WORKFLOW.md`.
 - Don't change decisions recorded in `docs/PLAN.md` §2 without the user's explicit agreement.
 
 ## Commands
@@ -19,7 +22,7 @@ Open source, portfolio-grade, built to carry real traffic. **Read `docs/PLAN.md`
 ./gradlew :services:core:test --tests '*WideEvent*'
 ./gradlew :services:core:bootTestRun    # run core locally with Testcontainers-managed Postgres and Redis (needs Docker)
 docker compose -f deploy/compose/compose.yaml up -d   # Grafana LGTM at http://localhost:3000, OTLP on 4317/4318
-scripts/agentic/scope.sh diff docs/tasks/NNN-x.md     # check a diff against a task's allowed paths
+scripts/agentic/scope.sh diff docs/tasks/NNN-x.md     # is the change inside the plan's Allowed paths?
 ```
 
 ## Layout
@@ -48,5 +51,5 @@ scripts/agentic/scope.sh diff docs/tasks/NNN-x.md     # check a diff against a t
   it is public.
 - **Tests:** JUnit 5 + kotlin.test; integration tests use Testcontainers via `TestcontainersConfiguration` and
   `@ActiveProfiles("test")`. Test names are sentences in backticks. Behaviour, not implementation.
-- **Dependencies:** add versions to `gradle/libs.versions.toml` (or rely on the Spring Boot BOM); justify new ones in the task spec.
+- **Dependencies:** add versions to `gradle/libs.versions.toml` (or rely on the Spring Boot BOM); justify new ones in the plan.
 - **Commits:** Conventional Commits (`feat(catalog): ...`), referencing the task ID when there is one.

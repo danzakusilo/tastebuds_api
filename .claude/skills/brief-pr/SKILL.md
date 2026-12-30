@@ -17,8 +17,8 @@ drafts, and the reader's known-list.
    head SHA: `gh api repos/{owner}/{repo}/pulls/<n> --jq .head.sha`.
 2. State must be `OPEN` and not draft. For a draft or merged PR, ask the user whether to continue.
 3. `.claude/active-task` must be absent: a task that is still running is not in PR state.
-4. Task spec: from a `task/<NNN>-*` head branch, `docs/tasks/<NNN>-*.md` at the head SHA. Its status should be
-   `HANDOFF` or `DONE`; otherwise ask the user whether to continue. A PR without a task branch has no spec; the
+4. Plan: from a `task/<NNN>-*` head branch, `docs/tasks/<NNN>-*.md` at the head SHA. Its status should be
+   `HANDOFF` or `DONE`; otherwise ask the user whether to continue. A PR without a task branch has no plan; the
    explainer then uses the PR description as the statement of intent.
 5. Make the head readable without touching the working tree: `git fetch origin <headRefName>` (never checkout or
    switch), then `git cat-file -e <sha>`. Source mode is `worktree` when `git rev-parse HEAD` equals the SHA and
@@ -52,15 +52,15 @@ run the cold reader again. Two rounds at most. What still fails after that goes 
 report: "still unexplained: <terms>".
 
 ## 4. Report to the user, in this order
-1. ❗ likely bugs or spec mismatches, if any. These outrank everything else.
+1. ❗ likely bugs or mismatches with the plan, if any. These outrank everything else.
 2. Over the concept budget, or more than three decisions: say so, with the explainer's proposed split. The user
    decides whether to split now or to take the PR as it is.
 3. Reality check verdict and findings, each with origin and recommendation. The user decides what happens next:
-   - `simplify before merge` → only if the user agrees: a new implementer round on the task branch with the finding.
+   - `simplify before merge` → only if the user agrees: the finding goes to the `builder` agent, on the task branch.
    - `backlog` → only if the user agrees: a `docs/backlog/` file, committed on its own branch, not on the PR branch.
-   - findings and gaps with origin `spec`: name the `docs/agentic/SPEC_CHECKLIST.md` rule that should have caught
-     each one, or propose a candidate line (a promotion to a rule if a candidate already matches). Change the
-     checklist only after a yes, on its own branch, not on the PR branch.
+   - findings with origin `plan`: name the question in `docs/agentic/BACKEND_CHECKS.md` that should have caught each
+     one. If there is none and the same mistake has happened before, propose a new question. Change that file only
+     after a yes, on its own branch, not on the PR branch.
 4. The decision titles, the new concepts, and the brief's absolute path. Ask the user to read the brief, then to
    say "ready".
 

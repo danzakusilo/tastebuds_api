@@ -2,8 +2,7 @@
 
 A challenge is a second opinion on one large decision. A separate agent, the challenger, makes the strongest honest
 case for the best alternative, then answers that case, and says which way it falls. It exists because backend
-decisions here are made by the planner and trusted by an owner whose field is elsewhere. Without it, nobody checks
-whether a decision was right before it is built.
+decisions here are made by agents and trusted by an owner whose field is elsewhere.
 
 ## Which decisions are large
 A decision is large when it is hard to undo or wide in effect. It is large if it does at least one of these:
@@ -21,17 +20,16 @@ challenged. In doubt, ask: would a new tech lead ask "why did you do it this way
 undoing it take more than a day? Two yeses make it large.
 
 ## When a challenge runs
-- **Before the build:** `/plan-task` challenges each large decision of a new task spec before the spec is READY. The
-  result is recorded in the spec, under the decision.
-- **On request:** `/challenge <id>` challenges a decision that is already recorded, for example `/challenge D16` for a
-  row of `docs/PLAN.md` §2, or `/challenge 012/1` for decision 1 of task 012. The result is recorded here.
+Only on request. `/challenge <id>` challenges a recorded decision, for example `/challenge D16` for a row of
+`docs/PLAN.md` §2, or `/challenge 012/1` for the first decision of task 012. The best moment is before the build, so the
+session offers it when a plan contains a decision that is hard to undo. The result is recorded here.
 
 ## Verdicts
 | Verdict | Meaning | What happens |
 |---|---|---|
 | `HOLDS` | The decision is right for this project now. The alternative's best point has an answer | Recorded. Nothing else |
 | `WEAK` | The decision may be right, but it rests on something nobody has checked | The owner answers the turning question |
-| `OVERTURN` | The alternative is better for this project now | The planner changes the decision, or the owner decides |
+| `OVERTURN` | The alternative is better for this project now | The owner decides whether to change the decision |
 
 Every challenge ends with a **turning question**: the one fact about the project that decides between the two
 options, asked so that the owner can answer it without backend knowledge. Example: "Will more than one copy of the
@@ -58,7 +56,7 @@ has answered the turning question:
 ```
 
 Concept cards and review briefs take their "Rejected" and "Wrong if" lines from these records and from the
-"Decisions" section of a task spec. That is what makes those lines a record and not a reason made up afterwards.
+"Decisions" section of a plan. That is what makes those lines a record and not a reason made up afterwards.
 
 ## Index
 | Decision | Verdict | Outcome | Record |
