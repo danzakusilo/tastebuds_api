@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Attacks the api in the running local cluster from outside, with OWASP ZAP and an anonymous session, and fails on every
-# finding that accepted-findings.json doesn't accept. Empties the catalog and the takes of the cluster first.
+# finding that accepted-findings.json doesn't accept. Afterwards it removes what it has put into the cluster.
 # See docs/security/SCAN.md.
 set -euo pipefail
 
@@ -35,10 +35,8 @@ undo() {
 undo_all() {
   undo kube delete namespace security-scan --ignore-not-found --timeout=120s
   undo kube delete networkpolicy --all-namespaces --field-selector metadata.name=no-internet
-  if [[ -n "$is_seeded" ]]; then
-    undo kube -n "$NAMESPACE" exec "$primary" -c postgres -- \
-      psql -d tastebuds -v ON_ERROR_STOP=1 -qc 'TRUNCATE core.media, core.answered_search CASCADE'
-  fi
+  undo kube -n "$NAMESPACE" exec "$primary" -c postgres -- \
+    psql -d tastebuds -v ON_ERROR_STOP=1 -qc "$(cat "$security/remove.sql")"
   if [[ -n "$is_reconfigured" ]]; then
     # Helm refuses to upgrade a release while an upgrade that was killed still counts as running.
     if [[ "$(helm_local -n "$NAMESPACE" status tastebuds-core 2>&1)" == *"STATUS: pending-"* ]]; then
@@ -47,7 +45,6 @@ undo_all() {
     undo install_core "${image##*:}" --timeout 5m
   fi
 }
-is_seeded=""
 is_reconfigured=""
 cleanup() {
   trap '' HUP INT TERM PIPE
@@ -98,8 +95,8 @@ kube -n "$NAMESPACE" logs "$api_pod" | grep '^{' \
   || die "endpoints.json doesn't match the endpoints of the service"
 
 step "Two works for the takes"
-is_seeded=yes
-kube -n "$NAMESPACE" exec -i "$primary" -c postgres -- psql -d tastebuds -v ON_ERROR_STOP=1 -q < "$security/seed.sql" >&2
+cat "$security/remove.sql" "$security/seed.sql" \
+  | kube -n "$NAMESPACE" exec -i "$primary" -c postgres -- psql -d tastebuds -v ON_ERROR_STOP=1 -q1 >&2
 
 step "Headers of the answers"
 session="$(zap curl -sS --max-time 10 -X POST "$API/v1/sessions/anonymous" | jq -r '.token')"
@@ -143,10 +140,15 @@ prometheus() {
 }
 retry 30 3 prometheus "timestamp($REQUESTS{uri=\"/v1/meta\", status=\"200\"}) > $finished" >/dev/null \
   || die "the counters of the api didn't arrive in Prometheus"
-# Without this, a scan whose attacks all stop at the login or a limit would pass.
-attacks="$({ prometheus "sum($REQUESTS{uri=~\"/v1/.+\", status!=\"429\"} and timestamp($REQUESTS) > $finished)" || true; } | jq -r '.value[1]')"
-echo "    ${attacks:-0} requests got as far as our endpoints" >&2
-(( ${attacks:-0} >= 1000 )) || die "too few attacks reached the endpoints, 1000 or more are normal"
+# Without this, a scan whose attacks all stop at the login or a limit would pass. An endpoint that nobody may call has no count.
+prometheus "sum by (method, uri) ($REQUESTS{status!=\"429\"} and timestamp($REQUESTS) > $finished)" \
+  | jq -c --slurpfile listed "$security/endpoints.json" -s '
+      . as $counts | $listed[0] | map(select(.expect != 401) | .endpoint) | unique[] | split(" ") as [$method, $path]
+      | {$method, $path, count: ([$counts[] | select(.metric == {method: $method, uri: $path}) | .value[1] | tonumber] | add // 0)}
+    ' > "$work/attacks"
+jq -r '"    \(.count) requests got as far as \(.method) \(.path)"' "$work/attacks" >&2
+jq -c 'select(.count < 20) | {id: "hardly-attacked", risk: "Low", name: "Too few attacks got this far", method, path}' \
+  "$work/attacks" >> "$work/findings"
 { prometheus "$REQUESTS{status=\"500\"} > 0 and timestamp($REQUESTS) > $started" || true; } \
   | jq -c '.metric | {id: "status-\(.status)", risk: "Low", name: "Answered \(.status)", method, path: .uri}' >> "$work/findings"
 
