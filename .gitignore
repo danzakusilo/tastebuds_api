@@ -58,3 +58,9 @@ replay_pid*
 
 ### Local Kubernetes tools, Helm cache and kubeconfig (scripts/k8s) ###
 /.tools/
+
+### Python ###
+__pycache__/
+
+### The page of the check of the axes, which scripts/vibes/ask.py makes again ###
+/docs/research/vibe-axes/page.html
