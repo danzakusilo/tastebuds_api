@@ -27,4 +27,4 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [016](016-ci-and-test-hygiene.md) | Pin GitHub Actions to commits, Boot security test starter so `@WithMockUser` works, un-ignore `docs/build/` | 1 | DONE |
 | [017](017-catalog-search.md) | Someone can search for films, books, music, games and more | 2 | DONE |
 | [019](019-takes.md) | Someone without an account can save what they love about an item | 2 | DONE |
-| [024](024-who-may-do-what.md) | Threat model, and a test that asks every endpoint whose data it hands out | 1 | BUILDING |
+| [024](024-who-may-do-what.md) | Threat model, and a test that asks every endpoint whose data it hands out | 1 | HANDOFF |

@@ -10,6 +10,7 @@ violations, data destruction and service degradation, and only test against your
 This repository (API, identity service, deployment manifests). Third-party services are out of scope.
 
 ## Security design
+Who could attack what, what stops them and what doesn't yet: [docs/security/THREAT_MODEL.md](docs/security/THREAT_MODEL.md).
 The control set targets OWASP ASVS 5.0 Level 2 and is described in [docs/PLAN.md §8](docs/PLAN.md#8-security).
 Highlights already in place:
 - Deny-by-default authorization, stateless API (no cookies, no CSRF surface), strict CORS allow-list
