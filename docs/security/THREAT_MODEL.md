@@ -1,0 +1,181 @@
+# Threat model
+
+What somebody could want from this service, how they would try, what stops them today, and what doesn't yet. It describes the
+code as of 2026-12-30. There is no production yet: the service runs in tests, in local development and in a
+[local cluster](../deploy/LOCAL_CLUSTER.md). A protection stands here only if it exists, with the class, test or file where you
+find it. What is only planned stands under [What is still open](#what-is-still-open).
+
+When you add an endpoint, a table, a source or a limit, read the section it belongs to and correct it in the same change.
+
+## In short
+Everything can be used without an account. A session is free, so assume that an attacker has as many as they want.
+
+| With free sessions, an attacker can | and can't |
+|---|---|
+| save 2,000 takes a day from one address, and more from more addresses | read, change or delete the take of another session, or find out that it exists |
+| use up what we may ask the media sources, so that others find only what is stored already. Two or three addresses are enough | make the service call an address of their choice, or put a work of their own into the catalog through our API |
+| use up the daily limit of the people who share their address | act as another session without its token |
+| see from the id of a work when it was first found here | see who searched for it, who has a take on it, or how many have |
+
+## What is worth attacking
+1. **What people love and write.** A take can be very personal, and people write it because it is private.
+2. **What can be concluded about a person,** even when no answer names anybody: from counts, picks, ids and times.
+3. **Sessions.** The token is the only proof of whose takes they are. Whoever has the signing key can make a valid token for
+   any session id.
+4. **The service itself:** its time, its database space, and the goodwill of the media sources, who can block us.
+5. **The catalog.** Wrong or offensive data there reaches everybody.
+6. **The way into it all:** database passwords, the cluster, the build.
+
+## Who could attack
+- **Anyone on the internet**, with a script, many free sessions and perhaps many addresses.
+- **Someone curious about a person they know**, who can guess what that person loves.
+- **A source, or whoever can edit it.** Anyone can edit Wikidata.
+- **Someone who is already inside**: in another pod of the cluster, or with access to logs and traces.
+- **Whoever publishes a library or image** that we build with.
+
+## How the parts connect
+
+```mermaid
+flowchart LR
+    people([Anyone]) -->|token in a header| api
+    api -->|words of a search| sources([Wikidata, AniList,<br/>Open Library, MusicBrainz])
+    subgraph cluster [Our cluster]
+        api --> redis[(Redis<br/>limits)]
+        api --> db[(Postgres<br/>takes, catalog)]
+        worker --> db
+        migrate[migrate job] -->|as owner of the tables| db
+        api --> telemetry[(logs, events, traces)]
+        worker --> telemetry
+    end
+```
+
+Nothing that crosses the border of the cluster is trusted: neither what people send nor what the sources answer. Inside the
+cluster the parts trust each other today.
+
+## Sessions
+A session is a signed token that the server doesn't store ([how it works](ANON_SESSIONS.md)).
+
+| Someone tries to | What stops them | Where |
+|---|---|---|
+| use an endpoint that they may not | Everything is closed unless a rule opens it. A test asks Spring for every endpoint and tries each one without a session and with an expired, a forged and a stranger's one | `SecurityConfiguration`, `EndpointAccessTest` |
+| make up or change a token | It is signed with HMAC-SHA256, and every fault gets the same answer | `AnonSessionTokens`, `AnonSessionTokensTest` |
+| use the session of a visitor from another website | There are no cookies, the token is read only from the `Authorization` header, and only listed websites may call the API from a browser. The list is empty by default | `BearerCredentials`, `CorsIntegrationTest` |
+| find tokens in the logs | Tokens and session ids are never written there | `AnonSessionIntegrationTest` |
+| get the signing key | It comes from a Secret that only the api pods read, and startup fails without it. Keys can be replaced | `AnonSessionConfigurationTest`, `deployment-api.yaml` |
+
+**Open:** a stolen token works until it expires, up to 30 days.
+
+## Takes
+| Someone tries to | What stops them | Where |
+|---|---|---|
+| read, change or delete a stranger's take, or find out that it exists | The owner comes only from the token and is part of every query. A stranger gets the same answer as for nothing, headers included | `TakeStore`, `EndpointAccessTest` |
+| find texts in logs, traces or errors | They are never written there, also when saving fails | `TakesIntegrationTest` |
+| get at takes that nobody needs any more | The worker deletes them within about an hour after their session has ended | `EndedTakesJob` |
+| fill the database | A session can have 500 takes, a text 4,000 characters, and an address can save 2,000 times a day | `TakeController`, `TakeRequest`, `application.yaml` |
+
+The check of the owner exists only in our queries. The database itself would give the api every take, so a mistake in a query
+or an injection would reach all of them.
+
+**Open:** whoever has many IPv6 networks gets the limit of an address many times. And in a mobile network or an office, where
+many people share an address, one of them can use up the daily limit of all.
+
+## Search and catalog
+| Someone tries to | What stops them | Where |
+|---|---|---|
+| make us call an address of their choice | The addresses of the sources are fixed, and redirects are not followed | `CatalogProperties`, `SourceClient` |
+| get us blocked by a source | Each source has a limit for all of us together, which holds because nobody is asked while Redis can't count. One address gets half of it at most, and a source that refuses is left alone for a while | `RequestBudget`, `MediaSources`, `SourceGuard` |
+| damage works by editing a source | Only the source that first described a work can correct it, and works are never merged | `MediaWriter`, `MediaStoreTest` |
+| bring harmful content in through a source | Answers have a maximum size, also when they were compressed. Texts are cut and lose invisible characters, and covers need an HTTPS address | `SourceClient`, `MediaWriter`, `MediaSourcesTest` |
+| inject SQL | Queries use jOOQ with bound values, and the plain JDBC class for SQL text is forbidden | `ArchitectureTest`, `MediaStoreTest` |
+
+What remains is vandalism in the source itself: a wrong title in Wikidata shows up here too, until it is corrected there.
+
+## What can be concluded about others
+This matters most while there are few people, because then every trace points to somebody.
+
+- **Searches.** The sources get the words and our name, nothing about the person. We store only a hash of
+  the words, for about a day. Someone who can read the database could guess short ones from it (`SearchText`,
+  `MediaSearchIntegrationTest`).
+- **Takes** appear in no answer to anybody else today: no text, no rating, no count (`EndpointAccessTest`).
+- **The id of a work** contains the time when we stored it, which is when somebody's search found it first. For
+  someone who knows a person with rare taste, that is a hint. **Open.**
+- **Covers** come directly from the sources (we send only the address), so they see the internet address of whoever looks at the
+  results. **Open,** and there is no plan for it yet.
+
+### Matching (comes with task 021)
+*This part isn't in the code yet. It says what [task 021](../tasks/README.md) has decided. The change that is merged second
+replaces this note with classes and tests.*
+
+Matching is the first feature where the takes of one person change what another one sees. So:
+
+- **What one person loves can't be read off.** A work counts as loved only when at least 3 people love it. Below that it changes
+  nothing: no pick, no order, no count.
+- **Counts are rounded down** to 3, 5, 10, 20, 50 and so on, so that nobody can watch a single person being added.
+- **Reasons are sentences of ours.** Nothing that a person wrote is shown, and no id, date or name.
+- **A match belongs to its session,** like a take, and ends with it.
+- **Steering the picks** with many nearly empty sessions is made expensive: such a session never counts more than a real
+  person, and an address can start only 200 sessions a day.
+
+What will remain: an attacker with two sessions that love a rare work needs only one more person to reach the 3. So they can
+confirm a guess about a work that hardly anyone knows, but can't list works that they haven't thought of.
+
+## Too many requests
+| Someone tries to | What stops them | Where |
+|---|---|---|
+| send more than we can answer | Each session and each address has 120 points a minute, and expensive requests cost more. A new session costs 10, so an address can start 12 a minute | `RateLimitFilter`, `application.yaml` |
+| get around that with new sessions or parallel requests | The address counts too, and too many requests at the same moment are refused | `AnonSessionRateLimitIntegrationTest`, `RedisRateLimiterContentionTest` |
+| pretend to have another address | The address in a header counts only when a proxy of ours sent it | `ForwardedHeadersIntegrationTest`, [details](FORWARDED_HEADERS.md) |
+| tie us up with one big or slow request | Bodies have at most 1 MB ([uploads in parts](../backlog/2026-11-18-multipart-limits-exceed-body-cap.md) 10 MB) and headers 16 KB, and a query is stopped after 5 seconds | `RequestBodyLimitFilter`, `application.yaml` |
+
+**Open:** when Redis fails, requests are let through without a limit. That is on purpose, so that a
+limiter can't take the service down, but whoever can overload Redis gets rid of the limits. And the limits stop single
+clients, not thousands of addresses or thousands of slow connections.
+
+## Postgres and Redis
+| Someone tries to | What stops them | Where |
+|---|---|---|
+| change tables with the password of the app | The app can only read and change rows. Only the migrate job has the password of the owner | `DatabaseIntegrationTest`, `job-migrate.yaml`, [roles](../deploy/DATABASE.md) |
+| learn something from Redis | It has only counters and times, no text and no token. But their names contain addresses in plain form, for up to a day, and session ids | `RedisRateLimiter`, `RequestBudget` |
+
+**Open:** the app doesn't insist on an encrypted connection to Postgres and can't use one to Redis. There are no backups, and
+what is stored isn't encrypted.
+
+## Logs, events and traces
+| Someone tries to | What stops them | Where |
+|---|---|---|
+| read private things in telemetry | Events take only simple values, and hide those whose name sounds secret. No text, search words, address or session id is written | `Redaction`, `MediaSearchIntegrationTest`, `TakesIntegrationTest` |
+| learn from error messages how we work | An unexpected error says only that it happened, with an id for us | `ProblemDetailsAdvice`, `ErrorResponsesIntegrationTest` |
+| reach the endpoints for operators | They are on another port, which the Kubernetes service doesn't pass on, and only health and version are open | `service.yaml`, `EndpointAccessTest` |
+
+**Open:** a trace has the path of a request, and the path of a take has the id of the work. So whoever can read traces sees
+that someone saved something about this work at this time, though not who.
+
+## Cluster, build and repository
+| Someone tries to | What stops them | Where |
+|---|---|---|
+| do damage from a pod that they broke into | Pods don't run as root, can write only temporary files, and have no extra rights and no access to Kubernetes | `_helpers.tpl`, `deployment_api_test.yaml` |
+| bring in a known weak library | Versions are locked, and every change is scanned for known holes, as is the image | `gradle.lockfile`, `ci.yml`, `codeql.yml` |
+| replace one of the actions that CI runs | They are pinned to a commit, and CI may only read the repository, except to report findings | `ci.yml`, `codeql.yml` |
+| find a password in the public repository | None is stored there, and a scan looks for them in every change | `.pre-commit-config.yaml`, `ci.yml` |
+
+**Open:** every pod can talk to every other one. One that is taken over can empty Redis, and tell the api any client address.
+
+## What is still open
+The worst first. "Backlog" links to the item with the details.
+
+| Gap | What it allows | When |
+|---|---|---|
+| A limit counts an IPv6 network of the smallest size (/64), but providers give one customer 65,536 of them, some for free | Filling the database, and stopping new searches for everybody | [Backlog](../backlog/2026-12-30-ipv6-networks-multiply-limits.md), before anything is public |
+| Nothing stands in front of the service: no ingress, no TLS, no protection against floods | Taking it down, and reading traffic | An ingress has no task yet; Cloudflare in Phase 6 |
+| Limits end when Redis is overloaded | The same as without limits | [Backlog](../backlog/2026-11-21-rate-limiter-redis-wide-overload-fails-open.md) |
+| Pods can reach each other freely, without encryption, and the Redis of the local cluster has no password | One pod that is taken over endangers the others | NetworkPolicies and Linkerd, Phase 6 |
+| No backups, no encryption of stored data | Losing everything, or losing it to whoever gets the disk | Phase 6 |
+| Sessions can't be ended, and nobody can fetch or delete all their data at once | A stolen token works for up to 30 days | Accounts, Phase 4 |
+| SQL that is put together from text isn't detected in every form | An injection could slip through a review | [Backlog](../backlog/2026-11-15-archunit-sql-string-templates.md) |
+| Traces name the work that a take is about, and nothing says how long they are kept | Conclusions about people for whoever reads traces | [Backlog](../backlog/2026-12-30-traces-name-the-work-of-a-take.md) |
+| The build doesn't compare what it downloads with known checksums, and images aren't signed | A replaced library or image would go unnoticed | [Backlog](../backlog/2026-12-30-build-downloads-not-verified.md); signing in Phase 6 |
+| A made-up address header can cause DNS lookups, if a request gets past a proxy that doesn't add the real address | Slowing us down | [Backlog](../backlog/2026-11-21-remoteip-valve-dns-lookups.md) |
+| One person can use up the daily limit of a shared address | Others there can't save takes for a day | Limits for accounts, Phase 4 |
+| The id of a work tells when it was first found | A hint about a person with rare taste | [Backlog](../backlog/2026-12-30-media-id-tells-first-search.md) |
+| Anyone can call `/error`, which counts as a failure of ours | False alarms | [Backlog](../backlog/2026-12-30-error-page-fakes-failures.md) |
+| Nobody has scanned the running service from outside | We don't know what we overlooked | ZAP in CI, Phase 1 |

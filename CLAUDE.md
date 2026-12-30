@@ -47,9 +47,9 @@ scripts/agentic/scope.sh diff docs/tasks/NNN-x.md     # is the change inside the
   instead of adding ad-hoc log lines. Keys are lowercase dotted; values low-cardinality scalars; never PII or secrets
   (sensitive-looking keys are auto-redacted, but don't rely on it). Document new fields in
   `docs/observability/WIDE_EVENT_SCHEMA.md`.
-- **Security:** deny by default; every new endpoint states its auth rule in `SecurityConfiguration` and has a negative
-  test (unauthenticated / wrong owner). Validate and bound all input (sizes, page limits). No secrets in the repo:
-  it is public.
+- **Security:** deny by default; every new endpoint states its auth rule in `SecurityConfiguration` and who may use it in
+  `EndpointAccessTest`, which then tries it without a session and with an expired, a forged and a stranger's one. Validate
+  and bound all input (sizes, page limits). Keep `docs/security/THREAT_MODEL.md` true. No secrets in the repo: it is public.
 - **Tests:** JUnit 5 + kotlin.test; integration tests use Testcontainers via `TestcontainersConfiguration` and
   `@ActiveProfiles("test")`. Test names are sentences in backticks. Behaviour, not implementation.
 - **Dependencies:** add versions to `gradle/libs.versions.toml` (or rely on the Spring Boot BOM); justify new ones in the plan.

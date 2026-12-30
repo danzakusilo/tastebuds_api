@@ -213,7 +213,7 @@ Rules these calls enforce:
 
 ## 8. Security
 
-Target baseline: **OWASP ASVS 5.0 Level 2** (D15) with selected L3 controls for auth and session. Full threat model in `docs/security/THREAT_MODEL.md` (STRIDE per component; written in Phase 1).
+Target baseline: **OWASP ASVS 5.0 Level 2** (D15) with selected L3 controls for auth and session. The threat model is [`docs/security/THREAT_MODEL.md`](security/THREAT_MODEL.md): what is protected today, where, and what is open.
 
 ### 8.1 Perimeter and transport
 - Cloudflare (DDoS L3–L7, WAF managed rules, bot fight mode) once a domain exists; origin accepts only Cloudflare IPs (+ authenticated origin pulls).
@@ -231,7 +231,7 @@ Target baseline: **OWASP ASVS 5.0 Level 2** (D15) with selected L3 controls for 
 - Argon2id passwords, breached-password check (HIBP k-anonymity), passkeys (WebAuthn) + TOTP MFA.
 - Short-lived access JWTs (5 min, ES256, rotating keys via JWKS), rotating refresh tokens with reuse detection → family revocation.
 - Login throttling and lockout with exponential backoff, plus credential-stuffing detection (per-IP/ASN velocity).
-- Core is an OAuth2 resource server; method-level authorization; object ownership checks tested per endpoint (BOLA/IDOR tests).
+- Core is an OAuth2 resource server; method-level authorization; object ownership checks tested per endpoint (BOLA/IDOR tests, `EndpointAccessTest`).
 
 ### 8.4 Data and injection
 - jOOQ / bind parameters only; ArchUnit rule bans `String`-built SQL APIs; Semgrep rules in CI.
@@ -319,7 +319,8 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
   cost-weighted; a bucket per anon session, task 007 done). Per-session LLM budgets (§5.6) arrive with their first
   consumer, the Phase 3 extraction worker and cost meter; until then the rate limiter bounds abuse.
 - Kafka (Strimzi on k3d) + Spring Modulith event externalization (D12).
-- Threat model v1, BOLA test harness, ZAP baseline in CI. The ZAP task first boots k3d in CI and runs the
+- ✅ Threat model v1 and a test that tries every endpoint with a stranger's session (task 024).
+- ZAP baseline in CI. The ZAP task first boots k3d in CI and runs the
   task 011 smoke test there (one ephemeral cluster for both).
 - **Exit:** `helm install` on k3d serves `/v1/meta` with a wide event and trace in LGTM; anon session issued and rate-limited.
 

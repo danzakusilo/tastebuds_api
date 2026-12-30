@@ -1,6 +1,6 @@
 # 024: Written down who could attack what, and tests that no endpoint forgets to ask whose data it is
 
-- **Status:** BUILDING
+- **Status:** HANDOFF
 - **Serves:** Phase 1, "Threat model v1, BOLA test harness" (docs/PLAN.md §8 and §11)
 
 ## Why
