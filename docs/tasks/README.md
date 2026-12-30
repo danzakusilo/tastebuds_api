@@ -29,7 +29,7 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [019](019-takes.md) | Someone without an account can save what they love about an item | 2 | DONE |
 | [020](020-starter-catalog.md) | Well-known works are there before anyone searches | 2 | DONE |
 | [021](021-quick-match.md) | "Find my people" gives real picks | 3 | HANDOFF |
-| [022](022-reading-notes.md) | The picks take into account what someone wrote | 3 | BUILDING |
+| [022](022-reading-notes.md) | The picks take into account what someone wrote | 3 | HANDOFF |
 | [023](023-check-the-axes.md) | One can check whether the 16 axes say how a work feels | 3 | HANDOFF |
 | [024](024-who-may-do-what.md) | Threat model, and a test that asks every endpoint whose data it hands out | 1 | DONE |
 | [025](025-limits-and-traces.md) | Limits hold for people with many addresses, and traces don't say what someone loves | 1 | DONE |

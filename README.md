@@ -11,7 +11,8 @@ observability, security, scalability and transparent agentic development.
 
 ## Highlights
 - **Modular monolith** (Spring Modulith, boundaries verified in CI) shipped as one image running `api` / `worker` roles
-- **Vibe engine** (planned): LLM-extracted, media-agnostic vibe dimensions + embeddings in pgvector, explainable matches
+- **Vibe engine** (in progress): media-agnostic vibe dimensions, explainable matches, and a language model that reads why somebody loves
+  something, with a hard limit on what it can cost ([how it works](docs/matching/README.md#what-somebody-wrote))
 - **LLM-ready observability**: one schema-stable *wide event* per request, correlated with OpenTelemetry traces,
   exported over OTLP (Grafana LGTM locally); digests for analytics and incident work
 - **Security**: ASVS 5.0 L2 target, deny-by-default, hardened headers, supply-chain scanning ([SECURITY.md](SECURITY.md))
@@ -28,13 +29,16 @@ Requirements: JDK 21, Docker.
 ```bash
 ./gradlew check                                        # full quality gate
 docker compose -f deploy/compose/compose.yaml up -d    # optional: Grafana on http://localhost:3000
-./gradlew :services:core:bootTestRun                   # core API on :8080 (Postgres and Redis via Testcontainers)
+./gradlew :services:core:bootTestRun                   # core API on :8080 (Postgres, Redis and Kafka via Testcontainers)
 curl localhost:8080/v1/meta
 token=$(curl -s -X POST localhost:8080/v1/sessions/anonymous | jq -r .token)
 curl -H "Authorization: Bearer $token" 'localhost:8080/v1/media/search?q=dune'
 ```
 Add `--args='--tastebuds.made-up-people=true'` to `bootTestRun` to try matches with made-up people
 ([how matching works](docs/matching/README.md)).
+
+Without a key for the language model nobody reads the texts, and matches with one say `SKIPPED`. With `TASTEBUDS_ANTHROPIC_APIKEY` set,
+they are sent to Anthropic, which costs money ([how much](docs/matching/README.md#what-it-costs-and-what-stops-it)).
 
 The database starts with a few thousand well-known works ([starter catalogue](services/core/src/main/resources/catalog/starter/README.md)).
 For more, the search asks Wikidata, Open Library, MusicBrainz and AniList. Wikimedia allows only 10 requests a minute (about three
@@ -46,7 +50,7 @@ The web page of `tastebuds_app` may call this API when it runs on http://localho
 Then open Grafana → Explore → Tempo/Loki and search for service `tastebuds-core`.
 
 ### Run on Kubernetes (k3d)
-Requirements: Docker, JDK 21, jq, and about 6 GB of free memory. This runs the Helm chart with Postgres, Redis and Grafana
+Requirements: Docker, JDK 21, jq, and about 6 GB of free memory. This runs the Helm chart with Postgres, Redis, Kafka and Grafana
 in a local cluster and doesn't touch your own kubeconfig. More in [Local Kubernetes cluster](docs/deploy/LOCAL_CLUSTER.md).
 
 ```bash

@@ -1,6 +1,6 @@
 # 022: The picks take into account what someone wrote
 
-- **Status:** BUILDING
+- **Status:** HANDOFF
 - **Serves:** Phase 3, "LLM extraction", "cost meter + circuit breaker", and Phase 1, "Kafka + event externalization" (docs/PLAN.md §11)
 
 ## Why
@@ -17,8 +17,9 @@ same film for opposite reasons.
 - **Off without a key.** `TASTEBUDS_ANTHROPIC_APIKEY` comes from a Secret or the environment. Without it nothing is sent
   anywhere, no wait is promised, and a match with a note is `SKIPPED` at once. Tests use a made-up server. No real call
   is made in this task, because it costs money and the user hasn't agreed to that yet.
-- **The way of a note:** saving a take publishes an event with ids only, through Spring Modulith's registry and Kafka (D12). The
-  worker loads the text from the database, so that no text is ever in Kafka. Reading twice does no harm.
+- **The way of a note:** asking for a match with a note publishes an event with the id of the match only, through Spring Modulith's
+  registry and Kafka (D12). (Corrected while building. This said "saving a take", but a note may only go out after somebody has
+  asked for a match with it, so an event at that moment would have had nobody to listen.) The worker loads the text from the database, so that no text is ever in Kafka. Reading twice does no harm.
 - **What a person writes is data, never an instruction.** The model gets it apart from the rubric, has no tools, and must answer in
   a fixed form: values for the 16 axes and how sure it is. We check and clamp every value. Nothing the model writes is ever
   shown to anyone, so a note can't put words on a page.

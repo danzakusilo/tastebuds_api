@@ -1,6 +1,6 @@
 # Local Kubernetes cluster
 
-One command creates a small Kubernetes cluster in Docker with Postgres, Redis and Grafana, and installs core with its Helm
+One command creates a small Kubernetes cluster in Docker with Postgres, Redis, Kafka and Grafana, and installs core with its Helm
 chart. Use it to try the chart, the migration and the database roles as they are in production. For everyday work on the
 code, `bootTestRun` is enough.
 
@@ -12,10 +12,10 @@ scripts/k8s/port-forward.sh   # open the API and Grafana on this machine
 scripts/k8s/cluster-down.sh   # delete it with all its data
 ```
 
-`up.sh` runs `cluster-up.sh` (the cluster with Postgres and Redis) and then `deploy-core.sh` (Grafana and core).
+`up.sh` runs `cluster-up.sh` (the cluster with Postgres, Redis and Kafka) and then `deploy-core.sh` (Grafana and core).
 
 You need Linux or macOS with Docker, git, curl, openssl and jq, and JDK 21 to build core. The whole stack uses about
-2.5 GB of memory, of which Grafana LGTM takes 0.7 to 1.1 GB and the api and the worker 0.4 GB each. Keep about 6 GB free,
+3.5 GB of memory, of which Grafana LGTM takes 0.7 to 1.1 GB and the api and the worker 0.4 GB each. Keep about 6 GB free,
 because the pods may use more under load. The scripts download k3d, kubectl and Helm in fixed versions into `.tools/`
 (ignored by git) and check their SHA-256 first. The first run downloads about 1.6 GB in total.
 
@@ -35,10 +35,13 @@ source scripts/k8s/env.sh && k3d cluster stop tastebuds
 | Postgres `tastebuds-db` | `tastebuds` | 17.12 with pgvector 0.8.7 (a dated image build), one instance, database `tastebuds` owned by `migrator` |
 | Roles `app_rw` and `tastebuds_app` | `tastebuds` | `DatabaseRole` resources; see [DATABASE.md](DATABASE.md) for what each role may do |
 | Redis 8.10 | `tastebuds` | Service `redis`, port 6379. No password, nothing stored on disk, 64 MB of data at most |
+| Strimzi operator 1.4.0 | `strimzi-system` | Helm release `strimzi`; runs Kafka |
+| Kafka `tastebuds` | `tastebuds` | 4.4.0, one broker with 256 MB of heap, Service `tastebuds-kafka-bootstrap`, port 9092. No encryption, no login |
+| Made-up language model | `tastebuds` | Service `made-up-model`: an nginx that gives every text the same answer, so nothing is sent out and nothing costs money |
 | Grafana LGTM 0.41.0 | `observability` | Grafana, Loki, Tempo and a metrics store in one pod; core sends its telemetry there |
 | Core | `tastebuds` | Helm release `tastebuds-core`: one api pod, one worker pod and the migration Job |
 
-Both namespaces enforce the `restricted` Pod Security Standard, so Kubernetes refuses a pod that asks for more rights than
+The namespaces `tastebuds` and `observability` enforce the `restricted` Pod Security Standard, so Kubernetes refuses a pod that asks for more rights than
 it needs.
 
 At the end `cluster-up.sh` checks in the database that the roles are as DATABASE.md describes them, and fails if not:
@@ -69,6 +72,7 @@ choose Loki or Tempo, and search for the service `tastebuds-core`.
 | `media search reads the catalog` | A session may search, and `tastebuds_app` may read the tables that `migrator` made |
 | `the session is rate-limited` | The limit per session refuses the requests above it |
 | `wide events reach Loki` | Both an ordinary and a refused request leave a wide event |
+| `a text travels through Kafka and changes the picks` | A match with a text goes from the api through Kafka to the worker, the (made-up) model reads it, and the picks change. After the take is deleted, the first picks are back. It adds two works for this and deletes them again |
 | `the request trace is in Tempo` | The wide event leads to its trace |
 
 It doesn't depend on the internet: its search is one that asks no outside source. It also doesn't cover the worker's
@@ -99,9 +103,37 @@ The scripts create two random passwords and a signing key once. They never print
 |---|---|---|
 | `tastebuds-db-migrator` | `username` (`migrator`), `password` | The migrate Job |
 | `tastebuds-db-app` | `username` (`tastebuds_app`), `password` | The api and worker pods |
+| `tastebuds-anthropic` | `TASTEBUDS_ANTHROPIC_APIKEY` | The worker pod. Not a real key: `made-up` |
 | `tastebuds-anon-session` | `TASTEBUDS_ANONSESSION_SIGNINGKEYS_0_ID` and `_SECRET` | The api pod, to sign anonymous sessions |
 
 To get new passwords, delete the cluster and create it again. Deleting only a Secret doesn't work as a rotation.
+
+## The real language model
+
+**This costs money and sends what you write to Anthropic.** Replace the key, remove `TASTEBUDS_ANTHROPIC_URL` from `extraEnv` in
+`deploy/k3d/tastebuds-core-values.yaml`, and deploy again:
+
+```bash
+source scripts/k8s/env.sh
+read -rs key   # paste the key; it doesn't get into the history of the shell
+kube -n tastebuds delete secret tastebuds-anthropic
+printf '%s' "$key" | kube -n tastebuds create secret generic tastebuds-anthropic --from-file=TASTEBUDS_ANTHROPIC_APIKEY=/dev/stdin
+scripts/k8s/deploy-core.sh
+```
+
+The limit is 20 dollars a month. For another one, add `TASTEBUDS_READING_DOLLARSPERMONTH` to `extraEnv`.
+
+## Messages that were put aside
+
+When the worker fails three times on a message, or can't read it, it moves the message to the topic with `.dlq` behind its name.
+
+```bash
+scripts/k8s/dead-letters.sh show     # which ones, since when, and the class of the exception
+scripts/k8s/dead-letters.sh repeat   # sends each of them once more
+```
+
+A repeated message about a match does nothing when the match is older than 25 seconds, because nobody waits for it any more.
+`repeat` remembers what it has sent. If it breaks off in the middle, `show` still has everything.
 
 ## Using kubectl, Helm and psql
 
@@ -161,5 +193,5 @@ with `helm_local -n tastebuds status tastebuds-core`, or `helm_local -n cnpg-sys
 
 ## Not for production
 
-Redis without a password, a single Postgres instance without backups, database connections that don't verify the server's
+Redis without a password, Kafka without encryption or a login, a single Postgres instance without backups, database connections that don't verify the server's
 certificate, and a Grafana where everybody is admin are shortcuts for this cluster only.

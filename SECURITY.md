@@ -41,6 +41,12 @@ Highlights already in place:
   the database, a session can have 500 takes, and an address can send 2,000 requests a day that save one (an IPv6 /48 8,000). The second
   limit is counted in Redis, whose key contains the address in plain form for up to a day (that of the other rate limits
   for a few minutes), and it fails open like them
+- What people write about their favourites is read by a language model, but only when they ask for a match with it and an operator has
+  set a key. The model gets the text as data, has no tools, and must answer with numbers, which are checked and cut to their range.
+  Nothing it writes is shown, stored or logged, so a text can only change the picks of its own writer. Every call is counted before it
+  is made, against a limit for the month that parallel workers can't exceed, and against limits for a session, an address and an IPv6 /48,
+  which fail closed. The key is only in the worker. Kafka gets ids and no texts. What was understood is deleted with the text.
+  See [docs/matching](docs/matching/README.md#what-somebody-wrote)
 - A scan of the running service from outside: OWASP ZAP attacks every endpoint in a throwaway cluster in CI, see [docs/security/SCAN.md](docs/security/SCAN.md)
 - Distroless non-root container image; Trivy, CodeQL, gitleaks and Renovate in CI
 - Helm chart: every pod runs with the restricted Pod Security profile (non-root, read-only root filesystem, all
