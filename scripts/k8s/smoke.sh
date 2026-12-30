@@ -44,11 +44,12 @@ forward() {
   pids+=("$!")
 }
 
-# request <curl arguments...>: sets curl_exit, status and body, and writes the headers to $work/headers.
+# request <curl arguments...>: sets curl_exit, status and body, and writes the headers to $work/headers. Ignores the
+# user's curlrc (only when -q comes first) and proxy settings, because a proxy would see the session token.
 request() {
   local answer
   curl_exit=0
-  answer="$(curl -sS --max-time 10 -D "$work/headers" -w '\n%{http_code}' "$@" 2>/dev/null)" || curl_exit=$?
+  answer="$(curl -q --noproxy '*' -sS --max-time 10 -D "$work/headers" -w '\n%{http_code}' "$@" 2>/dev/null)" || curl_exit=$?
   status="${answer##*$'\n'}"
   body="${answer%$'\n'*}"
 }
@@ -58,12 +59,28 @@ request_with_token() {
   request -K <(printf 'header = "Authorization: Bearer %s"\n' "$token") "$@"
 }
 
+# Reads the last body with jq. A pipe, because bash 3.2 writes the input of <<< to a file, and the body can hold the token.
+jq_body() { printf '%s' "$body" | jq "$@"; }
+
 expect_status() {
   (( curl_exit == 0 )) || fail "curl exit $curl_exit"
   [[ "$status" == "$1" ]] || fail "status $status"
 }
 expect_json() {
-  jq -e "$1" <<< "$body" >/dev/null 2>&1 || fail "$1 is false"
+  jq_body -e "$1" >/dev/null 2>&1 || fail "$1 is false"
+}
+
+# expect_database_user <api|worker>: health only says that some login works, so ask Postgres who is connected from its pods.
+expect_database_user() {
+  local ips primary users
+  ips="$(kube -n "$NAMESPACE" get pod -l "app.kubernetes.io/instance=tastebuds-core,app.kubernetes.io/component=$1" \
+    -o jsonpath='{range .items[*]}{.status.podIP}{","}{end}')" || fail "kubectl can't list the pods"
+  primary="$(kube -n "$NAMESPACE" get pod -l cnpg.io/cluster=tastebuds-db,cnpg.io/instanceRole=primary -o name)" \
+    || fail "kubectl can't list the pods"
+  users="$(kube -n "$NAMESPACE" exec "$primary" -c postgres -- psql -d tastebuds -tAc \
+    "select string_agg(distinct usename, ',') from pg_stat_activity where host(client_addr) = any (string_to_array('$ips', ','))")" \
+    || fail "Postgres doesn't say who is connected"
+  [[ "$users" == tastebuds_app ]] || fail "connected as '$users'"
 }
 
 # within_a_minute <command...>: repeats it every 3 s until it succeeds.
@@ -74,6 +91,13 @@ within_a_minute() {
     sleep 3
   done
 }
+
+# After a failed deploy the old pods keep serving, and every other check would pass.
+check="the newest version is rolled out"
+for deployment in tastebuds-core-api tastebuds-core-worker; do
+  kube -n "$NAMESPACE" rollout status "deployment/$deployment" --timeout=10s >&2 || fail "$deployment is not rolled out"
+done
+pass
 
 check="port-forward"
 forward "$NAMESPACE" svc/tastebuds-core-api 18080:80
@@ -116,19 +140,21 @@ check="runtime role reaches the database and redis"
 request "$API_MANAGEMENT/actuator/health"
 expect_status 200
 expect_json '.status == "UP"'
+expect_database_user api
 pass
 
 check="worker reaches the database"
 request "$WORKER_MANAGEMENT/actuator/health"
 expect_status 200
 expect_json '.status == "UP"'
+expect_database_user worker
 pass
 
 check="anonymous session is issued"
 request -X POST "$API/v1/sessions/anonymous"
 expect_status 201
 expect_json '.tokenType == "Bearer"'
-token="$(jq -r '.token // empty' <<< "$body")"
+token="$(jq_body -r '.token // empty')"
 [[ "$token" == tba1.* ]] || fail "token does not start with tba1."
 pass
 
@@ -157,14 +183,14 @@ pass
 loki_has() {
   request -G "$LOKI/loki/api/v1/query_range" --data-urlencode "query=$1" --data-urlencode "start=$start_ns" \
     --data-urlencode "end=$(date +%s)999999999" --data-urlencode limit=20 --data-urlencode direction=backward
-  (( curl_exit == 0 )) && [[ "$status" == 200 ]] && jq -e '.data.result | length > 0' <<< "$body" >/dev/null 2>&1
+  (( curl_exit == 0 )) && [[ "$status" == 200 ]] && jq_body -e '.data.result | length > 0' >/dev/null 2>&1
 }
 wide_events='{service_name="tastebuds-core"} |= "wide_event"'
 
 check="wide events reach Loki"
 within_a_minute loki_has "$wide_events | http_route=\"/v1/meta\" | principal_tier=\"anon\"" \
   || fail "no entry for query (a) in 60 s"
-trace_id="$(jq -r '[.data.result[].stream.trace_id // empty][0] // empty' <<< "$body")"
+trace_id="$(jq_body -r '[.data.result[].stream.trace_id // empty][0] // empty')"
 [[ -n "$trace_id" ]] || fail "no trace_id in the entries of query (a)"
 within_a_minute loki_has "$wide_events | rate_limit_limited_by=\"session\"" || fail "no entry for query (b) in 60 s"
 pass

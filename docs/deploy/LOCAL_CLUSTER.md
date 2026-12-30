@@ -50,25 +50,28 @@ only membership.
 `deploy/k3d/tastebuds-core-values.yaml`. The tag of the image comes from its content. So run the script again after a code
 change: the pods are replaced when the code has changed, and stay when it hasn't. A newer base image alone changes nothing.
 
-`port-forward.sh` opens the API on http://127.0.0.1:18080 and Grafana on http://127.0.0.1:13000 until you press Ctrl-C. In
-Grafana, go to Explore, choose Loki or Tempo, and search for the service `tastebuds-core`.
+`port-forward.sh` opens the API on http://127.0.0.1:18080 and Grafana on http://127.0.0.1:13000 until you press Ctrl-C. It
+stops with an error when one of the connections ends, for example because a deploy replaced the pod. In Grafana, go to Explore,
+choose Loki or Tempo, and search for the service `tastebuds-core`.
 
 `smoke.sh` checks the exit criterion of Phase 1. It prints `PASS` or `FAIL` with a reason, and stops at the first failure:
 
 | Check | What it proves |
 |---|---|
+| `the newest version is rolled out` | The last deploy finished, so the other checks don't test old pods |
 | `port-forward` | The api, the worker and Loki answer |
 | `migration job succeeded` | Flyway ran as `migrator` before the pods started |
 | `meta is served` | The api answers through its Service |
-| `runtime role reaches the database and redis` | The api is connected as `tastebuds_app`, and to Redis |
-| `worker reaches the database` | The worker runs and is connected as `tastebuds_app` |
+| `runtime role reaches the database and redis` | The api is healthy, and Postgres sees it connected as `tastebuds_app` only |
+| `worker reaches the database` | The same for the worker |
 | `anonymous session is issued` | The signing key arrives in the api |
 | `media search reads the catalog` | A session may search, and `tastebuds_app` may read the tables that `migrator` made |
 | `the session is rate-limited` | The limit per session refuses the requests above it |
 | `wide events reach Loki` | Both an ordinary and a refused request leave a wide event |
 | `the request trace is in Tempo` | The wide event leads to its trace |
 
-It doesn't depend on the internet: its search is one that asks no outside source.
+It doesn't depend on the internet: its search is one that asks no outside source. It also doesn't cover the worker's
+clean-up job for takes, which first runs 5 minutes after the start.
 
 The rate limits differ from production. Every request comes from the same address here, so the limit per address is high
 (600 a minute) and the limit per session low (20 a minute). With the usual values you couldn't tell which of the two

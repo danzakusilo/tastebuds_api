@@ -155,12 +155,14 @@ The one command: runs `scripts/k8s/cluster-up.sh`, then `scripts/k8s/deploy-core
 Source `env.sh`; forward `svc/tastebuds-core-api` `18080:80` (namespace `tastebuds`) and `deploy/lgtm` `13000:3000`
 (namespace `observability`) in the background, each with `--address 127.0.0.1` (explicit, so the anonymous Grafana
 admin is never reachable from the network); print `API: http://127.0.0.1:18080/v1/meta` and
-`Grafana: http://127.0.0.1:13000`; `trap ... EXIT INT TERM` kills both; `wait`.
+`Grafana: http://127.0.0.1:13000`; `trap ... EXIT INT TERM` kills both. When one of them ends by itself, print an
+error and exit 1.
 Ports 18080 and 13000 avoid the compose stack's 3000/4317/4318.
 
 ### 6. `scripts/k8s/smoke.sh` (executable): the exit criterion
 Requires `curl` and `jq` (check up front). Source `env.sh`. Record `start_ns` = epoch seconds × 10^9 (portable; macOS
-`date` has no `%N`). Every `curl` call uses `--max-time 10` and never `-f` (the status code is read with
+`date` has no `%N`). Every `curl` call starts with `-q --noproxy '*'` (no user configuration, no proxy that would see the
+token) and uses `--max-time 10` and never `-f` (the status code is read with
 `-w '%{http_code}'`). Port-forwards run in the background, each with `--address 127.0.0.1 --pod-running-timeout=20s`
 and its output in a file of a `mktemp -d` directory; a `trap ... EXIT INT TERM` kills them and removes the directory:
 - `svc/tastebuds-core-api 18080:80` and `deploy/tastebuds-core-api 18081:8081` (namespace `tastebuds`; 8081 is the
@@ -179,7 +181,10 @@ written to a file, and the session response body is never echoed. No step prints
   `.status == "UP" is false`);
 - a check-specific text given in the table.
 
-The first step, `port-forward`, waits up to 30 s (one round per second) until each URL answers, in this order:
+The first step, `the newest version is rolled out`, runs `rollout status --timeout=10s` for both Deployments, because the
+old pods keep serving after a failed deploy. Its reason is `<deployment> is not rolled out`.
+
+The next step, `port-forward`, waits up to 30 s (one round per second) until each URL answers, in this order:
 `http://127.0.0.1:18080/v1/meta`, `http://127.0.0.1:18081/actuator/health/liveness`,
 `http://127.0.0.1:18082/actuator/health/liveness` (any HTTP status counts as an answer), and
 `http://127.0.0.1:13100/ready` (status 200 only). If a URL has not answered after 30 s, it prints
@@ -190,8 +195,8 @@ port-forwards (stderr), and exits 1. Otherwise it prints `PASS port-forward`.
 |---|---|---|---|
 | 1 | `migration job succeeded` | `kube -n tastebuds get job tastebuds-core-migrate --ignore-not-found -o name` is not empty; `kube -n tastebuds get job tastebuds-core-migrate -o jsonpath='{.status.succeeded}'` is `1`; and `kube -n tastebuds logs job/tastebuds-core-migrate` has a JSON line (lines starting with `{`) with `.message == "wide_event"`, `.job.name == "migrate"`, `.outcome == "success"` | `job not found`; `succeeded is '<value>'`; `no wide_event line with job.name migrate and outcome success` |
 | 2 | `meta is served` | `GET /v1/meta` → 200 with `.service == "tastebuds-core"` and `.role == "API"` | |
-| 3 | `runtime role reaches the database and redis` | `GET http://127.0.0.1:18081/actuator/health` → 200 with `.status == "UP"` (the api's root health includes the `db` indicator, which connects as `tastebuds_app`, and `redis`) | |
-| 4 | `worker reaches the database` | `GET http://127.0.0.1:18082/actuator/health` → 200 with `.status == "UP"` (the worker's root health includes `db` as `tastebuds_app`; the chart sets `MANAGEMENT_HEALTH_REDIS_ENABLED=false` for the worker; details are never shown) | |
+| 3 | `runtime role reaches the database and redis` | `GET http://127.0.0.1:18081/actuator/health` → 200 with `.status == "UP"` (the api's root health includes the `db` indicator, and `redis`), and in `pg_stat_activity` the only user connected from the api's pods is `tastebuds_app` | `connected as '<users>'` |
+| 4 | `worker reaches the database` | `GET http://127.0.0.1:18082/actuator/health` → 200 with `.status == "UP"` (the worker's root health includes `db`; the chart sets `MANAGEMENT_HEALTH_REDIS_ENABLED=false` for the worker; details are never shown), and the same check of the user | `connected as '<users>'` |
 | 5 | `anonymous session is issued` | `POST /v1/sessions/anonymous` → 201 with `.tokenType == "Bearer"` and `.token` starting with `tba1.` | `token does not start with tba1.` (the token itself is never printed) |
 | 6 | `media search reads the catalog` | `GET /v1/media/search?q=!!!&kind=BOOK` with the token → 200 with `.items` an array. No source is asked about a text without letters and digits, so this only reads our own tables, as `tastebuds_app` | |
 | 7 | `the session is rate-limited` | Up to 40 × `GET /v1/meta` with `Authorization: Bearer <token>`: the first non-200 answer is 429, arrives within 25 requests (session capacity 20, of which check 6 takes 2; greedy refill may add one or two), has a `Retry-After` header and `Content-Type` starting with `application/problem+json` | `status <code> at request <i>`; `no 429 in 40 requests`; `429 at request <i>, expected at most 25`; `no Retry-After header`; `Content-Type '<value>'` |
@@ -299,11 +304,12 @@ cluster on 2026-12-30 (Linux, amd64).
 3. `scripts/k8s/smoke.sh` names the failing step and the reason. Two negative runs, each followed by a restore and a
    passing run (`smoke.sh` exits 0):
    a. `kube -n tastebuds delete job tastebuds-core-migrate`, then `smoke.sh` exits 1, and its stdout is exactly the
-      two lines `PASS port-forward` and `FAIL migration job succeeded: job not found`. Restore:
+      three lines `PASS the newest version is rolled out`, `PASS port-forward` and
+      `FAIL migration job succeeded: job not found`. Restore:
       `scripts/k8s/deploy-core.sh` (the pre-upgrade hook creates the Job again).
    b. `kube -n tastebuds scale deployment/tastebuds-core-worker --replicas=0`, wait until the pod is gone (it still
       answers while it shuts down), then `smoke.sh` exits 1, its stdout is
-      exactly the line `FAIL port-forward: http://127.0.0.1:18082/actuator/health/liveness did not answer in 30 s`,
+      exactly `PASS the newest version is rolled out` and `FAIL port-forward: http://127.0.0.1:18082/actuator/health/liveness did not answer in 30 s`,
       and its stderr has the port-forward output files. Restore:
       `kube -n tastebuds scale deployment/tastebuds-core-worker --replicas=1` and
       `kube -n tastebuds rollout status deployment/tastebuds-core-worker --timeout=240s`.
