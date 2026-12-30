@@ -87,7 +87,7 @@ office, where many people share an address or a /48, one of them can use up the 
 | Someone tries to | What stops them | Where |
 |---|---|---|
 | make us call an address of their choice | The addresses of the sources are fixed, and redirects are not followed | `CatalogProperties`, `SourceClient` |
-| get us blocked by a source | Each source has a limit for all of us together, which holds because nobody is asked while Redis can't count. One address gets half of it at most, and can send 1,000 new searches a day. A source that refuses is left alone for a while | `RequestBudget`, `MediaSources`, `SourceGuard` |
+| get us blocked by a source | Each source has a limit for all of us together, which holds because nobody is asked while Redis can't count. One address gets half of it, rounded up to whole searches, and can send 1,000 new searches a day. A source that refuses is left alone for a while | `RequestBudget`, `MediaSources`, `SourceGuard` |
 | damage works by editing a source | Only the source that first described a work can correct it, and works are never merged | `MediaWriter`, `MediaStoreTest` |
 | bring harmful content in through a source | Answers have a maximum size, also when they were compressed. Texts are cut and lose invisible characters, and covers need an HTTPS address | `SourceClient`, `MediaWriter`, `MediaSourcesTest` |
 | inject SQL | Queries use jOOQ with bound values, and the plain JDBC class for SQL text is forbidden | `ArchitectureTest`, `MediaStoreTest` |

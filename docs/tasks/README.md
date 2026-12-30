@@ -29,4 +29,4 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [019](019-takes.md) | Someone without an account can save what they love about an item | 2 | DONE |
 | [020](020-starter-catalog.md) | Well-known works are there before anyone searches | 2 | HANDOFF |
 | [024](024-who-may-do-what.md) | Threat model, and a test that asks every endpoint whose data it hands out | 1 | DONE |
-| [025](025-limits-and-traces.md) | Limits hold for people with many addresses, and traces don't say what someone loves | 1 | HANDOFF |
+| [025](025-limits-and-traces.md) | Limits hold for people with many addresses, and traces don't say what someone loves | 1 | DONE |
