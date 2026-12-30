@@ -7,7 +7,8 @@ and so does a local run at its start.
 - **Made on:** 2026-12-30, by [`scripts/catalog/starter.py`](../../../../../../../scripts/catalog/starter.py)
 - **Source:** [Wikidata](https://www.wikidata.org), whose data is in the public domain
   ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). The file has only addresses of covers, no pictures. For books
-  they come from Open Library, for anime from AniList and for albums from the Cover Art Archive.
+  they come from Open Library, for anime from AniList and for albums from the Cover Art Archive. Some old films have a
+  poster on Wikimedia Commons. Logos are left out, because many of them can't be seen on the app's dark pages.
 - **Chosen by** the number of Wikipedia languages and sister projects that cover a work, with a number of works for each
   kind. What is left out, and why, is in [`choices.py`](../../../../../../../scripts/catalog/choices.py).
 

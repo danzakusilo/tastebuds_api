@@ -174,13 +174,13 @@ internal class Wikidata(
         }
 
         /**
-         * A poster or a logo, where no other source has covers. The general picture of an item (P18) is often a photo of a
-         * person or a place.
+         * A poster, where no other source has covers. A logo (P154) is often dark and transparent, so it can't be seen on a
+         * dark page, and the general picture of an item (P18) is often a photo of a person or a place.
          */
         private fun cover(): String? =
             when (kind) {
                 MediaKind.FILM, MediaKind.TV, MediaKind.GAME, MediaKind.PODCAST ->
-                    (entity.values(POSTER) + entity.values(LOGO)).firstNotNullOfOrNull(::commonsThumbnail)
+                    entity.values(POSTER).firstNotNullOfOrNull(::commonsThumbnail)
                 MediaKind.MUSIC_ALBUM -> entity.values(RELEASE_GROUP_ID).firstOrNull()?.let(::albumCover)
                 else -> null
             }
@@ -254,7 +254,6 @@ internal class Wikidata(
         private const val RELEASE_GROUP_ID = "P436"
         private const val WORK_ID = "P435"
         private const val POSTER = "P3383"
-        private const val LOGO = "P154"
 
         private const val AUTHOR = "P50"
         private const val DIRECTOR = "P57"
