@@ -32,7 +32,7 @@ Live answers of the sources only add what the file doesn't have.
 | `title` | English title, or the one that Wikidata gives for all languages |
 | `links` | Number of Wikipedia languages and sister projects, from which we estimate how well known it is |
 | `year`, `creators`, `description` | When they are known. The creators are those of the kind: directors, authors, performers, ..., in the order of Wikidata. A song that many people sing has its writers instead, and singers of covers are left out. A work that came out decades after it was written has the year when it was written |
-| `tags` | What says something about its feel, the most telling first: genres, form, movement, key, instruments, subjects, motifs, setting, period, audience. Music, books and podcasts with fewer than three also get up to three genres or movements that at least two other works of the first person behind them have |
+| `tags` | What says something about its feel, the most telling first: genres, form, movement, key, instruments, subjects, motifs, setting, period, audience. Music, books and podcasts with fewer than three also get up to three genres or movements that at least two other works of the first person behind them have. Classical works, plays, novellas and short stories get only movements, because their genre is about that one work |
 | `ids` | Ids of the same work in the other sources, so that their answers join this work |
 | `cover` | Address of a cover, only from servers that the app loads pictures from |
 | `titles` | Other titles and names. A search finds these too |
