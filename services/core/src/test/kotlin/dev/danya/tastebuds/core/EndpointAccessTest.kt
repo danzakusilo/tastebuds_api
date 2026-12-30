@@ -39,7 +39,7 @@ import kotlin.test.assertNotNull
  * Asks Spring for every endpoint of the running service and tries each one over HTTP: without a session, and with an expired
  * and a forged one. A new endpoint fails until [access] says who may use it.
  *
- * Only what is [Access.OwnerOnly] is tried with a stranger's session too. An id in the path, or a path under `/v1/me/`, forces
+ * Only what is [Access.OwnerOnly] is tried with a stranger's session too. An id in the path, or a path under `/v1/me`, forces
  * an endpoint to be that. One that takes the id of somebody's thing from the body or the query has to be noticed in review.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -51,12 +51,16 @@ class EndpointAccessTest(
 ) {
     private sealed interface Access {
         /** With or without a session. */
-        data object Everyone : Access
+        data object Everyone : Access {
+            override fun toString() = "everyone"
+        }
 
         /** Every session. [because] says why the answer has nothing that belongs to somebody else. */
         class AnySession(
-            val because: String,
-        ) : Access
+            private val because: String,
+        ) : Access {
+            override fun toString() = "every session because $because"
+        }
 
         /** Nobody, until there are accounts. */
         data object Nobody : Access
@@ -130,13 +134,10 @@ class EndpointAccessTest(
                 "a stranger can try to reach. If it names something that belongs to nobody, like a work, let this test ask for one " +
                 "that exists, and say in AnySession why everyone may see it.",
         )
-        if (whoMay is Access.AnySession) {
-            assertFalse(
-                endpoint.path.startsWith("/v1/me/"),
-                "$endpoint is open to every session because ${whoMay.because}. " +
-                    "But what is under /v1/me/ belongs to one: make it OwnerOnly.",
-            )
-        }
+        assertFalse(
+            whoMay != Access.Nobody && "${endpoint.path}/".startsWith("/v1/me/"),
+            "$endpoint is open to $whoMay. But what is under /v1/me belongs to one session: make it OwnerOnly.",
+        )
         val session = newSession()
         endpoint.assertRefusesInvalidSessions(session)
         if (whoMay == Access.Everyone) {
@@ -155,6 +156,10 @@ class EndpointAccessTest(
         endpoint: Endpoint,
         whoMay: Access.OwnerOnly,
     ) {
+        val missing = whoMay.thing.missing()
+        // Before the owner has anything. An endpoint that takes no id gets the same request both times, so asked later it
+        // would answer the same even if it gave away what belongs to the owner.
+        val nothing = endpoint.ask(newSession(), missing, whoMay.body(missing))
         val owner = newSession()
         val id = whoMay.thing.create(owner)
 
@@ -164,10 +169,7 @@ class EndpointAccessTest(
 
         endpoint.assertRefusesNoSession(id, body)
         endpoint.assertRefusesInvalidSessions(owner, id, body)
-        val stranger = newSession()
-        val answer = endpoint.ask(stranger, id, body)
-        val missing = whoMay.thing.missing()
-        val nothing = endpoint.ask(stranger, missing, whoMay.body(missing))
+        val answer = endpoint.ask(newSession(), id, body)
 
         val asIfNothing = "$endpoint must answer a stranger as if there was nothing"
         assertEquals(nothing.status to nothing.body.replace("$missing", "$id"), answer.status to answer.body, asIfNothing)
