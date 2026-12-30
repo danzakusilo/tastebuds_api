@@ -24,6 +24,6 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [013](013-docs-audit-fixes.md) | Documentation fixes from the spec audit (C1–C11): leaked keys and rotation, DNS lookups in forwarded headers, DB default privileges, error gaps | 1 | DONE |
 | [014](014-tests-name-the-reason.md) | Tests name the reason: least-privilege SQLSTATE 42501, V2 default privileges, controllers only in the api role (audit D1, D2, D4) | 1 | DONE |
 | [015](015-agentic-scripts-hardening.md) | Agentic scope scripts: fail-closed hook (EXIT trap, path checks, stale active-task hint), review-log text that cannot change spec structure, tested git listings | 1 | DONE |
-| [016](016-ci-and-test-hygiene.md) | Pin GitHub Actions to commits, Boot security test starter so `@WithMockUser` works, un-ignore `docs/build/` | 1 | READY |
-| [017](017-catalog-search.md) | Someone can search for films, books, music, games and more | 2 | HANDOFF |
+| [016](016-ci-and-test-hygiene.md) | Pin GitHub Actions to commits, Boot security test starter so `@WithMockUser` works, un-ignore `docs/build/` | 1 | DONE |
+| [017](017-catalog-search.md) | Someone can search for films, books, music, games and more | 2 | DONE |
 | [019](019-takes.md) | Someone without an account can save what they love about an item | 2 | HANDOFF |
