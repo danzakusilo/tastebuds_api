@@ -33,7 +33,14 @@ install_core() {
   local tag="$1"
   shift
   helm_local upgrade --install tastebuds-core "$root/deploy/helm/tastebuds-core" --namespace "$NAMESPACE" \
-    -f "$root/deploy/k3d/tastebuds-core-values.yaml" --set "image.tag=$tag" --wait --timeout 12m "$@"
+    -f "$root/deploy/k3d/tastebuds-core-values.yaml" --set "image.tag=$tag" --wait --timeout 12m "$@" || return
+  # Helm doesn't wait for the old pods. A worker that is stopping still works on messages, with its old settings.
+  retry 40 3 old_pods_are_gone || { echo "error: the old pods of core are still stopping" >&2; return 1; }
+}
+old_pods_are_gone() {
+  local stopping
+  stopping="$(kube -n "$NAMESPACE" get pods -l app.kubernetes.io/instance=tastebuds-core \
+    -o jsonpath='{.items[?(@.metadata.deletionTimestamp)].metadata.name}')" && [[ -z "$stopping" ]]
 }
 
 # retry <attempts> <delay-seconds> <command...>
