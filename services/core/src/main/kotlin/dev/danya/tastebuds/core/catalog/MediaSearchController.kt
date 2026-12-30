@@ -29,6 +29,11 @@ internal data class MediaPage(
     val items: List<MediaSummary>,
     /** Asks for the page after this one. Null on the last page. */
     val nextCursor: String?,
+    /**
+     * True when a source is still being asked. Then the same search finds more in a few seconds, and it doesn't count as a new
+     * one. Always false after the first page.
+     */
+    val moreExpected: Boolean,
 )
 
 /** Open to anonymous sessions (SecurityConfiguration). */

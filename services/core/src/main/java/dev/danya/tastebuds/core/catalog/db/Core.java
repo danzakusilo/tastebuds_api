@@ -8,6 +8,7 @@ import dev.danya.tastebuds.core.catalog.db.tables.AnsweredSearch;
 import dev.danya.tastebuds.core.catalog.db.tables.Media;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaEntry;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaMention;
+import dev.danya.tastebuds.core.catalog.db.tables.StarterCatalog;
 
 import java.util.Arrays;
 import java.util.List;
@@ -33,6 +34,8 @@ public class Core extends SchemaImpl {
 
     public final MediaMention MEDIA_MENTION = MediaMention.MEDIA_MENTION;
 
+    public final StarterCatalog STARTER_CATALOG = StarterCatalog.STARTER_CATALOG;
+
     private Core() {
         super(DSL.name("core"), null, DSL.comment(""));
     }
@@ -49,7 +52,8 @@ public class Core extends SchemaImpl {
             AnsweredSearch.ANSWERED_SEARCH,
             Media.MEDIA,
             MediaEntry.MEDIA_ENTRY,
-            MediaMention.MEDIA_MENTION
+            MediaMention.MEDIA_MENTION,
+            StarterCatalog.STARTER_CATALOG
         );
     }
 }

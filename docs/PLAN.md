@@ -1,7 +1,7 @@
 # Tastebuds API — Master Plan
 
 > Living document. Changes to scope or architecture go through a PR that edits this file.
-> Last revised: 2026-12-30 (§11 Phase 2: Wikidata is a catalog provider; jOOQ classes are generated and committed).
+> Last revised: 2026-12-30 (§11 Phase 2: Wikidata is a catalog provider; jOOQ classes are generated and committed; a starter catalogue).
 > 2026-12-26 (§6: what a media search answers; `spoiler` and `loggedOn` of a take are optional). 2026-11-21 (D21: Traefik ingress; Phase 1: tasks 008–011, jOOQ codegen before Phase 2, k3d smoke test in
 > CI with the ZAP task). 2026-11-20: Phase 1 anon-session budgets move to Phase 3 with the cost meter. Earlier that day (client UX spec `tastebuds_spec`: D17–D20 added; §3.2 `library` module; §4 stars, library,
 > reactions, picks; §5.5 user links publish at once; §6 client contract, `GET /v1/explore` dropped (no client screen; Discover deals
@@ -175,7 +175,7 @@ copies it into OpenAPI.
 
 | Area | Calls | Spec |
 |---|---|---|
-| Media search | `GET /v1/media/search` returns `{items, nextCursor}`: one page of `MediaSummary` (id, kind, title, year, creators, optional cover), best match first; nothing found is a 200 with empty `items` | F01 §6 |
+| Media search | `GET /v1/media/search` returns `{items, nextCursor, moreExpected}`: one page of `MediaSummary` (id, kind, title, year, creators, optional cover), best match first; nothing found is a 200 with empty `items`. `moreExpected` is true on the first page while a source is still being asked: the same search finds more a few seconds later, and doesn't count as a new one | F01 §6 |
 | Takes | `PUT /v1/me/takes/{mediaId}` `{rating?, text?, spoiler?, loggedOn?}` (D18): without `spoiler` the take counts as free of spoilers, without `loggedOn` its date is unknown; `GET` to prefill; `DELETE` | F01 §6, F07 §4 |
 | Quick match | `POST /v1/matches/quick` `{mediaIds}` (1 to 3; only the session's takes on these media count) and `GET /v1/matches/{id}` return a `QuickMatch`: `status` QUICK → REFINING → REFINED or SKIPPED, `fallback`, `picks[]` with tier, explanation, vibe tags and supporter count; the client polls while REFINING (SSE later, D8) | F01 §6 |
 | Me | `GET /v1/me` (summary incl. take count), `PUT /v1/me/visibility` `{PUBLIC \| ANONYMOUS}`, `PUT /v1/me/preferences` | F04 §3.3, F08 §2, F03 §5 |
@@ -328,6 +328,7 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
 ### Phase 2: Catalog and takes (vertical slice 1)
 - Providers: Wikidata (every kind; CC0, no key, and it lists the ids that join the others), OpenLibrary, MusicBrainz,
   AniList (task 017), TMDB, IGDB (task 018); canonical media + dedup; search.
+- Starter catalogue: the best known works of every kind from Wikidata, a file in the repository (task 020).
 - Takes CRUD for anonymous sessions (user-owned takes arrive with Phase 4).
 - **Parallel: vibe-axis validation (gate for Phase 3).** Offline notebook/script: ~150 media across ≥5 kinds, LLM-scored
   on the 16 axes with the draft rubric; measure inter-run stability (same model, repeated), agreement with a small

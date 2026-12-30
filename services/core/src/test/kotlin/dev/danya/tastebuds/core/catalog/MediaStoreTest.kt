@@ -243,7 +243,7 @@ internal class MediaStoreTest(
                 openLibrary("OL1W"),
                 "Doon",
                 1956,
-            ).copy(otherTitles = listOf("Sandworms"), popularity = 90, tags = listOf("cooking"))
+            ).copy(otherTitles = listOf("Sandworms"), popularity = 90, tags = listOf("cooking", "gardening"))
         save(wrong)
         save(book(wikidata("Q1"), "Doon", 1965, openLibrary("OL1W")).copy(otherTitles = listOf("Дюна"), popularity = 20))
         val id = search("sandworms").single().id

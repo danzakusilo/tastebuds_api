@@ -70,6 +70,7 @@ class MediaSearchIntegrationTest(
     ) {
         val titles get() = body.path("items").toList().map { it.path("title").asString() }
         val ids get() = body.path("items").toList().map { it.path("id").asString() }
+        val moreExpected get() = body.path("moreExpected").asBoolean()
         val nextCursor: String? get() = body.path("nextCursor").stringValue(null)
     }
 
@@ -142,7 +143,7 @@ class MediaSearchIntegrationTest(
         val dune = search("q" to "dune")
 
         assertEquals(200, dune.status)
-        assertEquals(setOf("items", "nextCursor"), dune.body.propertyNames().toSet())
+        assertEquals(setOf("items", "nextCursor", "moreExpected"), dune.body.propertyNames().toSet())
         assertEquals(listOf("Dune", "Dune"), dune.titles)
         val novel = dune.body.path("items").first()
         assertEquals(setOf("id", "kind", "title", "year", "creators", "coverUrl", "coverAspect"), novel.propertyNames().toSet())
@@ -169,6 +170,7 @@ class MediaSearchIntegrationTest(
                 .toList()
                 .map { it.path("kind").asString() },
         )
+        spans.waitUntilQuiet()
         assertEquals(setOf("wikidata", "openlibrary"), askedSources())
     }
 
@@ -240,11 +242,30 @@ class MediaSearchIntegrationTest(
         )
         assertEquals("answered with status 500", catalog.at("/failure/wikidata").asString())
         assertEquals("StreamReadException", catalog.at("/failure/musicbrainz").asString())
-        // The late answer is kept, and only the sources that failed are asked again.
-        waitUntil("the late answer is stored") { countAnswered() == 2 }
+    }
+
+    @Test
+    fun `a search that comes back for what was late asks nobody again and doesn't count`() {
+        fake.answer("anilist", aniListPage(anime(1, "Resilient")))
+        fake.answer("wikidata") { Answer("", status = 500) }
+        fake.answer(
+            "openlibrary",
+        ) { Answer("""{"docs": [{"key": "/works/OL1W", "title": "Resilient too"}]}""", delay = Duration.ofMillis(3_000)) }
+
+        fun search() = search("q" to "resilient", "kind" to "ANIME", "kind" to "BOOK")
+        val first = search()
+        assertEquals(listOf("Resilient") to true, first.titles to first.moreExpected)
+        assertEquals(setOf("wikidata", "anilist", "openlibrary"), askedSources())
         fake.received.clear()
-        assertEquals(setOf("Resilient", "Resilient too"), search(*search).titles.toSet())
-        assertFalse("openlibrary" in askedSources() || "anilist" in askedSources())
+
+        val whileOneIsAsked = search()
+        val whenItIsOver = search()
+
+        listOf(whileOneIsAsked, whenItIsOver).forEach {
+            assertEquals(setOf("Resilient", "Resilient too") to false, it.titles.toSet() to it.moreExpected)
+        }
+        assertEquals(emptySet(), askedSources())
+        assertEquals(1, redis.opsForZSet().size(redis.keys("catalog:budget:session:*").single()))
     }
 
     @Test
