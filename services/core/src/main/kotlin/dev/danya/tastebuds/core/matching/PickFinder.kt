@@ -40,9 +40,8 @@ internal class PickFinder(
             others
                 .filter { it.mediaId !in disliked }
                 .map { Candidate(it, loved[it.mediaId], favourites) }
-                .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.vibe.mediaId })
         WideEvent.current()?.put("matching.candidates", candidates.size)
-        return choose(candidates, works)
+        return choose(candidates, favourites, works)
     }
 
     /** Also of works that the worker hasn't got to yet. Otherwise what people love would be missing after every new word table. */
@@ -53,26 +52,21 @@ internal class PickFinder(
 
     private fun choose(
         candidates: List<Candidate>,
-        favourites: List<KnownWork>,
+        favourites: Favourites,
+        favouriteWorks: List<KnownWork>,
     ): List<Pick> {
-        val shortList = Tier.entries.map { tier -> candidates.filter { it.tier == tier }.take(SHORT_LIST) }
-        val works = catalog.works(shortList.flatten().map { it.vibe.mediaId }).associateBy { it.summary.id }
-        val variety = Variety(favourites)
+        val shortLists = Tier.entries.map { tier -> ShortList(tier, candidates.filter { it.tier == tier }, favourites) }
+        val ids = shortLists.flatMap { it.byFeel.flatten() + it.byPeople }.map { it.vibe.mediaId }.toSet()
+        val works = catalog.works(ids).associate { it.summary.id to it.summary }
+        val lineup = Lineup(favourites, Variety(favouriteWorks)) { works.getValue(it.vibe.mediaId) }
         val reasons = Reasons()
-        return shortList.flatMap { inTier ->
-            inTier
-                .asSequence()
-                .filter { variety.allows(it.tier, works.getValue(it.vibe.mediaId).summary) }
-                .take(PICKS_PER_TIER)
-                .map { Pick(it.vibe.mediaId, checkNotNull(it.tier), reasons.explain(it), vibeWords(it), it.people) }
-                .toList()
+        return shortLists.flatMap { shortList ->
+            lineup.fill(shortList).map { Pick(it.vibe.mediaId, shortList.tier, reasons.explain(it), vibeWords(it), it.people) }
         }
     }
 
     private companion object {
-        const val RULES = "quick-1"
+        const val RULES = "quick-2"
         const val NEAR_PER_KIND = 40
-        const val SHORT_LIST = 40
-        const val PICKS_PER_TIER = 5
     }
 }

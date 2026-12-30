@@ -22,14 +22,21 @@ already, but only with made-up answers.
   person. Decided by the main session, not by the user: matching is built before that check, and the check follows once there
   is a key. So that this costs little, the table has a version that every vibe and match stores. Other axes then mean
   computing again, not migrating people's data.
+- **People don't take all places.** Among the likely picks, at least 2 of the 5 places go to the works that feel closest, when
+  there are such works. If one side has too few, the other fills up.
+- **Every favourite has its say.** With several favourites, the places by feel are given in turns: the closest to the first, to
+  the second, to the third, and again. For each of them, a work that is close to others too comes before one that is close
+  only to it.
 - **Tiers:** safe = several people and a close feel; likely = fewer people or a looser fit; possible = another kind of media
   than the favourites with a close feel, also without people. Well-known works don't win just because everybody loves them.
 - **Reasons are sentences of ours**, built from the axes that the pick shares with the favourites. Nothing that a person wrote is
   ever shown to someone else, and nothing says who they are: no ids, dates or handles.
-- **Nobody can read off what one person loves.** A work counts as loved by people only when at least 3 of them love it, and
-  below that it changes nothing in the answer: no pick, no order, no count, no `fallback`. The count that we send is rounded
-  down to 3, 5, 10, 20, 50 and so on. With few people, most picks therefore come from the feel. What remains: someone with
-  several sessions can confirm a guess about a work that hardly anyone knows, but can't list unknown ones.
+- **An answer doesn't show what one or two people love.** A work counts as loved by people only when at least 3 of them love
+  it. Below that it is no pick, adds to no count and doesn't change `fallback`. The count that we send is rounded down to 3, 5,
+  10, 20, 50 and so on. With few people, most picks therefore come from the feel. **This doesn't stop somebody who makes
+  sessions of their own to fill up the three.** Who knows that a person is almost the only fan of a work can find out in a few
+  days which works of the catalogue that person loves, also ones that they didn't suspect. Only time and the need to know such
+  a work first stand in the way. What to do about it is decided before the service is open to the public (`docs/backlog/`).
 - **A few people with many free sessions can't steer the picks cheaply.** A nearly empty session never counts more than a
   real person, who counts when there are too many can't be chosen from outside, and an address can start only 200 sessions a day.
 - **A match belongs to its session**, is stored with it and is deleted with it. Favourites are never among the picks, nor is
@@ -44,6 +51,7 @@ Reading what people wrote (022), the model's view of a work and embeddings (023)
 - `docs/tasks/README.md`
 - `docs/PLAN.md`
 - `docs/matching/**`
+- `docs/deploy/**`
 - `docs/observability/**`
 - `docs/security/**`
 - `README.md`

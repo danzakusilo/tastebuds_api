@@ -3,7 +3,9 @@ package dev.danya.tastebuds.core.vibes
 import dev.danya.tastebuds.core.catalog.MediaKind
 import dev.danya.tastebuds.core.vibes.db.Tables.MEDIA_VIBE
 import dev.danya.tastebuds.core.vibes.db.tables.records.MediaVibeRecord
+import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.Field
 import org.jooq.Record
 import org.jooq.impl.DSL
 import org.jooq.impl.DSL.any
@@ -17,13 +19,13 @@ internal class VibeStore(
 ) {
     fun find(
         ids: Collection<UUID>,
-        version: Int,
+        version: TableVersion,
     ): List<WorkVibe> =
         database
             .select(MEDIA_VIBE.MEDIA_ID, MEDIA_VIBE.KIND, MEDIA_VIBE.POPULARITY, MEDIA_VIBE.FEEL)
             .from(MEDIA_VIBE)
             .where(MEDIA_VIBE.MEDIA_ID.eq(any(*ids.toTypedArray())))
-            .and(MEDIA_VIBE.VERSION.eq(version))
+            .and(isOf(version))
             .fetch(::toVibe)
 
     /** Reads the table once, however many [feels] there are. */
@@ -31,7 +33,7 @@ internal class VibeStore(
         feels: List<Feel>,
         atLeast: Double,
         perKind: Int,
-        version: Int,
+        version: TableVersion,
     ): List<WorkVibe> {
         val closeness =
             feels.map { feel ->
@@ -43,15 +45,21 @@ internal class VibeStore(
                 )
             }
         val closest = DSL.greatest(closeness.first(), *closeness.drop(1).toTypedArray())
-        // Near one of them is good and near all of them is better, with a little for the better known one.
-        val fit = closest.plus(closeness.reduce { all, one -> all.plus(one) }.div(feels.size)).div(2)
-        val order = fit.plus(MEDIA_VIBE.POPULARITY.mul(DSL.inline(FAME)))
-        val place = DSL.rowNumber().over(partitionBy(MEDIA_VIBE.KIND).orderBy(order.desc(), MEDIA_VIBE.MEDIA_ID)).`as`("place")
+        val closeTo = closeness.map { DSL.`when`(it.ge(atLeast), 1).otherwise(0) }
+        val alsoCloseToOthers = closeTo.reduce<Field<Int>, Field<Int>> { all, one -> all.plus(one) }
+        val places =
+            closeness.zip(closeTo) { its, isClose ->
+                val order = its.plus(MEDIA_VIBE.POPULARITY.mul(DSL.inline(FAME)))
+                DSL.rowNumber().over(
+                    partitionBy(MEDIA_VIBE.KIND).orderBy(isClose.desc(), alsoCloseToOthers.desc(), order.desc(), MEDIA_VIBE.MEDIA_ID),
+                )
+            }
+        val place = DSL.least(places.first(), *places.drop(1).toTypedArray()).`as`("place")
         val placed =
             database
                 .select(MEDIA_VIBE.MEDIA_ID, MEDIA_VIBE.KIND, MEDIA_VIBE.POPULARITY, MEDIA_VIBE.FEEL, place)
                 .from(MEDIA_VIBE)
-                .where(MEDIA_VIBE.VERSION.eq(version))
+                .where(isOf(version))
                 .and(MEDIA_VIBE.FEEL.isNotNull)
                 .and(closest.ge(atLeast))
                 .asTable("placed")
@@ -66,15 +74,23 @@ internal class VibeStore(
             row[MEDIA_VIBE.FEEL.name, Array<Float>::class.java]?.let { Feel(it.toFloatArray()) },
         )
 
-    fun isAnythingDue(version: Int): Boolean = database.fetchExists(MEDIA_VIBE, MEDIA_VIBE.VERSION.lt(version))
+    fun isAnythingDue(version: TableVersion): Boolean = database.fetchExists(MEDIA_VIBE, isDue(version))
+
+    private fun isOf(version: TableVersion): Condition = MEDIA_VIBE.VERSION.eq(version.number).and(MEDIA_VIBE.CHECKSUM.eq(version.checksum))
+
+    /** A row of a newer table is not due, so that an old worker and a new one don't undo each other's work. */
+    private fun isDue(version: TableVersion): Condition =
+        MEDIA_VIBE.VERSION
+            .lt(version.number)
+            .or(MEDIA_VIBE.VERSION.eq(version.number).and(MEDIA_VIBE.CHECKSUM.ne(version.checksum)))
 
     /**
-     * Computes with [compute] up to [most] of the works that have a lower version, and returns how many it has saved. The rows
+     * Computes with [compute] up to [most] of the works that are due, and returns how many it has saved. The rows
      * are locked before [compute] reads the works: a change during that waits, and then marks the work as due again. Other
      * workers leave out what is locked.
      */
     fun computeDue(
-        version: Int,
+        version: TableVersion,
         most: Int,
         compute: (Set<UUID>) -> List<WorkVibe>,
     ): Int =
@@ -84,7 +100,7 @@ internal class VibeStore(
                 database
                     .select(MEDIA_VIBE.MEDIA_ID)
                     .from(MEDIA_VIBE)
-                    .where(MEDIA_VIBE.VERSION.lt(version))
+                    .where(isDue(version))
                     .limit(most)
                     .forUpdate()
                     .skipLocked()
@@ -93,7 +109,8 @@ internal class VibeStore(
                 compute(ids).map { vibe ->
                     MediaVibeRecord().also {
                         it.mediaId = vibe.mediaId
-                        it.version = version
+                        it.version = version.number
+                        it.checksum = version.checksum
                         it.feel = vibe.feel?.values?.toTypedArray()
                     }
                 }

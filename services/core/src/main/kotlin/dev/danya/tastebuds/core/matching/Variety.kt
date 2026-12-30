@@ -13,22 +13,24 @@ internal class Variety(
     private val creators = mutableMapOf<String, Int>()
     private val wildcards = mutableMapOf<MediaKind, Int>()
 
-    /** Says whether [work] can be a pick next to the ones before it, and remembers it if so. */
+    /** Whether [work] can be a pick next to the ones before it. Once refused, it stays refused. */
     fun allows(
-        tier: Tier?,
+        tier: Tier,
         work: MediaSummary,
     ): Boolean {
         val creator = work.creators.firstOrNull()
-        val isAllowed =
-            known.none { isSameWork(it, work) } &&
-                (creator == null || creators.getOrDefault(creator, 0) < MOST_PER_CREATOR) &&
-                (tier != Tier.POSSIBLE || wildcards.getOrDefault(work.kind, 0) < MOST_WILDCARDS_PER_KIND)
-        if (isAllowed) {
-            known += work
-            creator?.let { creators.merge(it, 1, Int::plus) }
-            if (tier == Tier.POSSIBLE) wildcards.merge(work.kind, 1, Int::plus)
-        }
-        return isAllowed
+        return known.none { isSameWork(it, work) } &&
+            (creator == null || creators.getOrDefault(creator, 0) < MOST_PER_CREATOR) &&
+            (tier != Tier.POSSIBLE || wildcards.getOrDefault(work.kind, 0) < MOST_WILDCARDS_PER_KIND)
+    }
+
+    fun remember(
+        tier: Tier,
+        work: MediaSummary,
+    ) {
+        known += work
+        work.creators.firstOrNull()?.let { creators.merge(it, 1, Int::plus) }
+        if (tier == Tier.POSSIBLE) wildcards.merge(work.kind, 1, Int::plus)
     }
 
     /**

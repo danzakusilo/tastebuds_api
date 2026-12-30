@@ -4,6 +4,8 @@ CREATE TABLE core.media_vibe (
     -- The number of the word table that it was computed with, and 0 when it still has to be computed. Two versions can't be
     -- compared, and a worker replaces only lower ones, so that an old and a new one can run at the same time.
     version    integer NOT NULL,
+    -- Of that table. The same number with another checksum is another table, and has to be computed again.
+    checksum   text NOT NULL DEFAULT '',
     -- One value from -1 to 1 for each axis, in the order of VibeAxis. NULL when we know too little about the work.
     feel       real[],
     -- Copies from core.media, so that a search by feel reads only this table.
@@ -11,7 +13,7 @@ CREATE TABLE core.media_vibe (
     popularity integer NOT NULL
 );
 
-CREATE INDEX media_vibe_version_idx ON core.media_vibe (version);
+CREATE INDEX media_vibe_version_idx ON core.media_vibe (version, checksum);
 
 -- A trigger, because works are written in several places: by searches and by commands that run outside of the service. It waits
 -- for a worker that is computing this very work, and then marks what that one has saved as due again.

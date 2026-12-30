@@ -75,7 +75,8 @@ internal class QuickMatchController(
     ): QuickMatchResponse {
         val hasText = tastes.takesOf(session, ids)
         if (hasText.size < ids.size) throw MatchRefused("You have no take on one of these items. Save one first.")
-        val picks = finder.find(catalog.works(ids), session)
+        // The first favourite has the first turn, and the database gives them back in any order.
+        val picks = finder.find(catalog.works(ids).sortedBy { ids.indexOf(it.summary.id) }, session)
         val status = if (hasText.containsValue(true)) MatchStatus.SKIPPED else MatchStatus.QUICK
         val fallback = picks.none { it.supporterCount > 0 }
         report(ids.size, picks, fallback)

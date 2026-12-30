@@ -1,4 +1,4 @@
-version 1 30c789b3
+version 2 3f0b2dfb
 # What the words that describe a work say about its feel. Read by WordTable, explained in docs/matching/README.md.
 #
 #   phrase / another phrase: axis value, axis value
@@ -87,7 +87,7 @@ soft science fiction / social science fiction: density 4, fantasy 5, strangeness
 space opera / space western / planetary romance: scale 9, fantasy 8, energy 6, pace 4, nostalgia -2, texture 5
 cyberpunk / biopunk: fantasy 6, valence -5, strangeness 5, energy 5, texture 6, warmth -7, nostalgia -7, tension 5, density 3
 steampunk / dieselpunk: fantasy 7, texture 7, energy 4, strangeness 4
-dystopia / dystopian / dystopias / totalitarianism: valence -8, tension 6, warmth -6, scale 5, density 3, fantasy 4, melancholy 3
+dystopia / dystopian / dystopias: valence -8, tension 6, warmth -6, scale 5, density 3, fantasy 4, melancholy 3
 utopia / utopian: density 3, fantasy 5, valence 2, scale 4
 apocalyptic / post apocalyptic / end of the world: valence -7, scale 7, tension 6, melancholy 5, fantasy 5, warmth -4
 time travel / time loop / time manipulation / causal loop / alternate history / alternate universe / parallel universe: structure 5, strangeness 6, density 4, fantasy 6
@@ -238,7 +238,7 @@ washington d c / san francisco / california / chicago / texas / berlin / tokyo /
 history / historical / historical fiction / historical novel / historical film / historical drama / period / period drama / period piece / ancient / medieval / middle ages / renaissance / regency / victorian / victorian era / edo period / meiji / roaring twenties / great depression / cold war / interwar period / antiquity / century / future / past / present day / summer / winter / christmas / black and white / colour / color / new hollywood / pre code hollywood / golden age
 # --------------------------------------------------------------------------------------------------- Who and what it is about
 child / children / childhood / youth / youth series / teen / teens / teenagers / teenager / adolescence / adolescent / young adult / juvenile / juvenile fiction / juvenile literature / childrens fiction / childrens literature / childrens stories / childrens book / childrens books / childrens / kids / girls / boys / women / woman / men / man / people / adults / adult / growing up / orphan / orphans / student / students / teacher / teachers / soldiers / soldier / military / politicians / musicians / musician / band / actors / artists / writers / authors / kings and rulers / queens / princess / princesses / aristocracy / nobility / royalty / knights / samurai / pirates / vikings / gladiators / cowboys / mercenaries / assassin / assassins / female protagonist / male protagonist / female / male / ensemble cast / primarily adult cast / primarily child cast / primarily teen cast / primarily male cast / primarily female cast / anti hero
-character / characters / lgbt character / lgbt character s / autism / kidnapping / kidnappings / hostage taking / fascism / hiroshima / nagasaki / cinematic
+character / characters / lgbt character / lgbt character s / totalitarianism / autism / kidnapping / kidnappings / hostage taking / fascism / hiroshima / nagasaki / cinematic
 disability / disabilities / disabled / deaf / blind / prostitution / prostitutes / colonialism / white savior / mental health
 lgbt / lgbtq / lgbtqia / lgbt related / lgbtq related / lgbt themes / gay / gay men / lesbian / lesbians / queer / bisexual / transgender / yaoi / boys love / yuri / homosexuality / feminism / feminist / masculinity / ethnicity / immigrants / refugees / refugee / jews / muslims / christians / black people / african americans / indigenous peoples
 family / families / family life / family relationships / brother / brothers / sister / sisters / siblings / brothers and sisters / mother / mothers / father / fathers / parents / parent and child / parent child relationship / fathers and sons / mothers and daughters / fathers and daughters / mothers and sons / dysfunctional family / marriage / divorce / jealousy / desire / man woman relationships / interpersonal relations / social class / social classes / class struggle / poverty / society / individual and society / culture / manners and customs / social life and customs / civilization

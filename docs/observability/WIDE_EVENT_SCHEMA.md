@@ -85,7 +85,7 @@ of those clients has to check its spans first: when a call fails, the message of
 ### Matching (`POST /v1/matches/quick`)
 | Field | Type | Description |
 |---|---|---|
-| `matching.algo_version` | string | The version of the rules and that of the word table that made the picks, e.g. `quick-1/1`. Also stored with the match |
+| `matching.algo_version` | string | The version of the rules and that of the word table that made the picks, e.g. `quick-2/2-5f0c21aa`. Also stored with the match |
 | `matching.favourites` | int | How many works the request names, 1 to 3 |
 | `matching.candidates` | int | Works that could have become a pick |
 | `matching.fallback` | boolean | `true` when no pick has people behind it |

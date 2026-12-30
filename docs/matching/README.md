@@ -13,10 +13,22 @@ the obvious from winning:
 - What a work gets is divided by the square root of how many people love it at all (100 at most), so a hit doesn't win just
   by being a hit. Ten people are added to that number, or else a work that hardly anyone knows would look special.
 
-**Nobody can read off what one person loves.** A work counts only when at least 3 of the people behind this answer love it.
-The query drops all others before it ranks or cuts anything, so they change neither the picks, their order, a reason, a count
-nor `fallback`. The number of people that we send is rounded down to 3, 5, 10, 20, 50, 100, 200 or 500, so that one person more
-or less rarely shows. What remains: somebody with several sessions can confirm a guess about a work that hardly anyone knows.
+**An answer doesn't show what one or two people love.** A work counts only when at least 3 of the people behind this answer love
+it. The query drops all others before it ranks or cuts anything, so they are no pick, add to no count and don't change
+`fallback`. The number of people that we send is rounded down to 3, 5, 10, 20, 50, 100, 200 or 500, so that one person more or
+less rarely shows. It can still show a little in the order, because everybody who loves a work counts in how famous it is.
+
+**This doesn't stop somebody who makes sessions of their own.** Say that a person is almost the only fan of a rare work. Two
+invented sessions that love this work and 200 others make the number up to three, and then a third session asks for picks for
+the rare work. Every one of the 200 that comes back with people behind it is loved by that person. At 2000 saved takes a
+day, one address can test about 1000 works a day, so the 4,000 of the starter catalogue in four days. So this finds works that
+nobody suspected, too.
+- What stands in the way: it takes days, and one has to know a rare favourite of that person first. With
+  many fans one can't tell who of them loves what comes back.
+- What doesn't: the limit of 3, the rounding, and the limits for an address when somebody has several addresses.
+
+What to do about it is [to be decided](../backlog/2026-12-30-matching-reveals-loves-by-bulk-guessing.md) before the service is
+open to the public.
 
 **A few people with many sessions can't steer the picks cheaply.** Somebody who loves fewer than 10 works counts like somebody
 who loves 10, so an empty session is never worth more than a real person. When people are few or share only what everybody
@@ -52,14 +64,14 @@ describe a work, through the table in [`vibes/words.txt`](../../services/core/sr
 
 How close two works are is the cosine of the angle between their vectors: 1 is the same feel, 0 has nothing in common.
 
-**The table has a version**, a number in its first line, which every stored vibe and every match carries. Raise it with
-every change, also when `WordTable` computes differently. A checksum stands behind it, and the service doesn't start with a table
-that was changed without it. The worker then computes all works again, 100,000 in about ten seconds. Until it is done, picks by
+**The table has a version**, a number and a checksum in its first line, which every stored vibe and every match carries. Raise the
+number with every change, also when `WordTable` computes differently. The service doesn't start with a table whose checksum is wrong. The worker then computes all works again, 100,000 in about ten seconds. Until it is done, picks by
 feel come from the works that are done, and the feel of the favourites and of what people love is computed during the request.
 
-A worker replaces only what a lower version has computed, so old and new ones can run side by side during a rollout. **After
-going back to an older release** its worker would therefore do nothing, and there would be no picks by feel. Mark everything as
-due then: `UPDATE core.media_vibe SET version = 0;`
+A worker replaces what a lower number has computed, so old and new ones can run side by side during a rollout. It also replaces
+what has its own number and another checksum: when somebody takes a change back, the next change can get the same number.
+**After going back to an older release** its worker leaves the higher numbers alone, and there are no picks by feel until somebody
+[marks everything as due](../deploy/DATABASE.md#going-back-to-an-older-release).
 
 **New and changed works** get version 0, which means due, from a trigger on `core.media`, because searches and commands outside
 of the service both write works. The worker looks for them every ten seconds (`tastebuds.vibes.interval`).
@@ -72,8 +84,18 @@ of the service both write works. The worker looks for them every ten seconds (`t
 | `POSSIBLE` | A close feel in a kind that is not among the favourites, with or without people |
 
 "People" always means at least 3. Close means 0.7 or more to at least one favourite, and something in common that we can put
-into words. Within a tier, a work that is near all favourites comes before one that is near a single one.
-Each tier has at most 5 picks, 2 of one creator, and in `POSSIBLE` 2 of one kind. Never picked are the favourites, works with
+into words.
+
+`Lineup` gives the places away, 5 in each tier:
+- **People don't take all places.** In `LIKELY`, at least 2 go to works with a close feel, if there are that many. The other 3
+  go to whatever has the higher score, from people or by feel. So "Pride and Prejudice" leads to the other novels by Jane
+  Austen as well, however many people love "Friends" too.
+- **Every favourite has its say.** Close works are given in turns: the best for the first favourite, for the second, for the third,
+  and again. Otherwise two favourites that are alike would leave nothing for a third one. The turns go on from tier to
+  tier, so a favourite that got nothing in one comes first in the next.
+- For each favourite, a work that is close to others too comes before one that is close only to it.
+
+A match has at most 2 of one creator, and in `POSSIBLE` 2 of one kind. Never picked are the favourites, works with
 the title of a favourite (the film of the book), and what the session rated 2.5 or less. Compositions share titles by accident
 ("Requiem"), so for them the composer has to be the same too.
 
@@ -85,11 +107,16 @@ that isn't close is there because of people, and its reason says that. No text o
 ## What it costs
 Nearest works are found by comparing the favourites with every work in one pass over `core.media_vibe`, without an index.
 Measured on 2026-12-30 on a developer's PC that was busy with other work, with 100,000 works, 197,000 takes and three
-favourites in each request: half of the requests took less than 150 ms and 95 of 100 less than 165 ms, with one request at a time and with
-three. The slowest was the very first one, with 600 ms.
+favourites in each request:
 
-An instance runs 3 matches at a time and one per session, so that they can't take all connections to the database. Any
-other gets a `429` with `Retry-After: 1`.
+| Sessions that ask without a pause | Half of the requests take less than | 95 of 100 less than | The slowest |
+|---|---|---|---|
+| 1 | 260 ms | 280 ms | 290 ms |
+| 3 | 170 ms | 280 ms | 290 ms |
+| 6, so that some wait for a place | 380 ms | 510 ms | 580 ms |
+
+An instance runs 3 matches at a time, so that they can't take all connections to the database. Another one waits up to a second
+for a place, and then gets a `429` with `Retry-After: 1`. A second match of the same session gets that at once.
 
 ## Trying it
 ```bash
@@ -112,4 +139,7 @@ feel exactly the same.
 ## What is a draft
 The axes haven't been checked against ratings by people yet (docs/PLAN.md §11), and a table of words can't know that one
 drama is tender and another one cruel. It also knows only what the sources say. Nothing in the tags of "Persepolis" says how
-terrible parts of it are, so it doesn't count as heavy. Both get better with the language model.
+terrible parts of it are, so it doesn't count as heavy. And it believes them: Wikidata calls Agatha Christie's first detective
+novel "romantic fiction", so it comes up for "Pride and Prejudice". A song with few genres of its own has some of its singer in
+the starter catalogue, which is why "I Kissed a Girl" counts as gospel and comes up for "Imagine". All of this gets better
+with the language model.

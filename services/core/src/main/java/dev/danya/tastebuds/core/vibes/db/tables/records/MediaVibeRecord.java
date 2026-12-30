@@ -33,28 +33,36 @@ public class MediaVibeRecord extends UpdatableRecordImpl<MediaVibeRecord> {
         return (Integer) get(1);
     }
 
-    public void setFeel(Float[] value) {
+    public void setChecksum(String value) {
         set(2, value);
     }
 
-    public Float[] getFeel() {
-        return (Float[]) get(2);
+    public String getChecksum() {
+        return (String) get(2);
     }
 
-    public void setKind(String value) {
+    public void setFeel(Float[] value) {
         set(3, value);
     }
 
-    public String getKind() {
-        return (String) get(3);
+    public Float[] getFeel() {
+        return (Float[]) get(3);
     }
 
-    public void setPopularity(Integer value) {
+    public void setKind(String value) {
         set(4, value);
     }
 
+    public String getKind() {
+        return (String) get(4);
+    }
+
+    public void setPopularity(Integer value) {
+        set(5, value);
+    }
+
     public Integer getPopularity() {
-        return (Integer) get(4);
+        return (Integer) get(5);
     }
 
     // -------------------------------------------------------------------------
@@ -74,11 +82,12 @@ public class MediaVibeRecord extends UpdatableRecordImpl<MediaVibeRecord> {
         super(MediaVibe.MEDIA_VIBE);
     }
 
-    public MediaVibeRecord(UUID mediaId, Integer version, Float[] feel, String kind, Integer popularity) {
+    public MediaVibeRecord(UUID mediaId, Integer version, String checksum, Float[] feel, String kind, Integer popularity) {
         super(MediaVibe.MEDIA_VIBE);
 
         setMediaId(mediaId);
         setVersion(version);
+        setChecksum(checksum);
         setFeel(feel);
         setKind(kind);
         setPopularity(popularity);

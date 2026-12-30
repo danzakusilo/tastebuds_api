@@ -19,5 +19,5 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
-    public static final Index MEDIA_VIBE_VERSION_IDX = Internal.createIndex(DSL.name("media_vibe_version_idx"), MediaVibe.MEDIA_VIBE, new OrderField[] { MediaVibe.MEDIA_VIBE.VERSION }, false);
+    public static final Index MEDIA_VIBE_VERSION_IDX = Internal.createIndex(DSL.name("media_vibe_version_idx"), MediaVibe.MEDIA_VIBE, new OrderField[] { MediaVibe.MEDIA_VIBE.VERSION, MediaVibe.MEDIA_VIBE.CHECKSUM }, false);
 }

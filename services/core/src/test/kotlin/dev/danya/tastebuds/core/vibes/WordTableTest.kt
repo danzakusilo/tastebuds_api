@@ -13,7 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 internal class WordTableTest {
-    private fun table(text: String) = WordTable(text.trimIndent(), version = 1)
+    private fun table(text: String) = WordTable(text.trimIndent(), TableVersion(1, "00000000"))
 
     private val table =
         table(

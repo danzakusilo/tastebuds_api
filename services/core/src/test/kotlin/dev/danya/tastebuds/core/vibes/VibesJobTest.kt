@@ -80,8 +80,10 @@ internal class VibesJobTest(
     fun `everything is computed again when the table has changed`() {
         val ids = List(1_200) { jdbc.addMedia("Work $it", MediaKind.FILM, horror) }
         assertEquals(1_200L, computedNow())
-        jdbc.sql("update media_vibe set version = version - 1, feel = null").update()
-        assertEquals(emptyList(), vibes.of(ids), "vibes of two versions can't be compared")
+        jdbc.sql("update media_vibe set version = version - 1, feel = null where media_id <= ?").param(ids.sorted()[600]).update()
+        // Somebody took a change back, and another table has got the same number.
+        jdbc.sql("update media_vibe set checksum = 'ffffffff', feel = null where media_id > ?").param(ids.sorted()[600]).update()
+        assertEquals(emptyList(), vibes.of(ids), "vibes of two tables can't be compared")
 
         assertEquals(1_200L, computedNow())
 

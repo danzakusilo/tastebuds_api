@@ -20,7 +20,7 @@ class Vibes internal constructor(
     private val store: VibeStore,
 ) {
     /** Which axes and words count at the moment. */
-    val version: Int = words.version
+    val version: TableVersion = words.version
 
     /** Computed here and now, so that it is there for a work that no worker has seen yet. */
     fun of(work: KnownWork) = WorkVibe(work.summary.id, work.summary.kind, work.popularity, words.feelOf(work))
@@ -29,8 +29,8 @@ class Vibes internal constructor(
     fun of(ids: Collection<UUID>): List<WorkVibe> = store.find(ids, version)
 
     /**
-     * Of every kind up to [perKind] works whose closeness to one of [feels] is [atLeast] this. First those that are near all of
-     * them, and of equally close ones the better known.
+     * For each of [feels] and of every kind up to [perKind] works whose closeness to it is [atLeast] this. First those that are
+     * so close to others of them too, then the closest, and of equally close ones the better known.
      */
     fun near(
         feels: List<Feel>,

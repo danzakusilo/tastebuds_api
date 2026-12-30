@@ -16,8 +16,10 @@ bearer token, not server state. The API verifies it without I/O, so authenticati
   every session counts as a person when we look for what people love. After that the answer is a `429` with `Retry-After`, up to
   86400 seconds. A device needs a new session only every 30 days, so a home or an office doesn't get there. **But a mobile
   network, a university or a big company can have thousands of people behind one IPv4 address, and then the 201st new one
-  can't start until the next day.** People who have a session aren't affected. Watch how often this route answers `429` once
-  the app is public, and raise the number if real people are refused. An IPv6 address stands for its /64 network.
+  can't start until the next day.** Somebody can also do that on purpose: 200 requests from a mobile or company network lock out
+  everybody new behind the same address for the day. People who have a session aren't affected. Once the app is public, watch how
+  often this route answers `429` with `rate_limit.limited_by = ip_day`, and raise the number if real people are refused. An
+  IPv6 address stands for its /64 network.
 
 ## Takes of a session
 A take is what someone thinks of one work. `/v1/me/takes/{mediaId}` reads (`GET`), saves (`PUT`) and deletes (`DELETE`) the
@@ -62,11 +64,13 @@ same match again. Both answer `200` with the shape in `tastebuds_spec` F01 §6. 
 - **Whose match it is** comes only from the token. A match of another session gets the same `404` as one that doesn't exist.
 - **A session keeps its latest 20 matches.** They end with it, like its takes.
 - **An address can ask for 1000 matches a day**, because each one is stored and new sessions cost almost nothing.
-- **One match at a time.** A second request of the session at the same moment gets a `429` with `Retry-After: 1`, and so does
-  everybody while an instance already works on 3 matches.
+- **One match at a time.** A second request of the session at the same moment gets a `429` with `Retry-After: 1`. An instance works
+  on 3 matches at once. Others wait up to a second for a place, and then get the same `429`.
 - **Takes count for the matches of others**, but only as numbers, and only when at least 3 people behind the answer love the same
-  work. The number is rounded down (3, 5, 10, 20, 50 and so on). Nobody sees whose takes they are, when they were saved or what
-  they say. After the session has ended they don't count any more.
+  work. The number is rounded down (3, 5, 10, 20, 50 and so on). No answer says whose takes they are, when they were saved or what
+  they say. Somebody who makes sessions of their own can still find out what a person loves, if they know a rare favourite of
+  that person ([how, and what stands in the way](../matching/README.md#people)). After the session has ended they don't count
+  any more.
 
 ## Format v1
 `tba1.<kid>.<payload>.<mac>`

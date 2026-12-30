@@ -37,7 +37,10 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.system.measureTimeMillis
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -323,6 +326,23 @@ internal class QuickMatchIntegrationTest(
     }
 
     @Test
+    fun `a match waits a moment for a place`() {
+        val others = List(4) { AnonSessionPrincipal(UUID.randomUUID(), Instant.MAX) }
+        lateinit var last: CompletableFuture<String>
+
+        places.use(others[0]) {
+            places.use(others[1]) {
+                places.use(others[2]) {
+                    last = CompletableFuture.supplyAsync { places.use(others[3]) { "matched" } }
+                    assertFailsWith<TimeoutException> { last.get(200, TimeUnit.MILLISECONDS) }
+                }
+            }
+        }
+
+        assertEquals("matched", last.get(5, TimeUnit.SECONDS))
+    }
+
+    @Test
     fun `neither favourites nor what the session dislikes nor the film of the book is picked`() {
         val favourites = arrayOf(jdbc.addMedia("Dune", BOOK, bleak), jdbc.addMedia("Solaris", BOOK, bleak))
         val hated = jdbc.addMedia("Hated", BOOK, bleak)
@@ -385,12 +405,43 @@ internal class QuickMatchIntegrationTest(
     }
 
     @Test
-    fun `favourites that have nothing in common still get picks for each of them`() {
-        val favourites = arrayOf(jdbc.addMedia("Bleak favourite", BOOK, bleak), jdbc.addMedia("Sunny favourite", BOOK, sunny))
-        jdbc.addMedia("Bleak", BOOK, bleak)
-        jdbc.addMedia("Sunny", BOOK, sunny)
+    fun `two favourites that are alike leave places for a third one`() {
+        val third = jdbc.addMedia("C", BOOK, sunny)
+        val favourites = arrayOf(jdbc.addMedia("A", BOOK, bleak), jdbc.addMedia("B", BOOK, bleak), third)
+        repeat(50) { jdbc.addMedia("Close to A and B $it", BOOK, bleak, popularity = 90) }
+        repeat(2) { jdbc.addMedia("Close to C $it", BOOK, sunny) }
 
-        assertEquals(setOf("Bleak", "Sunny"), match(*favourites).picks().titles().toSet())
+        val titles = match(*favourites).picks(Tier.LIKELY).titles()
+
+        assertEquals(listOf(false, false, true, false, false), titles.map { it.startsWith("Close to C") }, "$titles")
+    }
+
+    @Test
+    fun `a work that is close to two favourites comes before one that is closer, but only to one`() {
+        val favourites = arrayOf(jdbc.addMedia("A", BOOK, listOf("mystery")), jdbc.addMedia("B", BOOK, listOf("surrealism")))
+        jdbc.addMedia("Only like A", BOOK, listOf("mystery"), popularity = 90)
+        jdbc.addMedia("A bit of both", BOOK, listOf("mystery", "surrealism"))
+
+        assertEquals(listOf("A bit of both", "Only like A"), match(*favourites).picks().titles())
+    }
+
+    @Test
+    fun `what people love leaves two places to what feels close, if there is that much`() {
+        val favourite = jdbc.addMedia("Favourite", BOOK, bleak)
+        people(60, favourite, *Array(6) { jdbc.addMedia("Loved $it", BOOK, sunny, popularity = 90) })
+
+        fun JsonNode.lovedAndClose() =
+            picks(Tier.LIKELY)
+                .titles()
+                .partition { it.startsWith("Loved") }
+                .toList()
+                .map { it.size }
+
+        jdbc.addMedia("Close", BOOK, bleak)
+        assertEquals(listOf(4, 1), match(favourite).lovedAndClose())
+
+        repeat(3) { jdbc.addMedia("Close too $it", BOOK, bleak) }
+        assertEquals(listOf(3, 2), match(favourite).lovedAndClose())
     }
 
     @Test
