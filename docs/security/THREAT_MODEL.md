@@ -121,8 +121,13 @@ This matters most while there are few people, because then every trace points to
 - **Searches.** The sources get the words and our name, nothing about the person. We store only a hash of
   the words. It counts for a day, and is deleted when a search is stored after that. Someone who can read the database could
   guess short ones from it (`SearchText`, `MediaSearchIntegrationTest`).
-- **Posters and covers of games.** TMDB and IGDB get only the ids of works, from the worker and up to a minute after a search has found
-  something new. So they can see that somebody here came across a work, but neither who nor with which words.
+- **Posters and covers of games.** We send TMDB and IGDB only the ids of works, never a typed text or anything about a person. But the
+  worker asks about exactly the new works of a search, within about a minute. With few users, the two can often guess the search
+  from that. And the app then loads the pictures from them, with the internet address of the person. **Open,** to be decided before
+  the service is public. The solution is to deliver the pictures through our own server. That costs storage and traffic, and
+  the terms of the two have to allow it.
+- **Somebody else's picture.** Anyone can upload a picture to TMDB or IGDB and then link to that entry in Wikidata, so that it becomes
+  the cover of a work here. We leave out what the two mark as adult or erotic, and rely on their moderation for the rest.
 - **Whether a text was searched.** Anyone can test whether somebody searched for an exact text within the last day. We ask the
   sources only for texts that are new, so a remembered one is answered faster. And a session that has used up its 20 new
   searches of the minute gets 429 for a new text without results, but 200 for a remembered one. It doesn't tell who
@@ -132,7 +137,7 @@ This matters most while there are few people, because then every trace points to
 - **The id of a work** contains the time when we stored it, which is when somebody's search found it first. For
   someone who knows a person with rare taste, that is a hint. **Open.**
 - **Covers** come directly from the sources, also from TMDB and IGDB (we send only the address), so they see the internet address of whoever looks at the
-  results. **Open,** and there is no plan for it yet.
+  results. **Open,** with the same solution as for the posters above.
 
 ### Matching
 Matching is the first feature where the takes of one person change what another one sees.

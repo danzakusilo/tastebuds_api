@@ -6,7 +6,7 @@ CREATE TABLE core.cover_lookup (
     external_id text NOT NULL,
     -- From when on the service may be asked, for the first time or again.
     due_at      timestamptz NOT NULL DEFAULT now(),
-    -- When the service last gave the picture that the work has. NULL without one. We may keep it for only 6 months.
+    -- When the service last gave the picture that the work has. NULL without one. We may keep it only for a time.
     received_at timestamptz
 );
 

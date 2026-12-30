@@ -37,7 +37,8 @@ Highlights already in place:
   Redis, which also keeps the hash of a running search for up to 40 seconds; without Redis no source is asked
 - Posters and covers of games come from TMDB and IGDB. A worker asks them, with nothing but the ids that Wikidata lists, whose form is
   checked first. Their keys come from a Secret that only the worker reads, and appear in no address, log, wide event, span or error.
-  We store only the address of the picture, for at most 180 days, and delete it when there is no key any more
+  We store only the address of the picture, and show one of TMDB for at most 180 days and one of IGDB for at most 30 unless it is renewed.
+  Whether a worker runs makes no difference to that. The worker also deletes the old ones, and all of a service without a key
 - Takes (`/v1/me/takes/{mediaId}`, anonymous sessions only) are private to the session that saved them. The owner comes only
   from the token, and a take of another session gets the same 404 as one that doesn't exist. What people write appears in no
   log, wide event, span or error answer. The worker deletes takes when their session has ended. So that nobody can fill

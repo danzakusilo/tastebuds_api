@@ -59,8 +59,8 @@ internal class CoverTurns(
     }
 
     private companion object {
-        /** Longer than any turn takes, so it only matters when a worker has crashed. */
-        val LONGEST_TURN: Duration = Duration.ofMinutes(1)
+        /** Longer than [CoversJob] uses it, so this only matters when a worker has crashed. */
+        val LONGEST_TURN: Duration = Duration.ofMinutes(2)
     }
 }
 

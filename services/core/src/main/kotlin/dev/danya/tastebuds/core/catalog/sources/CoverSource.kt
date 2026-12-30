@@ -9,10 +9,21 @@ internal enum class CoverService(
      * TMDB counts films and series apart, so its id says which of the two it is.
      */
     private val form: Regex,
+    renewAfterDays: Long,
+    longestUseDays: Long,
 ) {
-    TMDB(Regex("(movie|tv)/[1-9][0-9]{0,8}")),
-    IGDB(Regex("[a-z0-9][a-z0-9$~-]{0,99}")),
+    /** Its terms allow 6 months, which are 181 days at least. */
+    TMDB(Regex("(movie|tv)/[1-9][0-9]{0,8}"), renewAfterDays = 150, longestUseDays = 180),
+
+    /** It keeps a picture that it has replaced for only 30 days. */
+    IGDB(Regex("[a-z0-9][a-z0-9$~-]{0,99}"), renewAfterDays = 20, longestUseDays = 30),
     ;
+
+    /** How long we use a picture before we ask for it again. */
+    val renewAfter: Duration = Duration.ofDays(renewAfterDays)
+
+    /** How long we use one that we couldn't renew. */
+    val longestUse: Duration = Duration.ofDays(longestUseDays)
 
     fun hasForm(id: String) = form.matches(id)
 }

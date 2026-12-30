@@ -37,6 +37,16 @@ internal class MediaWriter(
         /** What the worker needs to ask for a picture. It plays no part in which works are the same. */
         var coverLookup: CoverLookupRecord? = null,
     ) {
+        /** True when the stored lookup has to be deleted. There can be a new one all the same. */
+        var hasLostLookup = false
+
+        fun dropFetchedCover() {
+            if (CoverService.entries.any { it.name == row.coverSource }) {
+                row.coverUrl = null
+                row.coverSource = null
+            }
+        }
+
         fun sharesIdWith(media: FoundMedia) = (media.otherIds + media.id).any { it in entries || it in mentionedIds }
 
         /**
@@ -73,6 +83,7 @@ internal class MediaWriter(
             entry.titles = titlesOf(media)
             entry.popularity = media.popularity
             describe(work, entry, media)
+            noteOtherCover(work)
             work.row.popularity = work.entries.values.maxOf { it.popularity }
             work.row.updateSearch(work.titles())
             media.otherIds.filter(work.mentionedIds::add).mapTo(mentions) { MediaMentionRecord(it.type.name, it.value, work.row.id) }
@@ -85,6 +96,8 @@ internal class MediaWriter(
         database.batchInsert(newEntries).execute()
         database.batchUpdate(oldEntries.filter { it.modified() }).execute()
         database.batchInsert(mentions).execute()
+        val lost = works.filter { it.hasLostLookup }.map { it.row.id }
+        if (lost.isNotEmpty()) database.deleteFrom(COVER_LOOKUP).where(COVER_LOOKUP.MEDIA_ID.`in`(lost)).execute()
         val (newLookups, oldLookups) = works.mapNotNull { it.coverLookup }.partition { it.original(COVER_LOOKUP.MEDIA_ID) == null }
         database.batchInsert(newLookups).execute()
         database.batchUpdate(oldLookups.filter { it.modified() }).execute()
@@ -124,7 +137,11 @@ internal class MediaWriter(
         work: Work,
         media: FoundMedia,
     ) {
-        val id = media.coverId ?: return
+        val id = media.coverId
+        if (id == null) {
+            if (saysThereIsNoCoverId(media)) dropCoverId(work)
+            return
+        }
         val lookup =
             work.coverLookup ?: database.newRecord(COVER_LOOKUP).also {
                 it.mediaId = work.row.id
@@ -135,9 +152,29 @@ internal class MediaWriter(
         lookup.externalId = id.value
         lookup.dueAt = OffsetDateTime.now()
         lookup.receivedAt = null
-        if (CoverService.entries.any { it.name == work.row.coverSource }) {
-            work.row.coverUrl = null
-            work.row.coverSource = null
+        work.dropFetchedCover()
+    }
+
+    /**
+     * Only Wikidata knows these ids, so a missing one means nothing in other sources. In a search it means that somebody has
+     * removed a wrong one. The starter file can be older than what a search found, so there only the kind counts.
+     */
+    private fun saysThereIsNoCoverId(media: FoundMedia) =
+        media.id.type == ExternalIdType.WIKIDATA && (!writesStarterCatalog || media.kind !in KINDS_WITH_COVER_ID)
+
+    private fun dropCoverId(work: Work) {
+        if (work.coverLookup == null) return
+        work.coverLookup = null
+        work.hasLostLookup = true
+        work.dropFetchedCover()
+    }
+
+    /** When another cover has replaced the fetched one, the service is asked again as soon as that one is gone. */
+    private fun noteOtherCover(work: Work) {
+        val lookup = work.coverLookup ?: return
+        if (lookup.receivedAt != null && lookup.service != work.row.coverSource) {
+            lookup.receivedAt = null
+            lookup.dueAt = OffsetDateTime.now()
         }
     }
 
@@ -302,6 +339,7 @@ private fun isNonsense(id: ExternalId) = id.value.length > LONGEST_ID || CONTROL
 private val CONTROL = Regex("[\\p{Cc}\\p{Zl}\\p{Zp}]+")
 private val INVISIBLE = Regex("[\\p{Cf}&&[^\\u200c\\u200d]]")
 private val HTTPS_ADDRESS = Regex("https://[!-~]{1,500}")
+private val KINDS_WITH_COVER_ID = setOf(MediaKind.FILM, MediaKind.TV, MediaKind.GAME)
 private const val LONGEST_ID = 100
 private const val LONGEST_TITLE = 300
 private const val LONGEST_NAME = 200

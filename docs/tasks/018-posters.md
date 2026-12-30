@@ -17,9 +17,11 @@ or two after the first start, and later for each work that a search finds. Witho
   model. The same rule holds for IGDB, so that there is one rule to remember. Not chosen: asking both during a search, as
   the plan had it.
 - **A job in the worker fetches them, not the search.** Works know their TMDB and IGDB ids from Wikidata. The job looks for works that
-  have such an id and no cover, and asks for the address of the picture. So neither of the two learns what people search for,
-  and no search waits for them.
-- **A picture is renewed after 5 months and deleted after 6** if that didn't work, as the terms of TMDB want. A work without a
+  have such an id and no cover, and asks for the address of the picture. It sends no typed text and nothing
+  about a person, and no search waits for it. With few users the two can still often guess a search from the new works, see
+  the threat model.
+- **A poster of TMDB is renewed after 5 months and deleted after 6** if that didn't work, as its terms want. A cover of IGDB is
+  renewed after 20 days and deleted after 30, because IGDB keeps a replaced picture for only 30 days. A work without a
   picture at the source is asked about again after a month.
 - **Without a key, the pictures of that source are deleted**, because the terms want that when the use ends. A missing key is a
   normal state, not an error.
@@ -49,5 +51,5 @@ people, serving pictures ourselves.
 - No request to TMDB or IGDB has a text that somebody typed.
 - Without keys, nothing is sent, and pictures of these sources go away.
 - A refused key, a 429, a broken answer and an unknown id: the job ends without harm, waits as told, and goes on later.
-- After 5 months a picture is asked for again, and after 6 it is gone.
+- After 5 months a poster is asked for again, and after 6 it is gone. For a cover of IGDB it is 20 and 30 days.
 - No key is in logs, events, spans or errors, also not when a request fails.
