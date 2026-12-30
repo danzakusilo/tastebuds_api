@@ -31,3 +31,4 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [021](021-quick-match.md) | "Find my people" gives real picks | 3 | HANDOFF |
 | [024](024-who-may-do-what.md) | Threat model, and a test that asks every endpoint whose data it hands out | 1 | DONE |
 | [025](025-limits-and-traces.md) | Limits hold for people with many addresses, and traces don't say what someone loves | 1 | DONE |
+| [026](026-scan-from-outside.md) | CI starts the real service and scans it from outside | 1 | BUILDING |
