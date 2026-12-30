@@ -100,6 +100,28 @@ class RedisRateLimiterTest {
     }
 
     @Test
+    fun `the limit for a day is separate for each rule and comes back as a whole after the day`() {
+        val limiter = limiter()
+        val key = uniqueKey()
+        assertEquals(RateLimitDecision.Allowed(1), limiter.tryConsumeForDay(key, "PUT /v1/x", 2))
+        assertEquals(RateLimitDecision.Allowed(0), limiter.tryConsumeForDay(key, "PUT /v1/x", 2))
+        val rejected = assertIs<RateLimitDecision.Rejected>(limiter.tryConsumeForDay(key, "PUT /v1/x", 2))
+        // Half of it would be back after half a day if it came back little by little.
+        assertTrue(rejected.retryAfterSeconds in 86_000..86_400, "retry after: ${rejected.retryAfterSeconds}")
+        assertEquals(RateLimitDecision.Allowed(1), limiter.tryConsumeForDay(key, "PUT /v1/y", 2))
+        assertEquals(RateLimitDecision.Allowed(2), limiter.tryConsume(key, 1))
+        val raw = RedisClient.create(resources, uri())
+        try {
+            raw.connect().use { connection ->
+                val ttl = connection.sync().ttl(dailyBucketKey(key, "PUT /v1/x", 2))
+                assertTrue(ttl in 86_000..87_000, "the address is forgotten after the day: $ttl")
+            }
+        } finally {
+            raw.shutdown()
+        }
+    }
+
+    @Test
     fun `session keys use the session bucket configuration`() {
         val limiter = limiter(sessionProperties)
         val session = ClientKey("as:" + UUID.randomUUID(), ClientKeyType.SESSION)

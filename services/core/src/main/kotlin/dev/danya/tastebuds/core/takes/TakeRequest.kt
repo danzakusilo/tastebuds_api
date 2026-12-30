@@ -13,7 +13,7 @@ internal class TakeRequest(
 ) {
     /** The take that this asks to save. Throws [TakeRefused] when it isn't a valid one. */
     fun toTake(): Take {
-        val words = text?.trim()?.ifEmpty { null }
+        val words = text?.trim()?.takeIf { VISIBLE in it }
         if (rating == null && words == null) throw TakeRefused("A take needs a rating or a text.")
         words?.let(::check)
         loggedOn?.let(::check)
@@ -37,6 +37,9 @@ internal class TakeRequest(
 
     private companion object {
         const val LONGEST_TEXT = 4_000
+
+        /** Anything but spaces, control characters and invisible ones such as U+200B. */
+        val VISIBLE = Regex("[^\\p{Z}\\p{Cc}\\p{Cf}]")
         val RATINGS = (1..10).map { BigDecimal(it * 5).movePointLeft(1) }
         val EARLIEST_DATE: LocalDate = LocalDate.of(1900, 1, 1)
         val EARLIEST_ZONE: ZoneOffset = ZoneOffset.ofHours(14)

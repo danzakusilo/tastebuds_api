@@ -24,6 +24,8 @@ internal class TakeStore(
         mediaId: UUID,
     ): Take? = database.selectFrom(TAKE).where(isOf(owner, mediaId)).fetchOne(::toTake)
 
+    fun count(owner: AnonSessionPrincipal): Int = database.fetchCount(TAKE, TAKE.OWNER_ID.eq(owner.sessionId))
+
     /**
      * Saves [take] in place of the one that [owner] has on this work, and returns what is stored now. That is the stored
      * take, unchanged, when the last request that saved it had the same [idempotencyKey].

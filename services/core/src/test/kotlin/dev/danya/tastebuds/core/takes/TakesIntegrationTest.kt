@@ -1,6 +1,7 @@
 package dev.danya.tastebuds.core.takes
 
 import dev.danya.tastebuds.core.TestcontainersConfiguration
+import dev.danya.tastebuds.core.platform.ratelimit.RateLimitProperties
 import io.opentelemetry.context.Context
 import io.opentelemetry.sdk.trace.ReadWriteSpan
 import io.opentelemetry.sdk.trace.ReadableSpan
@@ -39,7 +40,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-@SpringBootTest
+@SpringBootTest(properties = ["tastebuds.takes.max-per-session=3"])
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration::class, TakesIntegrationTest.Spans::class)
@@ -48,6 +49,7 @@ class TakesIntegrationTest(
     @Autowired private val mockMvc: MockMvc,
     @Autowired private val jdbc: JdbcClient,
     @Autowired private val flyway: Flyway,
+    @Autowired private val rateLimit: RateLimitProperties,
 ) {
     @TestConfiguration(proxyBeanMethods = false)
     class Spans {
@@ -161,17 +163,32 @@ class TakesIntegrationTest(
     }
 
     @Test
-    fun `text is trimmed and only spaces count as no text`() {
+    fun `text is trimmed, and only spaces and invisible characters count as no text`() {
         assertEquals("Ні, 静か", save("""{"text": "  Ні, 静か\n "}""").body.path("text").asString())
+        assertEquals("👨\u200d👧", save("""{"text": "👨\u200d👧"}""").body.path("text").asString())
+        assertTrue(save("""{"rating": 0.5, "text": "\u200b \ufeff\u200d"}""").body.path("text").isNull)
         assertTrue(save("""{"rating": 0.5, "text": " \n "}""").body.path("text").isNull)
         save("""{"text": "   "}""").assertProblem(400, "A take needs a rating or a text.")
     }
 
     @Test
-    fun `only the key of the last request makes a repeated one change nothing`() {
-        val first = save("""{"text": "first"}""", key = "a")
-        assertEquals(first, save("""{"text": "ignored"}""", key = "a"))
+    fun `a repeated request gets the same answer, and other content with the same key is refused`() {
+        val first = save("""{"rating": 4, "text": "first", "spoiler": true, "loggedOn": "2026-11-18"}""", key = "a")
+        assertEquals(first, save("""{"rating": 4.0, "text": " first ", "spoiler": true, "loggedOn": "2026-11-18"}""", key = "a"))
+
+        listOf(
+            """{"rating": 4.5, "text": "first", "spoiler": true, "loggedOn": "2026-11-18"}""",
+            """{"rating": 4, "text": "second", "spoiler": true, "loggedOn": "2026-11-18"}""",
+            """{"rating": 4, "text": "first", "spoiler": false, "loggedOn": "2026-11-18"}""",
+            """{"rating": 4, "text": "first", "spoiler": true, "loggedOn": "2026-11-19"}""",
+            """{"text": "first"}""",
+        ).forEach { save(it, key = "a").assertProblem(422, "This Idempotency-Key was used for a take with other content.") }
         assertEquals(first.body, read().body)
+    }
+
+    @Test
+    fun `only the last key counts, and only for one take`() {
+        save("""{"text": "first"}""", key = "a")
 
         fun textAfter(key: String?) = save("""{"text": "by $key"}""", key).body.path("text").asString()
         assertEquals("by b", textAfter("b"))
@@ -209,6 +226,27 @@ class TakesIntegrationTest(
             it.assertProblem(401, "")
         }
         assertEquals(0, countTakes())
+    }
+
+    @Test
+    fun `a session that has all the takes it may have can only change them`() {
+        val items = List(3) { jdbc.addMedia() }
+        items.forEach { assertEquals(200, save("""{"rating": 5}""", item = it).status) }
+
+        val refused = save("""{"rating": 5}""")
+
+        refused.assertProblem(409, "You can have at most 3 takes. Delete one to save another.")
+        assertEquals("urn:tastebuds:too-many-takes", refused.body.path("type").asString())
+        assertEquals(0, countTakes())
+        assertEquals(200, save("""{"rating": 1}""", item = items.first()).status)
+        assertEquals(200, save("""{"rating": 5}""", session = newSession()).status, "others have their own limit")
+        delete(items.first())
+        assertEquals(200, save("""{"rating": 5}""").status)
+    }
+
+    @Test
+    fun `one address can save only some takes a day`() {
+        assertContains(rateLimit.rules, RateLimitProperties.Rule("PUT", "/v1/me/takes/{mediaId}", 1, perAddressAndDay = 2_000))
     }
 
     @Test
@@ -254,7 +292,7 @@ class TakesIntegrationTest(
     fun `saving at the same moment leaves one take and no request fails`() {
         val answers =
             Executors.newFixedThreadPool(8).use { threads ->
-                threads.invokeAll((1..40).map { Callable { save("""{"text": "$it"}""", key = "${it % 5}") } }).map { it.get() }
+                threads.invokeAll((1..40).map { Callable { save("""{"text": "${it % 5}"}""", key = "${it % 5}") } }).map { it.get() }
             }
 
         assertEquals(setOf(200), answers.map { it.status }.toSet())

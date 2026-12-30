@@ -19,14 +19,24 @@ take of the session that sends the request. A session has at most one take on ea
 
 - **The body of a `PUT`** is `{"rating": 4.5, "text": "…", "spoiler": false, "loggedOn": "2026-11-18"}`. Every field may be
   left out, but a rating or a text has to be there. `rating` is 0.5 to 5 in half steps. `text` is trimmed, has at most 4000
-  characters, and counts as left out when only spaces are in it. `loggedOn` is a day from 1900 until today.
+  characters, and counts as left out when it has only spaces and invisible characters. `loggedOn` is a day from 1900 until today.
 - **A `PUT` replaces the whole take.** A field that is left out is empty afterwards (`spoiler` is `false`).
 - **The answer** of `GET` and `PUT` is `200` with the take as it is stored, all four fields, `null` for an empty one. A
   `DELETE` answers `204`.
 - **`Idempotency-Key`** is optional: 1 to 100 visible ASCII characters. The API remembers only the key of the last `PUT`
-  that saved the take. Another `PUT` with that same key changes nothing, whatever its body is, and gets the stored take.
-  So it is safe to repeat a request that got no answer. It isn't safe to repeat it after a `PUT` with another key or after a
-  `DELETE`: the API no longer knows the older key, and the late repeat brings the old take back.
+  that saved the take. Another `PUT` with that same key changes nothing: with the same content it gets the stored take, and
+  with other content a `422`. So it is safe to repeat a request that got no answer. It isn't safe to repeat it after a
+  `PUT` with another key or after a `DELETE`: the API no longer knows the older key, and the late repeat brings the old take
+  back.
+- **A session can have 500 takes** (`tastebuds.takes.max-per-session`). A `PUT` that would add one more gets a `409` with the
+  problem type `urn:tastebuds:too-many-takes`; changing a take still works. Requests at the same moment can exceed the
+  limit a little.
+- **An address can send 2000 `PUT`s a day** (`per-address-and-day` of the rule under `tastebuds.rate-limit.rules`), because
+  anyone can get a new session. The day begins with the first one. Every `PUT` counts, also one that is refused or changes
+  nothing. After that the answer is a `429` with `Retry-After`, which can be up to 86400 seconds. People who share an address
+  share this limit. An IPv6 address stands for its /64 network.
+- **While Redis is down, the limit for the address doesn't work**, like every rate limit (docs/PLAN.md §8.2). The limit for the
+  session still does, because it counts rows in Postgres, but nothing limits how many sessions somebody gets.
 - **Whose take it is** comes only from the token. A take of another session gets the same `404` as one that doesn't exist.
 - **Takes end with their session.** Nobody can reach them after `expiresAt`, because the token was the only proof of whose
   they are. The `worker` role deletes them within about an hour. While no worker runs, they stay in the database.

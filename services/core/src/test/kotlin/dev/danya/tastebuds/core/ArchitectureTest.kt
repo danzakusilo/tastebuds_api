@@ -4,6 +4,7 @@ import com.tngtech.archunit.base.DescribedPredicate
 import com.tngtech.archunit.core.domain.JavaAnnotation
 import com.tngtech.archunit.core.domain.JavaClasses
 import com.tngtech.archunit.core.domain.JavaEnumConstant
+import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.importer.ImportOption
 import com.tngtech.archunit.junit.AnalyzeClasses
 import com.tngtech.archunit.junit.ArchTest
@@ -13,6 +14,8 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.GeneralCodingRules
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
+import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.scheduling.annotation.Schedules
 import org.springframework.stereotype.Controller
 
 /**
@@ -51,11 +54,16 @@ class ArchitectureTest {
         controllersOnlyInApiRole.check(classes)
     }
 
+    @ArchTest
+    fun `scheduled work exists only in the worker role`(classes: JavaClasses) {
+        schedulersOnlyInWorkerRole.check(classes)
+    }
+
     companion object {
-        private val apiRole =
-            DescribedPredicate.describe("@ConditionalOnRole(Role.API)") { annotation: JavaAnnotation<*> ->
+        private fun conditionalOn(role: Role) =
+            DescribedPredicate.describe("@ConditionalOnRole(Role.$role)") { annotation: JavaAnnotation<*> ->
                 annotation.rawType.isEquivalentTo(ConditionalOnRole::class.java) &&
-                    (annotation.get("value").orElse(null) as? JavaEnumConstant)?.name() == Role.API.name
+                    (annotation.get("value").orElse(null) as? JavaEnumConstant)?.name() == role.name
             }
 
         /** CLAUDE.md, Roles: HTTP controllers get @ConditionalOnRole(Role.API). Shared with ControllerRoleRuleTest. */
@@ -64,7 +72,20 @@ class ArchitectureTest {
                 .that()
                 .areMetaAnnotatedWith(Controller::class.java)
                 .should()
-                .beAnnotatedWith(apiRole)
+                .beAnnotatedWith(conditionalOn(Role.API))
                 .because("only the api role serves HTTP; a controller in the worker role fails startup or exposes an endpoint")
+
+        /** CLAUDE.md, Roles: schedulers get @ConditionalOnRole(Role.WORKER). Shared with ControllerRoleRuleTest. */
+        internal val schedulersOnlyInWorkerRole: ArchRule =
+            classes()
+                .that()
+                .containAnyMethodsThat(
+                    DescribedPredicate.describe("are scheduled") { method: JavaMethod ->
+                        // @Schedules is what the compiler makes of more than one @Scheduled.
+                        method.isMetaAnnotatedWith(Scheduled::class.java) || method.isMetaAnnotatedWith(Schedules::class.java)
+                    },
+                ).should()
+                .beAnnotatedWith(conditionalOn(Role.WORKER))
+                .because("only the worker role does background work; in the api role it takes time from requests")
     }
 }

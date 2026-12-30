@@ -82,6 +82,9 @@ class RateLimitPropertiesTest {
         assertRejected("$base.reconnect-backoff") { RateLimitProperties(reconnectBackoff = Duration.ZERO) }
         assertRejected("$base.rules[0].cost") { RateLimitProperties(rules = listOf(rule(cost = 0))) }
         assertRejected("$base.rules[0].cost") { RateLimitProperties(capacity = 10, rules = listOf(rule(cost = 11))) }
+        assertRejected("$base.rules[0].per-address-and-day") {
+            RateLimitProperties(rules = listOf(rule().copy(perAddressAndDay = 0)))
+        }
         assertRejected("$base.rules[1].pattern") { RateLimitProperties(rules = listOf(rule(), rule(pattern = "/actuator/health"))) }
         assertRejected("$base.rules[0].method") { RateLimitProperties(rules = listOf(rule(method = "get"))) }
         assertRejected("$base.rules[0].method") { RateLimitProperties(rules = listOf(rule(method = "FOO"))) }
