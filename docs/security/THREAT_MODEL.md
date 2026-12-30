@@ -12,7 +12,7 @@ Everything can be used without an account. A session is free, so assume that an 
 
 | With free sessions, an attacker can | and can't |
 |---|---|
-| save 2,000 takes a day from one address, and more from more addresses | read, change or delete the take of another session, or find out that it exists |
+| save 2,000 takes a day from one address, 8,000 from one IPv6 network of the size /48, and more from more networks | read, change or delete the take of another session, or find out that it exists |
 | use up what we may ask the media sources, so that others find only what is stored already. Two or three addresses are enough | make the service call an address of their choice, or put a work of their own into the catalog through our API |
 | use up the daily limit of the people who share their address | act as another session without its token |
 | see from the id of a work when it was first found here, and test whether somebody searched for an exact text in the last day | see who searched for it, who has a take on it, or how many have |
@@ -74,27 +74,32 @@ the id of somebody's thing from the body or the query is noticed only by whoever
 | read, change or delete a stranger's take, or find out that it exists | The owner comes only from the token and is part of every query. A stranger gets the same answer as for nothing, headers included | `TakeStore`, `EndpointAccessTest` |
 | find texts in logs, traces or errors | They are never written there, also when saving fails | `TakesIntegrationTest` |
 | get at takes that nobody needs any more | The worker deletes them within about an hour after their session has ended | `EndedTakesJob` |
-| fill the database | A session can have 500 takes, a text 4,000 characters, and an address can save 2,000 times a day | `TakeController`, `TakeRequest`, `application.yaml` |
+| fill the database | A session can have 500 takes, a text 4,000 characters, and an address can save 2,000 times a day. An IPv6 network of the size /48 can 8,000 times | `TakeController`, `TakeRequest`, `application.yaml` |
 
 The check of the owner exists only in our queries. The database itself would give the api every take, so a mistake in a query
 or an injection would reach all of them.
 
-**Open:** whoever has many IPv6 networks gets the limit of an address many times. And in a mobile network or an office, where
-many people share an address, one of them can use up the daily limit of all.
+**Open:** whoever has many rented machines, or many /48 networks, gets the limit that often. There is no limit for the whole
+service, because an attacker could reach it on purpose and then nobody could save anything. And in a mobile network or an
+office, where many people share an address or a /48, one of them can use up the daily limit of all.
 
 ## Search and catalog
 | Someone tries to | What stops them | Where |
 |---|---|---|
 | make us call an address of their choice | The addresses of the sources are fixed, and redirects are not followed | `CatalogProperties`, `SourceClient` |
-| get us blocked by a source | Each source has a limit for all of us together, which holds because nobody is asked while Redis can't count. One address gets half of it at most, and a source that refuses is left alone for a while | `RequestBudget`, `MediaSources`, `SourceGuard` |
+| get us blocked by a source | Each source has a limit for all of us together, which holds because nobody is asked while Redis can't count. One address gets half of it at most, and can send 1,000 new searches a day. A source that refuses is left alone for a while | `RequestBudget`, `MediaSources`, `SourceGuard` |
 | damage works by editing a source | Only the source that first described a work can correct it, and works are never merged | `MediaWriter`, `MediaStoreTest` |
 | bring harmful content in through a source | Answers have a maximum size, also when they were compressed. Texts are cut and lose invisible characters, and covers need an HTTPS address | `SourceClient`, `MediaWriter`, `MediaSourcesTest` |
 | inject SQL | Queries use jOOQ with bound values, and the plain JDBC class for SQL text is forbidden | `ArchitectureTest`, `MediaStoreTest` |
 
 **Open:** search can fill the database, faster than takes can. Every work that a source finds is stored, and nothing deletes
-works. In a minute, one address gets at most 27 answers with 100 works from MusicBrainz, 30 with 50 from Open Library, 15 with
-25 from AniList and 1 with 20 from Wikidata. That is about 4,600 works, or 6.6 million a day if all of them were new. All
-addresses together get twice as much at most, because then the limits of the sources are used up.
+works. One search brings at most 295: 200 from MusicBrainz, 50 from Open Library, 25 from AniList and 20 from Wikidata. So with its
+1,000 new searches a day, an address can add up to 295,000 works, and a /48 network with 4,000 searches 1.2 million, if all of
+them were new. Real searches find much that is stored already. However many addresses take part, the limits of the
+sources end it at about 13 million a day.
+
+**Open:** two addresses are still enough to use up what we may ask the sources, because each gets half. A /48 network
+gets four times the share of an address there too, which is more than there is, so it stops nobody at the sources.
 
 What remains besides is vandalism in the source itself: a wrong title in Wikidata shows up here too, until it is corrected there.
 
@@ -135,6 +140,7 @@ confirm a guess about a work that hardly anyone knows, but can't list works that
 | Someone tries to | What stops them | Where |
 |---|---|---|
 | send more than we can answer | Under `/v1`, each session and each address has 120 points a minute, and expensive requests cost more. A new session costs 10, so an address can start 12 a minute | `RateLimitFilter`, `application.yaml` |
+| get around that with many IPv6 addresses | An address counts by its /64 network, and again by the /48 network around it, which gets every limit 4 times | `Ipv6NetworkKeyResolver`, `RateLimitIntegrationTest`, `MediaSearchIntegrationTest` |
 | get around that with new sessions or parallel requests | The address counts too, and too many requests at the same moment are refused | `AnonSessionRateLimitIntegrationTest`, `RedisRateLimiterContentionTest` |
 | pretend to have another address | The address in a header counts only when a proxy of ours sent it | `ForwardedHeadersIntegrationTest`, [details](FORWARDED_HEADERS.md) |
 | tie us up with one big or slow request | Bodies have at most 1 MB ([uploads in parts](../backlog/2026-11-18-multipart-limits-exceed-body-cap.md) 10 MB) and headers 16 KB, and a query is stopped after 5 seconds | `RequestBodyLimitFilter`, `application.yaml` |
@@ -158,12 +164,12 @@ what is stored isn't encrypted.
 ## Logs, events and traces
 | Someone tries to | What stops them | Where |
 |---|---|---|
-| read private things in telemetry | Events take only simple values, and hide those whose name sounds secret. No text, search words, address or session id is written | `Redaction`, `MediaSearchIntegrationTest`, `TakesIntegrationTest` |
+| read private things in telemetry | Events take only simple values, and hide those whose name sounds secret. No text, search words, address, session id or id of a work is written. Spans have the route of a request, not its path | `Redaction`, `ObservabilityAutoConfiguration`, `MediaSearchIntegrationTest`, `TakesIntegrationTest`, `EndpointAccessTest` |
 | learn from error messages how we work | An unexpected error says only that it happened, with an id for us | `ProblemDetailsAdvice`, `ErrorResponsesIntegrationTest` |
 | reach the endpoints for operators | They are on another port, which the Kubernetes service doesn't pass on, and only health and version are open | `service.yaml`, `EndpointAccessTest` |
 
-**Open:** a trace has the path of a request, and the path of a take has the id of the work. So whoever can read traces sees
-that someone saved something about this work at this time, though not who.
+**Open:** nothing says yet how long events and traces are kept. An exception that no handler catches would be in the span with
+its message. We know of none that quotes a request.
 
 ## Cluster, build and repository
 | Someone tries to | What stops them | Where |
@@ -180,8 +186,9 @@ The worst first. "Backlog" links to the item with the details.
 
 | Gap | What it allows | When |
 |---|---|---|
-| A limit counts an IPv6 network of the smallest size (/64), but providers give one customer 65,536 of them, some for free | Filling the database, and stopping new searches for everybody | [Backlog](../backlog/2026-12-30-ipv6-networks-multiply-limits.md), before anything is public |
-| Search stores every work that it finds, and nothing deletes works | Filling the database, with up to 6.6 million works a day from one address | Task 025, before anything is public |
+| Two addresses can use up what we may ask the sources | Others find only what is stored already | Higher limits at the sources, with our contact details |
+| Someone with many /48 networks or rented machines gets the limits that often | Filling the database slowly | Cloudflare, Phase 6 |
+| Search stores every work that it finds, and nothing deletes works | Filling the database, with up to 295,000 works a day from one address | [Backlog](../backlog/2026-12-30-works-are-never-deleted.md) |
 | Every request writes an event and a trace, also a refused one | Filling their storage | [Backlog](../backlog/2026-12-30-refused-requests-fill-telemetry.md), with the ingress |
 | Nothing stands in front of the service: no ingress, no TLS, no protection against floods | Taking it down, and reading traffic | An ingress has no task yet; Cloudflare in Phase 6 |
 | Limits end when Redis is overloaded | The same as without limits | [Backlog](../backlog/2026-11-21-rate-limiter-redis-wide-overload-fails-open.md) |
@@ -189,11 +196,10 @@ The worst first. "Backlog" links to the item with the details.
 | No backups, no encryption of stored data | Losing everything, or losing it to whoever gets the disk | Phase 6 |
 | Sessions can't be ended, and nobody can fetch or delete all their data at once | A stolen token works for up to 30 days | Accounts, Phase 4 |
 | SQL that is put together from text isn't detected in every form | An injection could slip through a review | [Backlog](../backlog/2026-11-15-archunit-sql-string-templates.md) |
-| Traces name the work that a take is about, and nothing says how long they are kept | Conclusions about people for whoever reads traces | [Backlog](../backlog/2026-12-30-traces-name-the-work-of-a-take.md) |
+| Nothing says how long events and traces are kept | More to read for whoever gets at them | With the production cluster, Phase 6 |
 | The build doesn't compare what it downloads with known checksums, and images aren't signed | A replaced library or image would go unnoticed | [Backlog](../backlog/2026-12-30-build-downloads-not-verified.md); signing in Phase 6 |
 | A made-up address header can cause DNS lookups, if a request gets past a proxy that doesn't add the real address | Slowing us down | [Backlog](../backlog/2026-11-21-remoteip-valve-dns-lookups.md) |
 | One person can use up the daily limit of a shared address | Others there can't save takes for a day | Limits for accounts, Phase 4 |
 | The id of a work tells when it was first found | A hint about a person with rare taste | [Backlog](../backlog/2026-12-30-media-id-tells-first-search.md) |
 | The answer to a search tells whether somebody has searched for the same text in the last day | A guess about a person can be confirmed, if one knows the exact text | [Backlog](../backlog/2026-12-30-search-tells-what-was-searched.md) |
-| Anyone can call `/error`, which counts as a failure of ours | False alarms | [Backlog](../backlog/2026-12-30-error-page-fakes-failures.md) |
 | Nobody has scanned the running service from outside | We don't know what we overlooked | ZAP in CI, Phase 1 |

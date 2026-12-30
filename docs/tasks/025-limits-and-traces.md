@@ -1,6 +1,6 @@
 # 025: Limits hold for people with many addresses, and traces don't say what someone loves
 
-- **Status:** BUILDING
+- **Status:** HANDOFF
 - **Serves:** Phase 1, rate limits and "no personal data in telemetry" (docs/PLAN.md §8.2 and §7); three gaps found by task 024
 
 ## Why
@@ -20,6 +20,11 @@ gets every limit that often. A trace shows which works a person saves takes on. 
   goes into the threat model: someone with many /48 networks or many rented machines.
 - **Spans lose the full address, the query and everything else that holds an id or a word from a request,** also those of the calls that we
   make to media sources, where the search words are in the address. One place decides that, for all HTTP spans.
+- **New searches have a limit for the day too:** 1,000 for one address, as a setting, and 4 times that for a /48 network. A
+  search stores what it finds, up to 295 works, so without it one address could store 6.6 million works a day. After the
+  limit a search answers from our database, as it does at the limit of the minute.
+- **Requests outside `/v1` stay without a limit.** The review asked for one because each writes an event and a trace. But a request that
+  a limit refuses writes both as well, so the limit wouldn't help. What would help is in the backlog.
 
 ## Not in this change
 Checking downloads of the build and random ids for works (both in the backlog).

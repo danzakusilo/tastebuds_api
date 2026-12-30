@@ -9,6 +9,8 @@
   maximum), plus connection setup on the request that opens the connection. 007 stops after `Unavailable`, which
   covers a dead Redis but not a slow one. The audit measured it with a proxy that adds 70 ms per reply: 212 ms + 212 ms,
   both `Allowed`, at `timeout` 250 ms. 001 AC 10 ("at most `timeout`") is false for these requests.
+  Since 025 there can be five calls: an IPv6 address is also counted by its /48 network, and a request with a limit for
+  the day by both once more. So the worst case is 5 × `timeout`, 1.25 s by default.
 - **Why it matters:** PLAN SLO p95 < 300 ms for reads; neither spec compares the limiter's worst case with an outer
   budget.
 - **Suggested fix:** Either one deadline per request across all buckets (skip the next bucket when the budget is

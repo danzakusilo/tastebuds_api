@@ -28,4 +28,4 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [017](017-catalog-search.md) | Someone can search for films, books, music, games and more | 2 | DONE |
 | [019](019-takes.md) | Someone without an account can save what they love about an item | 2 | DONE |
 | [024](024-who-may-do-what.md) | Threat model, and a test that asks every endpoint whose data it hands out | 1 | HANDOFF |
-| [025](025-limits-and-traces.md) | Limits hold for people with many addresses, and traces don't say what someone loves | 1 | BUILDING |
+| [025](025-limits-and-traces.md) | Limits hold for people with many addresses, and traces don't say what someone loves | 1 | HANDOFF |
