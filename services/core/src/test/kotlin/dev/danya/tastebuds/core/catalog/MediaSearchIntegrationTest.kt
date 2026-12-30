@@ -51,7 +51,10 @@ import kotlin.test.assertTrue
 import kotlin.time.measureTimedValue
 import kotlin.time.toJavaDuration
 
-@SpringBootTest(properties = ["tastebuds.catalog.sources-timeout=2s"], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    properties = ["tastebuds.catalog.sources-timeout=2s", "tastebuds.catalog.wikidata-requests-per-minute=30"],
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration::class, RedisTestcontainersConfiguration::class, MediaSearchIntegrationTest.Spans::class)
@@ -93,6 +96,7 @@ class MediaSearchIntegrationTest(
         val status: Int,
         val body: JsonNode,
         val contentType: String,
+        val retryAfter: String?,
     ) {
         val titles get() = body.path("items").toList().map { it.path("title").asString() }
         val ids get() = body.path("items").toList().map { it.path("id").asString() }
@@ -109,7 +113,8 @@ class MediaSearchIntegrationTest(
         redis.delete(redis.keys("catalog:*"))
         fake.reset()
         spans.clear()
-        jdbc.sql("delete from media_external_id").update()
+        jdbc.sql("delete from media_entry").update()
+        jdbc.sql("delete from media_mention").update()
         jdbc.sql("delete from media").update()
         jdbc.sql("delete from answered_search").update()
     }
@@ -129,15 +134,22 @@ class MediaSearchIntegrationTest(
     private fun search(
         vararg parameters: Pair<String, String>,
         session: String = token,
+        address: String = "127.0.0.1",
     ): Result {
         val response =
             mockMvc
                 .get("/v1/media/search") {
                     header(HttpHeaders.AUTHORIZATION, "Bearer $session")
+                    with { it.apply { remoteAddr = address } }
                     parameters.forEach { (name, value) -> param(name, value) }
                 }.andReturn()
                 .response
-        return Result(response.status, json.readTree(response.getContentAsString(Charsets.UTF_8)), response.contentType.orEmpty())
+        return Result(
+            response.status,
+            json.readTree(response.getContentAsString(Charsets.UTF_8)),
+            response.contentType.orEmpty(),
+            response.getHeader(HttpHeaders.RETRY_AFTER),
+        )
     }
 
     private fun assertRefused(
@@ -347,19 +359,29 @@ class MediaSearchIntegrationTest(
         fake.received.clear()
 
         assertEquals(listOf("Limited"), search("q" to "limited", "kind" to "ANIME").titles)
-        assertEquals(503, search("q" to "unlimited", "kind" to "ANIME").status)
+        val refused = search("q" to "unlimited", "kind" to "ANIME")
+        assertEquals(429, refused.status)
+        assertContains(refused.contentType, MediaType.APPLICATION_PROBLEM_JSON_VALUE)
+        assertTrue(assertNotNull(refused.retryAfter).toInt() in 1..60)
 
         assertEquals(emptyList(), fake.received)
         assertEquals("over_limit", wideEvents(output).last { it.has("catalog") }.at("/catalog/source/anilist").asString())
-        assertEquals(200, search("q" to "unlimited", "kind" to "ANIME", session = newSession()).status)
+        fake.answer("anilist", aniListPage(anime(2, "Unlimited")))
+        assertEquals(200, search("q" to "unlimited", "kind" to "ANIME", session = newSession(), address = "10.0.0.2").status)
     }
 
     @Test
-    fun `all sessions together stay within the limit of Wikidata`(output: CapturedOutput) {
-        repeat(3) { assertEquals(200, search("q" to "podcast $it", "kind" to "PODCAST", session = newSession()).status) }
+    fun `an address gets half of Wikidata's limit, and all addresses together get the whole`(output: CapturedOutput) {
+        fun ask(
+            address: String,
+            number: Int,
+        ) = search("q" to "podcast $address $number", "kind" to "PODCAST", session = newSession(), address = address).status
+
+        assertEquals(List(5) { 200 } + 429, List(6) { ask("10.0.0.1", it) })
+        assertEquals(List(5) { 200 }, List(5) { ask("10.0.0.2", it) })
         fake.received.clear()
 
-        search("q" to "podcast 4", "kind" to "PODCAST", session = newSession())
+        assertEquals(503, ask("10.0.0.3", 1))
 
         assertEquals("busy", wideEvents(output).last { it.has("catalog") }.at("/catalog/source/wikidata").asString())
         assertEquals(emptyList(), fake.received)
@@ -381,7 +403,7 @@ class MediaSearchIntegrationTest(
         val owner = JdbcClient.create(flyway.configuration.dataSource)
         owner.sql("alter table core.media add constraint no_canary check (title not like '%canary%')").update()
         try {
-            assertEquals(emptyList(), search("q" to "unstorable", "kind" to "ANIME").titles)
+            assertEquals(503, search("q" to "unstorable", "kind" to "ANIME").status)
         } finally {
             owner.sql("alter table core.media drop constraint no_canary").update()
         }
@@ -418,7 +440,7 @@ class MediaSearchIntegrationTest(
         search("q" to word)
         search("q" to word, "cursor" to "garbage")
         search("q" to word, "kind" to "FILM")
-        search("q" to word.repeat(10))
+        search("q" to word.repeat(20))
 
         assertTrue(fake.received.any { word in it.text }, "the sources need the words")
         assertTrue(wideEvents(output).count { it.at("/http/route").asString() == "/v1/media/search" } >= 4)

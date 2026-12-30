@@ -1,7 +1,6 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
-import dev.danya.tastebuds.core.catalog.RequestBudget
 import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
 import tools.jackson.databind.JsonNode
@@ -12,10 +11,12 @@ import java.time.Duration
 internal class AniList(
     private val client: SourceClient,
     private val address: URI,
-    budget: RequestBudget,
 ) : MediaSource {
     override val name = "anilist"
-    override val guard = SourceGuard(parallelRequests = 3) { budget.take(name, 1, LIMIT) }
+
+    /** What they allow at the moment. It is 90 when their server is well. */
+    override val limit = RequestLimit(30, Duration.ofMinutes(1))
+    override val guard = SourceGuard(parallelRequests = 3)
 
     override fun requests(
         text: SearchText,
@@ -25,13 +26,10 @@ internal class AniList(
     override fun search(
         text: SearchText,
         kinds: Set<MediaKind>,
-    ): List<FoundMedia> =
-        client
-            .post(address, mapOf("query" to QUERY, "variables" to mapOf("text" to text.typed)))
-            .path("data")
-            .path("Page")
-            .requiredList("media")
-            .mapNotNull(::toMedia)
+    ): Found {
+        val answer = client.post(address, mapOf("query" to QUERY, "variables" to mapOf("text" to text.typed)))
+        return Found(answer.path("data").path("Page").requiredList("media"), MOST, ::toMedia)
+    }
 
     private fun toMedia(anime: JsonNode): FoundMedia? {
         val id = anime.int("id")
@@ -57,18 +55,17 @@ internal class AniList(
     private fun isTelling(tag: JsonNode) = (tag.int("rank") ?: 0) >= LOWEST_RANK && !tag.path("isMediaSpoiler").booleanValue(false)
 
     private companion object {
+        const val MOST = 25
         const val USERS_PER_POINT = 1_000
         const val FAMOUS = 1_000
         const val LOWEST_RANK = 60
         const val LONGEST_DESCRIPTION = 10_000
         val HTML_TAG = Regex("<[^<>]*>")
 
-        /** What they allow at the moment. It is 90 when their server is well. */
-        val LIMIT = RequestLimit(30, Duration.ofMinutes(1))
         val QUERY =
             """
             query (${'$'}text: String) {
-              Page(perPage: 25) {
+              Page(perPage: $MOST) {
                 media(search: ${'$'}text, type: ANIME, sort: SEARCH_MATCH, isAdult: false) {
                   id idMal synonyms genres description(asHtml: false) popularity
                   title { english romaji native }

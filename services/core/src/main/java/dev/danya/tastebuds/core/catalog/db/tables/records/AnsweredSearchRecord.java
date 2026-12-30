@@ -42,12 +42,20 @@ public class AnsweredSearchRecord extends UpdatableRecordImpl<AnsweredSearchReco
         return (String[]) get(2);
     }
 
-    public void setAnsweredAt(OffsetDateTime value) {
+    public void setIsCutOff(Boolean value) {
         set(3, value);
     }
 
+    public Boolean getIsCutOff() {
+        return (Boolean) get(3);
+    }
+
+    public void setAnsweredAt(OffsetDateTime value) {
+        set(4, value);
+    }
+
     public OffsetDateTime getAnsweredAt() {
-        return (OffsetDateTime) get(3);
+        return (OffsetDateTime) get(4);
     }
 
     // -------------------------------------------------------------------------
@@ -67,12 +75,13 @@ public class AnsweredSearchRecord extends UpdatableRecordImpl<AnsweredSearchReco
         super(AnsweredSearch.ANSWERED_SEARCH);
     }
 
-    public AnsweredSearchRecord(UUID searchHash, String source, String[] kinds, OffsetDateTime answeredAt) {
+    public AnsweredSearchRecord(UUID searchHash, String source, String[] kinds, Boolean isCutOff, OffsetDateTime answeredAt) {
         super(AnsweredSearch.ANSWERED_SEARCH);
 
         setSearchHash(searchHash);
         setSource(source);
         setKinds(kinds);
+        setIsCutOff(isCutOff);
         setAnsweredAt(answeredAt);
         resetTouchedOnNotNull();
     }

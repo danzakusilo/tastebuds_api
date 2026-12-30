@@ -1,7 +1,6 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
-import dev.danya.tastebuds.core.catalog.RequestBudget
 import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
 import tools.jackson.databind.JsonNode
@@ -15,10 +14,12 @@ import java.time.Duration
 internal class MusicBrainz(
     private val client: SourceClient,
     private val address: URI,
-    budget: RequestBudget,
 ) : MediaSource {
     override val name = "musicbrainz"
-    override val guard = SourceGuard(parallelRequests = 1) { budget.take(name, 1, LIMIT) }
+
+    /** They allow one request a second. It is a little more here, because requests don't all take the same time to arrive. */
+    override val limit = RequestLimit(1, Duration.ofMillis(1_100))
+    override val guard = SourceGuard(parallelRequests = 1)
 
     override fun requests(
         text: SearchText,
@@ -28,21 +29,21 @@ internal class MusicBrainz(
     override fun search(
         text: SearchText,
         kinds: Set<MediaKind>,
-    ): List<FoundMedia> {
+    ): Found {
         val last = text.words.last()
         val words = text.words.dropLast(1) + if (text.lastWordMayContinue) "($last OR $last*)" else last
         val query = "(" + words.joinToString(" AND ") + ")"
         return if (kinds == ALBUMS) {
-            ask("release-group", "$query AND primarytype:(album OR ep)").requiredList("release-groups").mapNotNull(::toAlbum)
+            Found(ask("release-group", "$query AND primarytype:(album OR ep)").requiredList("release-groups"), MOST, ::toAlbum)
         } else {
-            ask("work", query + onlyOf(kinds)).requiredList("works").mapNotNull(::toWork)
+            Found(ask("work", query + onlyOf(kinds)).requiredList("works"), MOST, ::toWork)
         }
     }
 
     private fun ask(
         entity: String,
         query: String,
-    ) = client.get(address.resolve("/ws/2/$entity"), "query" to query, "fmt" to "json", "limit" to "100")
+    ) = client.get(address.resolve("/ws/2/$entity"), "query" to query, "fmt" to "json", "limit" to "$MOST")
 
     private fun onlyOf(kinds: Set<MediaKind>) =
         when {
@@ -94,8 +95,7 @@ internal class MusicBrainz(
     }
 
     private companion object {
-        /** They allow one request a second. It is a little more here, because requests don't all take the same time to arrive. */
-        val LIMIT = RequestLimit(1, Duration.ofMillis(1_100))
+        const val MOST = 100
         val ALBUMS = setOf(MediaKind.MUSIC_ALBUM)
         val WORKS = setOf(MediaKind.MUSIC_TRACK, MediaKind.MUSIC_WORK)
         val AUTHOR_RELATIONS = listOf("composer", "writer", "lyricist")

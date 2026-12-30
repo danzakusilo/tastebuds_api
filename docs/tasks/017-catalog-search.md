@@ -20,7 +20,8 @@ The app's demo starts with a search, and until now it only talks to a made-up se
   and with it all kinds work before anyone has a TMDB or IGDB key (task 018). It is also the second source for books and
   music: on 2026-12-30 Open Library didn't answer within 20 seconds and MusicBrainz refused with 503, twice each.
 - **A slow or broken source never breaks a search.** All sources together get about 2.5 seconds. What is missing by then is
-  left out. When every source fails and nothing is stored for the search, the answer is 503, not "nothing found".
+  left out. "Nothing found" means that every source for the chosen kinds has answered. When one is missing and nothing is stored
+  for the search, the answer is 503.
 - **Their limits are ours to keep.** At most one MusicBrainz request per second for the whole deployment, and a cap on
   parallel requests per source. A search that finds no free place skips that source.
 - **jOOQ (D11) with generated classes** from the Flyway migrations. The build must not need a running database just to
@@ -29,11 +30,14 @@ The app's demo starts with a search, and until now it only talks to a made-up se
 - **Rows are never merged.** Anyone can edit Wikidata, and its item for "Dune" lists the id of "Dune Messiah", so a shared id
   proves too little. Something new joins a stored work only when a source gives it the same id as before; or when it shares
   an id of another source and the title fits; or when kind, title, year and a creator are all the same. Joining adds ids and
-  fills empty fields. It never changes a title, kind or creator. A few works will be there twice, which does less harm
+  fills empty fields. A work that a source has described takes no second entry of that source because of a shared id. The
+  source that described a work may correct it when it sends the same id again: title, other titles, year, creators,
+  description, tags, cover and popularity, but never the kind. A few works will be there twice, which does less harm
   than a wrong merge, because takes point to these ids.
 - **One person can't use up the sources for everybody.** Each session and address may send only some searches a minute on to
-  the sources, and each source has a shared limit for the whole deployment. Above either, a search answers from our
-  database. Without Redis, no search goes to a source with such a limit.
+  the sources, and each source has a shared limit for the whole deployment, of which one address gets at most half (but
+  always enough for one search). Above a limit, a search answers from our database. When that has nothing, the answer is 429
+  with `Retry-After` if it was the person's own limit, and otherwise 503. Without Redis, no search goes to a source with such a limit.
 - **Text of a search is private.** It goes to the sources without anything about the person. It appears in no log, wide
   event, trace or stored row in readable form: the memory of answered searches keeps a hash. Watch out for the
   HTTP client's trace spans, which contain the full address by default.

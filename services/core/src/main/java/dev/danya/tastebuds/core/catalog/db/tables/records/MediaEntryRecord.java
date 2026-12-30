@@ -4,16 +4,16 @@
 package dev.danya.tastebuds.core.catalog.db.tables.records;
 
 
-import dev.danya.tastebuds.core.catalog.db.tables.MediaExternalId;
+import dev.danya.tastebuds.core.catalog.db.tables.MediaEntry;
 
 import java.util.UUID;
 
-import org.jooq.Record3;
+import org.jooq.Record2;
 import org.jooq.impl.UpdatableRecordImpl;
 
 
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
-public class MediaExternalIdRecord extends UpdatableRecordImpl<MediaExternalIdRecord> {
+public class MediaEntryRecord extends UpdatableRecordImpl<MediaEntryRecord> {
 
     private static final long serialVersionUID = 1L;
 
@@ -41,12 +41,28 @@ public class MediaExternalIdRecord extends UpdatableRecordImpl<MediaExternalIdRe
         return (UUID) get(2);
     }
 
-    public void setIsMention(Boolean value) {
+    public void setDescribes(Boolean value) {
         set(3, value);
     }
 
-    public Boolean getIsMention() {
+    public Boolean getDescribes() {
         return (Boolean) get(3);
+    }
+
+    public void setTitles(String[] value) {
+        set(4, value);
+    }
+
+    public String[] getTitles() {
+        return (String[]) get(4);
+    }
+
+    public void setPopularity(Integer value) {
+        set(5, value);
+    }
+
+    public Integer getPopularity() {
+        return (Integer) get(5);
     }
 
     // -------------------------------------------------------------------------
@@ -54,25 +70,27 @@ public class MediaExternalIdRecord extends UpdatableRecordImpl<MediaExternalIdRe
     // -------------------------------------------------------------------------
 
     @Override
-    public Record3<String, String, UUID> key() {
-        return (Record3) super.key();
+    public Record2<String, String> key() {
+        return (Record2) super.key();
     }
 
     // -------------------------------------------------------------------------
     // Constructors
     // -------------------------------------------------------------------------
 
-    public MediaExternalIdRecord() {
-        super(MediaExternalId.MEDIA_EXTERNAL_ID);
+    public MediaEntryRecord() {
+        super(MediaEntry.MEDIA_ENTRY);
     }
 
-    public MediaExternalIdRecord(String source, String externalId, UUID mediaId, Boolean isMention) {
-        super(MediaExternalId.MEDIA_EXTERNAL_ID);
+    public MediaEntryRecord(String source, String externalId, UUID mediaId, Boolean describes, String[] titles, Integer popularity) {
+        super(MediaEntry.MEDIA_ENTRY);
 
         setSource(source);
         setExternalId(externalId);
         setMediaId(mediaId);
-        setIsMention(isMention);
+        setDescribes(describes);
+        setTitles(titles);
+        setPopularity(popularity);
         resetTouchedOnNotNull();
     }
 }

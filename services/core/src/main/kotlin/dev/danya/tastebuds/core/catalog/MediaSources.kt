@@ -1,7 +1,9 @@
 package dev.danya.tastebuds.core.catalog
 
+import dev.danya.tastebuds.core.catalog.sources.Found
 import dev.danya.tastebuds.core.catalog.sources.MediaSource
 import dev.danya.tastebuds.core.catalog.sources.SourceAnswer
+import dev.danya.tastebuds.core.catalog.sources.SourceFailure
 import dev.danya.tastebuds.core.catalog.sources.SourceOutcome
 import dev.danya.tastebuds.observability.WideEvent
 import io.micrometer.observation.Observation
@@ -46,15 +48,14 @@ internal class MediaSources(
 ) : AutoCloseable {
     private val threads = Executors.newVirtualThreadPerTaskExecutor()
 
-    /** What became of asking. */
+    /** What became of asking: the answers that are [there], and those that can still come until the [deadline]. */
     inner class Asked(
-        /** False when a source should have answered, but none did, neither now nor within the last day. */
-        val answered: Boolean,
-        private val rest: List<Future<Boolean>> = emptyList(),
+        private val there: List<SourceAnswer>,
+        private val toCome: List<Future<List<SourceAnswer>>> = emptyList(),
         private val deadline: Long = 0,
     ) {
-        /** Waits for the requests that had no turn yet, for what is left of the time. True when one of them was answered. */
-        fun waitForRest(): Boolean = rest.any { it.getUntil(deadline, late = false) }
+        /** One answer for each request that this search needs, now or from memory. */
+        fun waitForAll(): List<SourceAnswer> = there + toCome.flatMap { it.getUntil(deadline, late = listOf(TOO_LATE)) }
     }
 
     fun ask(
@@ -65,37 +66,75 @@ internal class MediaSources(
         val deadline = System.nanoTime() + timeout.toNanos()
         val requests = sources.flatMap { source -> source.requests(text, kinds).map { SourceRequest(source, it, text) } }
         val (remembered, open) = store.answered(requests).let { answered -> requests.partition { it in answered } }
-        remembered.forEach { report(it.source, SourceAnswer(SourceOutcome.REMEMBERED)) }
+        val fromMemory = remembered.map { SourceAnswer(SourceOutcome.REMEMBERED) }
+        remembered.zip(fromMemory).forEach { (request, answer) -> report(request.source, answer) }
+        val refusal = if (open.isEmpty()) null else refusalOf(caller)
         return when {
-            open.isEmpty() -> Asked(answered = true)
-            mayAsk(caller) -> askOpen(open, text, remembered.isNotEmpty(), deadline)
+            open.isEmpty() -> Asked(fromMemory)
+            refusal == null -> askOpen(open, text, caller, fromMemory, deadline)
             else -> {
-                open.forEach { report(it.source, SourceAnswer(SourceOutcome.OVER_LIMIT)) }
-                Asked(answered = remembered.isNotEmpty())
+                open.forEach { report(it.source, refusal) }
+                Asked(fromMemory + refusal)
             }
         }
+    }
+
+    /** Not null when [caller] has sent as many searches on to the sources as one person may. */
+    private fun refusalOf(caller: SearchCaller): SourceAnswer? {
+        val limits = mapOf("session:${caller.session}" to PER_SESSION, "address:${caller.address}" to PER_ADDRESS)
+        return when (val answer = budget.take(1, limits)) {
+            BudgetAnswer.Granted -> null
+            is BudgetAnswer.Refused -> SourceAnswer(SourceOutcome.OVER_LIMIT, retryAfter = answer.wait)
+            BudgetAnswer.Unavailable -> SourceAnswer(SourceOutcome.BUSY)
+        }
+    }
+
+    /** Not null when all of us have sent [source] as many requests as we may, or this [caller] as many as one address may. */
+    private fun refusalOf(
+        source: MediaSource,
+        caller: SearchCaller,
+    ): SourceAnswer? {
+        val share = "address:${caller.address}:${source.name}"
+        return when (val answer = budget.take(source.requestsPerSearch, mapOf(share to shareOf(source), source.name to source.limit))) {
+            BudgetAnswer.Granted -> null
+            is BudgetAnswer.Refused if answer.name == share -> SourceAnswer(SourceOutcome.OVER_LIMIT, retryAfter = answer.wait)
+            else -> SourceAnswer(SourceOutcome.BUSY)
+        }
+    }
+
+    /** Half of what the source allows in a minute, but enough for one search. */
+    private fun shareOf(source: MediaSource): RequestLimit {
+        val perMinute = source.limit.requests * MINUTE.toMillis() / source.limit.window.toMillis()
+        return RequestLimit(maxOf(perMinute.toInt() / 2, source.requestsPerSearch), MINUTE)
     }
 
     private fun askOpen(
         open: List<SourceRequest>,
         text: SearchText,
-        anyRemembered: Boolean,
+        caller: SearchCaller,
+        fromMemory: List<SourceAnswer>,
         deadline: Long,
     ): Asked {
         val span = observations.currentObservation
         val asked =
             open.groupBy { it.source }.mapValues { (_, itsRequests) ->
-                val first = threads.submit(Callable { askAndStore(itsRequests.first(), text, span, patiently = false) })
-                first to threads.submit(Callable { askRest(first.get(), itsRequests, text, span) })
+                val first = threads.submit(Callable { askAndStore(itsRequests.first(), text, caller, span, patiently = false) })
+                val rest =
+                    threads.submit(
+                        Callable {
+                            val isOpen = first.get().outcome == SourceOutcome.BUSY
+                            val left = if (isOpen) itsRequests else itsRequests.drop(1)
+                            left.map { askAndStore(it, text, caller, span, patiently = true) }
+                        },
+                    )
+                first to rest
             }
-        val answers = asked.mapValues { (_, it) -> it.first.getUntil(deadline, late = SourceAnswer(SourceOutcome.TOO_LATE)) }
+        val answers = asked.mapValues { (_, it) -> it.first.getUntil(deadline, late = TOO_LATE) }
         answers.forEach(::report)
-        val answered = anyRemembered || answers.values.any { it.outcome == SourceOutcome.ANSWERED }
-        return Asked(answered, asked.values.map { it.second }, deadline)
+        // A request that had no turn is tried again with the rest, so that is where its answer comes from.
+        val there = fromMemory + answers.values.filter { it.outcome != SourceOutcome.BUSY }
+        return Asked(there, asked.values.map { it.second }, deadline)
     }
-
-    private fun mayAsk(caller: SearchCaller) =
-        budget.take("session:${caller.session}", 1, PER_SESSION) && budget.take("address:${caller.address}", 1, PER_ADDRESS)
 
     private fun <T> Future<T>.getUntil(
         deadline: Long,
@@ -107,54 +146,32 @@ internal class MediaSources(
             late
         }
 
-    /** What the first request left open: the requests after it, and itself when it had no turn. */
-    private fun askRest(
-        first: SourceAnswer,
-        requests: List<SourceRequest>,
-        text: SearchText,
-        parent: Observation?,
-    ): Boolean {
-        val open = if (first.outcome == SourceOutcome.BUSY) requests else requests.drop(1)
-        return open.map { askAndStore(it, text, parent, patiently = true) }.any { it.outcome == SourceOutcome.ANSWERED }
-    }
-
     private fun askAndStore(
         request: SourceRequest,
         text: SearchText,
+        caller: SearchCaller,
         parent: Observation?,
         patiently: Boolean,
     ): SourceAnswer =
         try {
-            val answer = askInTime { ask(request, text, parent, patiently) }
-            if (answer.outcome == SourceOutcome.ANSWERED) store.save(request, answer.found)
-            answer
+            ask(request, text, caller, parent, patiently).also { answer -> answer.found?.let { store.save(request, it) } }
         } catch (
             // Whatever goes wrong with one source, the search goes on without it.
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
-            val causes = generateSequence<Throwable>(e) { it.cause }.take(MAX_CAUSES).toList()
-            val type = causes.first { it !is ExecutionException }.javaClass.name
+            val type = e.javaClass.name
             // Only the type and the SQL state, because the message of a failed insert has the values in it.
+            val causes = generateSequence<Throwable>(e) { it.cause }.take(MAX_CAUSES)
             val sqlState = causes.firstNotNullOfOrNull { (it as? SQLException)?.sqlState }
             log.error("The answer of {} is lost: {}, SQL state {}", request.source.name, type, sqlState)
             SourceAnswer(SourceOutcome.FAILED, failure = type.substringAfterLast('.'))
         }
 
-    /** Ends [ask] after [LONGEST_ANSWER]. It is only the request that is interrupted, never the storing of its answer. */
-    private fun askInTime(ask: () -> SourceAnswer): SourceAnswer {
-        val answer = threads.submit(ask)
-        return try {
-            answer.get(LONGEST_ANSWER.toNanos(), TimeUnit.NANOSECONDS)
-        } catch (_: TimeoutException) {
-            answer.cancel(true)
-            SourceAnswer(SourceOutcome.FAILED, failure = "took longer than $LONGEST_ANSWER")
-        }
-    }
-
     /** The span says which source and how it went, never what was searched for. */
     private fun ask(
         request: SourceRequest,
         text: SearchText,
+        caller: SearchCaller,
         parent: Observation?,
         patiently: Boolean,
     ): SourceAnswer {
@@ -162,11 +179,27 @@ internal class MediaSources(
         span.lowCardinalityKeyValue("catalog.source", request.source.name).start()
         var outcome = SourceOutcome.FAILED
         try {
-            val guard = request.source.guard
-            val search = { request.source.search(text, request.kinds) }
-            return (if (patiently) guard.askWhenFree(search) else guard.ask(search)).also { outcome = it.outcome }
+            val source = request.source
+            val refusal = { refusalOf(source, caller) }
+            val search = { inTime { source.search(text, request.kinds) } }
+            val answer = if (patiently) source.guard.askWhenFree(refusal, search) else source.guard.ask(refusal, search)
+            outcome = answer.outcome
+            return answer
         } finally {
             span.lowCardinalityKeyValue("catalog.outcome", outcome.name.lowercase()).stop()
+        }
+    }
+
+    /** Ends [search] after [LONGEST_ANSWER]. Neither the wait for a turn nor the storing of the answer counts. */
+    private fun inTime(search: () -> Found): Found {
+        val answer = threads.submit(search)
+        return try {
+            answer.get(LONGEST_ANSWER.toNanos(), TimeUnit.NANOSECONDS)
+        } catch (_: TimeoutException) {
+            answer.cancel(true)
+            throw SourceFailure("took longer than ${LONGEST_ANSWER.toSeconds()} s")
+        } catch (e: ExecutionException) {
+            throw e.cause as? Exception ?: e
         }
     }
 
@@ -184,6 +217,8 @@ internal class MediaSources(
         /** Searches a minute that may reach a source. Somebody who types makes several, and many people can share an address. */
         val PER_SESSION = RequestLimit(20, Duration.ofMinutes(1))
         private val PER_ADDRESS = RequestLimit(40, Duration.ofMinutes(1))
+        private val MINUTE = Duration.ofMinutes(1)
+        private val TOO_LATE = SourceAnswer(SourceOutcome.TOO_LATE)
         private val LONGEST_ANSWER = Duration.ofSeconds(8)
         private const val MAX_CAUSES = 16
         private val log: Logger = LoggerFactory.getLogger(MediaSources::class.java)

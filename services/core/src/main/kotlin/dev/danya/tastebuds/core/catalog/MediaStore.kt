@@ -3,7 +3,7 @@ package dev.danya.tastebuds.core.catalog
 import dev.danya.tastebuds.core.catalog.db.Tables.ANSWERED_SEARCH
 import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA
 import dev.danya.tastebuds.core.catalog.db.tables.Media
-import dev.danya.tastebuds.core.catalog.sources.FoundMedia
+import dev.danya.tastebuds.core.catalog.sources.Found
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -26,7 +26,8 @@ internal class MediaStore(
 
     /**
      * One page of the media that match [text]: every word has to start a word of a title, a creator or the year. Only the
-     * [MAX_CANDIDATES] best known matches count, so that a common word doesn't read and sort the whole table.
+     * [MAX_CANDIDATES] best known matches count, and those with exactly this title, so that a common word doesn't read and
+     * sort the whole table.
      */
     fun search(
         text: SearchText,
@@ -35,14 +36,24 @@ internal class MediaStore(
         size: Int,
     ): List<FoundRow> {
         val candidate = MEDIA.`as`("candidate")
-        val candidates =
+        val matches =
+            MEDIA.KIND
+                .`in`(kinds.map { it.name })
+                .and(DSL.and(text.normalized.split(' ').map(::hasWord)))
+        val best =
             database
                 .selectFrom(MEDIA)
-                .where(MEDIA.KIND.`in`(kinds.map { it.name }))
-                .and(DSL.and(text.normalized.split(' ').map(::hasWord)))
+                .where(matches)
                 .orderBy(MEDIA.POPULARITY.desc(), MEDIA.ID)
                 .limit(MAX_CANDIDATES)
-                .asTable(candidate)
+        val withThisTitle =
+            database
+                .selectFrom(MEDIA)
+                .where(matches)
+                .and(MEDIA.SEARCH_TITLE.eq(text.normalized))
+                .orderBy(MEDIA.POPULARITY.desc(), MEDIA.ID)
+                .limit(MAX_CANDIDATES)
+        val candidates = best.union(withThisTitle).asTable(candidate)
         val score = score(candidate, text.normalized)
         val matching =
             database
@@ -90,7 +101,10 @@ internal class MediaStore(
         return media.POPULARITY.plus(fit)
     }
 
-    /** Those of [requests] that their source has answered within the last day, for the same kinds or for more. */
+    /**
+     * Those of [requests] that their source has answered within the last day. An answer for more kinds counts too, unless
+     * the source had more than it sent.
+     */
     fun answered(requests: List<SourceRequest>): Set<SourceRequest> {
         val answered =
             database
@@ -100,10 +114,11 @@ internal class MediaStore(
                 .fetch()
         return requests
             .filter { request ->
+                val kinds = request.kinds.map { it.name }.toSet()
                 answered.any {
                     it.searchHash == request.hash &&
                         it.source == request.source.name &&
-                        it.kinds.toSet().containsAll(request.kinds.map(MediaKind::name))
+                        (it.kinds.toSet() == kinds || (!it.isCutOff && it.kinds.toSet().containsAll(kinds)))
                 }
             }.toSet()
     }
@@ -111,14 +126,14 @@ internal class MediaStore(
     /** Stores what a source [found] and that it has answered [request], both or neither. */
     fun save(
         request: SourceRequest,
-        found: List<FoundMedia>,
+        found: Found,
     ) = writer.withLock {
         // One writer at a time, so two searches that find the same work can't both add it. The lock in this process is there
         // because whoever waits for the one in the database holds a connection.
         database.transaction { transaction ->
             val database = transaction.dsl()
             database.fetch("select pg_advisory_xact_lock(?)", WRITER_LOCK)
-            if (found.isNotEmpty()) MediaWriter(database).write(found)
+            if (found.media.isNotEmpty()) MediaWriter(database).write(found.media)
             database
                 .insertInto(ANSWERED_SEARCH)
                 .set(ANSWERED_SEARCH.SEARCH_HASH, request.hash)
@@ -129,9 +144,11 @@ internal class MediaStore(
                         .map { it.name }
                         .sorted()
                         .toTypedArray(),
-                ).set(ANSWERED_SEARCH.ANSWERED_AT, DSL.currentOffsetDateTime())
+                ).set(ANSWERED_SEARCH.IS_CUT_OFF, found.isCutOff)
+                .set(ANSWERED_SEARCH.ANSWERED_AT, DSL.currentOffsetDateTime())
                 .onConflict(ANSWERED_SEARCH.SEARCH_HASH, ANSWERED_SEARCH.SOURCE, ANSWERED_SEARCH.KINDS)
                 .doUpdate()
+                .set(ANSWERED_SEARCH.IS_CUT_OFF, found.isCutOff)
                 .set(ANSWERED_SEARCH.ANSWERED_AT, DSL.currentOffsetDateTime())
                 .execute()
             database.deleteFrom(ANSWERED_SEARCH).where(ANSWERED_SEARCH.ANSWERED_AT.lt(aDayAgo())).execute()

@@ -31,15 +31,14 @@ internal class CatalogConfiguration {
         observations: ObservationRegistry,
     ): MediaSources {
         val addresses = properties.sources
-        val budget = RedisRequestBudget(redis)
         val sources =
             listOf(
-                Wikidata(client, addresses.wikidata, budget, properties.wikidataRequestsPerMinute),
-                AniList(client, addresses.aniList, budget),
-                OpenLibrary(client, addresses.openLibrary, budget),
-                MusicBrainz(client, addresses.musicBrainz, budget),
+                Wikidata(client, addresses.wikidata, properties.wikidataRequestsPerMinute),
+                AniList(client, addresses.aniList),
+                OpenLibrary(client, addresses.openLibrary),
+                MusicBrainz(client, addresses.musicBrainz),
             )
-        return MediaSources(sources, store, budget, properties.sourcesTimeout, observations)
+        return MediaSources(sources, store, RedisRequestBudget(redis), properties.sourcesTimeout, observations)
     }
 
     @Bean

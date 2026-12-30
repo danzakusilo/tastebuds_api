@@ -6,7 +6,8 @@ package dev.danya.tastebuds.core.catalog.db;
 
 import dev.danya.tastebuds.core.catalog.db.tables.AnsweredSearch;
 import dev.danya.tastebuds.core.catalog.db.tables.Media;
-import dev.danya.tastebuds.core.catalog.db.tables.MediaExternalId;
+import dev.danya.tastebuds.core.catalog.db.tables.MediaEntry;
+import dev.danya.tastebuds.core.catalog.db.tables.MediaMention;
 
 
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
@@ -16,5 +17,7 @@ public class Tables {
 
     public static final Media MEDIA = Media.MEDIA;
 
-    public static final MediaExternalId MEDIA_EXTERNAL_ID = MediaExternalId.MEDIA_EXTERNAL_ID;
+    public static final MediaEntry MEDIA_ENTRY = MediaEntry.MEDIA_ENTRY;
+
+    public static final MediaMention MEDIA_MENTION = MediaMention.MEDIA_MENTION;
 }

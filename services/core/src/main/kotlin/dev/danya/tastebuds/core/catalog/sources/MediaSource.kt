@@ -1,7 +1,9 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
+import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
+import tools.jackson.databind.JsonNode
 import kotlin.math.ln
 
 /** A public database of media that a search asks before it looks into our own. */
@@ -9,7 +11,13 @@ internal interface MediaSource {
     /** Used in stored rows and telemetry. Never change it. */
     val name: String
 
-    /** Keeps our use of the source within its limits. */
+    /** How many requests all instances together may send. */
+    val limit: RequestLimit
+
+    /** How many requests [search] sends at most. */
+    val requestsPerSearch: Int get() = 1
+
+    /** Keeps this instance from asking too much at once, and from asking when the source is in trouble. */
     val guard: SourceGuard
 
     /**
@@ -25,7 +33,16 @@ internal interface MediaSource {
     fun search(
         text: SearchText,
         kinds: Set<MediaKind>,
-    ): List<FoundMedia>
+    ): Found
+}
+
+/** What a source has for a search. */
+internal class Found(
+    val media: List<FoundMedia>,
+    /** True when it has more than we asked for, or may have. */
+    val isCutOff: Boolean,
+) {
+    constructor(answer: JsonNode, limit: Int, toMedia: (JsonNode) -> FoundMedia?) : this(answer.mapNotNull(toMedia), answer.size() >= limit)
 }
 
 /** One work, as a source describes it. */

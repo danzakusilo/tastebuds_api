@@ -6,9 +6,11 @@ package dev.danya.tastebuds.core.catalog.db;
 
 import dev.danya.tastebuds.core.catalog.db.tables.AnsweredSearch;
 import dev.danya.tastebuds.core.catalog.db.tables.Media;
-import dev.danya.tastebuds.core.catalog.db.tables.MediaExternalId;
+import dev.danya.tastebuds.core.catalog.db.tables.MediaEntry;
+import dev.danya.tastebuds.core.catalog.db.tables.MediaMention;
 import dev.danya.tastebuds.core.catalog.db.tables.records.AnsweredSearchRecord;
-import dev.danya.tastebuds.core.catalog.db.tables.records.MediaExternalIdRecord;
+import dev.danya.tastebuds.core.catalog.db.tables.records.MediaEntryRecord;
+import dev.danya.tastebuds.core.catalog.db.tables.records.MediaMentionRecord;
 import dev.danya.tastebuds.core.catalog.db.tables.records.MediaRecord;
 
 import org.jooq.ForeignKey;
@@ -28,11 +30,13 @@ public class Keys {
 
     public static final UniqueKey<AnsweredSearchRecord> ANSWERED_SEARCH_PKEY = Internal.createUniqueKey(AnsweredSearch.ANSWERED_SEARCH, DSL.name("answered_search_pkey"), new TableField[] { AnsweredSearch.ANSWERED_SEARCH.SEARCH_HASH, AnsweredSearch.ANSWERED_SEARCH.SOURCE, AnsweredSearch.ANSWERED_SEARCH.KINDS }, true);
     public static final UniqueKey<MediaRecord> MEDIA_PKEY = Internal.createUniqueKey(Media.MEDIA, DSL.name("media_pkey"), new TableField[] { Media.MEDIA.ID }, true);
-    public static final UniqueKey<MediaExternalIdRecord> MEDIA_EXTERNAL_ID_PKEY = Internal.createUniqueKey(MediaExternalId.MEDIA_EXTERNAL_ID, DSL.name("media_external_id_pkey"), new TableField[] { MediaExternalId.MEDIA_EXTERNAL_ID.SOURCE, MediaExternalId.MEDIA_EXTERNAL_ID.EXTERNAL_ID, MediaExternalId.MEDIA_EXTERNAL_ID.MEDIA_ID }, true);
+    public static final UniqueKey<MediaEntryRecord> MEDIA_ENTRY_PKEY = Internal.createUniqueKey(MediaEntry.MEDIA_ENTRY, DSL.name("media_entry_pkey"), new TableField[] { MediaEntry.MEDIA_ENTRY.SOURCE, MediaEntry.MEDIA_ENTRY.EXTERNAL_ID }, true);
+    public static final UniqueKey<MediaMentionRecord> MEDIA_MENTION_PKEY = Internal.createUniqueKey(MediaMention.MEDIA_MENTION, DSL.name("media_mention_pkey"), new TableField[] { MediaMention.MEDIA_MENTION.SOURCE, MediaMention.MEDIA_MENTION.EXTERNAL_ID, MediaMention.MEDIA_MENTION.MEDIA_ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
-    public static final ForeignKey<MediaExternalIdRecord, MediaRecord> MEDIA_EXTERNAL_ID__MEDIA_EXTERNAL_ID_MEDIA_ID_FKEY = Internal.createForeignKey(MediaExternalId.MEDIA_EXTERNAL_ID, DSL.name("media_external_id_media_id_fkey"), new TableField[] { MediaExternalId.MEDIA_EXTERNAL_ID.MEDIA_ID }, Keys.MEDIA_PKEY, new TableField[] { Media.MEDIA.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<MediaEntryRecord, MediaRecord> MEDIA_ENTRY__MEDIA_ENTRY_MEDIA_ID_FKEY = Internal.createForeignKey(MediaEntry.MEDIA_ENTRY, DSL.name("media_entry_media_id_fkey"), new TableField[] { MediaEntry.MEDIA_ENTRY.MEDIA_ID }, Keys.MEDIA_PKEY, new TableField[] { Media.MEDIA.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<MediaMentionRecord, MediaRecord> MEDIA_MENTION__MEDIA_MENTION_MEDIA_ID_FKEY = Internal.createForeignKey(MediaMention.MEDIA_MENTION, DSL.name("media_mention_media_id_fkey"), new TableField[] { MediaMention.MEDIA_MENTION.MEDIA_ID }, Keys.MEDIA_PKEY, new TableField[] { Media.MEDIA.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

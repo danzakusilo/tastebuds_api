@@ -1,21 +1,23 @@
 package dev.danya.tastebuds.core.catalog
 
 import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA
-import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA_EXTERNAL_ID
+import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA_ENTRY
+import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA_MENTION
+import dev.danya.tastebuds.core.catalog.db.tables.records.MediaEntryRecord
+import dev.danya.tastebuds.core.catalog.db.tables.records.MediaMentionRecord
 import dev.danya.tastebuds.core.catalog.db.tables.records.MediaRecord
 import dev.danya.tastebuds.core.catalog.sources.ExternalId
 import dev.danya.tastebuds.core.catalog.sources.ExternalIdType
 import dev.danya.tastebuds.core.catalog.sources.FoundMedia
 import org.jooq.DSLContext
-import org.jooq.Query
 import org.jooq.impl.DSL.row
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
 
 /**
- * Turns what sources found into rows. It joins a stored work only by the rules in [workFor], and then only fills what is
- * empty. Rows are never merged: anyone can edit Wikidata, and its item for "Dune" lists the id of "Dune Messiah".
+ * Turns what sources found into rows. Something new joins a stored work only by the rules in [workFor]. Works are never
+ * merged: anyone can edit Wikidata, and its item for "Dune" lists the id of "Dune Messiah".
  */
 internal class MediaWriter(
     private val database: DSLContext,
@@ -23,18 +25,20 @@ internal class MediaWriter(
     private class Work(
         val row: MediaRecord,
         val isNew: Boolean,
-        /** Ids that a source gave to this work itself. */
-        val ids: MutableSet<ExternalId> = mutableSetOf(),
-        /** Ids that another source says belong to it. */
+        /** What sources say about it, by the id that each of them gives it. */
+        val entries: MutableMap<ExternalId, MediaEntryRecord> = mutableMapOf(),
         val mentionedIds: MutableSet<ExternalId> = mutableSetOf(),
     ) {
-        fun sharesIdWith(media: FoundMedia) = (media.otherIds + media.id).any { it in ids || it in mentionedIds }
+        fun sharesIdWith(media: FoundMedia) = (media.otherIds + media.id).any { it in entries || it in mentionedIds }
 
-        /** Wikidata keeps different works apart, so its items don't share a row because of an id that both list. */
-        fun isOtherItemThan(media: FoundMedia) = media.id.type == ExternalIdType.WIKIDATA && ids.any { it.type == ExternalIdType.WIKIDATA }
+        /**
+         * A source keeps different works apart, so a work that has an entry of this source takes no other one because of an
+         * id. Otherwise an item that lists the ids and titles of many works would collect them all.
+         */
+        fun hasOtherEntryOf(source: ExternalIdType) = entries.keys.any { it.type == source }
 
         fun hasTitleOf(media: FoundMedia) =
-            storedForm(media.title) in row.titles() || media.otherTitles.any { storedForm(it) == row.searchTitle }
+            storedForm(media.title) in titles() || media.otherTitles.any { storedForm(it) == row.searchTitle }
 
         fun hasSameDetailsAs(media: FoundMedia) =
             row.kind == media.kind.name &&
@@ -42,22 +46,37 @@ internal class MediaWriter(
                 row.year == media.year &&
                 row.searchTitle == storedForm(media.title) &&
                 row.creators.map(::searchForm).any { creator -> media.creators.any { searchForm(it) == creator } }
+
+        fun titles(): List<String> = entries.values.flatMap { it.titles.toList() }
     }
 
     fun write(everythingFound: List<FoundMedia>) {
-        val found = everythingFound.filter { clean(it.title, LONGEST_TITLE).isNotEmpty() && (it.otherIds + it.id).none(::isNonsense) }
+        // The best known one goes first, so that it describes a work that a source has several times.
+        val found =
+            everythingFound
+                .filter { clean(it.title, LONGEST_TITLE).isNotEmpty() && (it.otherIds + it.id).none(::isNonsense) }
+                .sortedByDescending { it.popularity }
+                .distinctBy { it.id }
         val works = stored(found).toMutableList()
-        val newIds = mutableListOf<Query>()
-        // The best known entry goes first, so that it describes a work that a source has several times.
-        found.sortedByDescending { it.popularity }.forEach { media ->
-            val work = workFor(media, works) ?: newWork(media).also(works::add)
-            work.row.fillWith(media)
-            if (work.ids.add(media.id)) newIds += idOf(work, media.id, isMention = false)
-            (media.otherIds - work.ids).filter(work.mentionedIds::add).forEach { newIds += idOf(work, it, isMention = true) }
+        val mentions = mutableListOf<MediaMentionRecord>()
+        found.forEach { media ->
+            val work = workFor(media, works) ?: newWork().also(works::add)
+            val entry = work.entries.getOrPut(media.id) { newEntry(work, media.id) }
+            entry.titles = titlesOf(media)
+            entry.popularity = media.popularity
+            if (entry.describes) work.row.correctWith(media) else work.row.fillWith(media)
+            work.row.popularity = work.entries.values.maxOf { it.popularity }
+            work.row.updateSearch(work.titles())
+            media.otherIds.filter(work.mentionedIds::add).mapTo(mentions) { MediaMentionRecord(it.type.name, it.value, work.row.id) }
         }
+        val entries = works.flatMap { it.entries.values }
+        // A record that was read knows its original values. A new one has none.
+        val (newEntries, oldEntries) = entries.partition { it.original(MEDIA_ENTRY.MEDIA_ID) == null }
         database.batchInsert(works.filter { it.isNew }.map { it.row }).execute()
         database.batchUpdate(works.filter { !it.isNew && it.row.modified() }.map { it.row }).execute()
-        database.batch(newIds).execute()
+        database.batchInsert(newEntries).execute()
+        database.batchUpdate(oldEntries.filter { it.modified() }).execute()
+        database.batchInsert(mentions).execute()
     }
 
     /**
@@ -68,18 +87,26 @@ internal class MediaWriter(
         media: FoundMedia,
         works: List<Work>,
     ): Work? =
-        works.find { media.id in it.ids }
-            ?: works.filter { it.sharesIdWith(media) && !it.isOtherItemThan(media) && it.hasTitleOf(media) }.minByOrNull { it.row.id }
+        works.find { media.id in it.entries }
+            ?: works
+                .filter { it.sharesIdWith(media) && !it.hasOtherEntryOf(media.id.type) && it.hasTitleOf(media) }
+                .minByOrNull { it.row.id }
             ?: works.filter { it.hasSameDetailsAs(media) }.minByOrNull { it.row.id }
 
-    /** The works that something [found] could be, with all their ids. */
+    /** The works that something [found] could be, with all their entries and ids. */
     private fun stored(found: List<FoundMedia>): List<Work> {
-        val ids = found.flatMap { it.otherIds + it.id }.distinct()
+        val ids = found.flatMap { it.otherIds + it.id }.distinct().map { row(it.type.name, it.value) }
         val withSameId =
             database
-                .select(MEDIA_EXTERNAL_ID.MEDIA_ID)
-                .from(MEDIA_EXTERNAL_ID)
-                .where(row(MEDIA_EXTERNAL_ID.SOURCE, MEDIA_EXTERNAL_ID.EXTERNAL_ID).`in`(ids.map { row(it.type.name, it.value) }))
+                .select(MEDIA_ENTRY.MEDIA_ID)
+                .from(MEDIA_ENTRY)
+                .where(row(MEDIA_ENTRY.SOURCE, MEDIA_ENTRY.EXTERNAL_ID).`in`(ids))
+                .union(
+                    database
+                        .select(MEDIA_MENTION.MEDIA_ID)
+                        .from(MEDIA_MENTION)
+                        .where(row(MEDIA_MENTION.SOURCE, MEDIA_MENTION.EXTERNAL_ID).`in`(ids)),
+                )
         val details = found.filter { it.year != null }.map { row(storedForm(it.title), it.kind.name, it.year) }
         val works =
             database
@@ -88,59 +115,76 @@ internal class MediaWriter(
                 .or(row(MEDIA.SEARCH_TITLE, MEDIA.KIND, MEDIA.YEAR).`in`(details))
                 .fetch { Work(it, isNew = false) }
         val worksById = works.associateBy { it.row.id }
-        database.selectFrom(MEDIA_EXTERNAL_ID).where(MEDIA_EXTERNAL_ID.MEDIA_ID.`in`(worksById.keys)).forEach {
-            val work = worksById.getValue(it.mediaId)
-            (if (it.isMention) work.mentionedIds else work.ids) += ExternalId(ExternalIdType.valueOf(it.source), it.externalId)
+        database.selectFrom(MEDIA_ENTRY).where(MEDIA_ENTRY.MEDIA_ID.`in`(worksById.keys)).forEach {
+            worksById.getValue(it.mediaId).entries[ExternalId(ExternalIdType.valueOf(it.source), it.externalId)] = it
+        }
+        database.selectFrom(MEDIA_MENTION).where(MEDIA_MENTION.MEDIA_ID.`in`(worksById.keys)).forEach {
+            worksById.getValue(it.mediaId).mentionedIds += ExternalId(ExternalIdType.valueOf(it.source), it.externalId)
         }
         return works
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    private fun newWork(media: FoundMedia): Work {
+    private fun newWork(): Work {
         val row = database.newRecord(MEDIA)
         row.id = Uuid.generateV7().toJavaUuid()
-        row.kind = media.kind.name
-        row.title = clean(media.title, LONGEST_TITLE)
-        row.searchTitle = storedForm(media.title)
         row.creators = emptyArray()
         row.tags = emptyArray()
-        row.popularity = 0
         return Work(row, isNew = true)
     }
 
-    private fun idOf(
+    /** The first entry of a work describes it. */
+    private fun newEntry(
         work: Work,
         id: ExternalId,
-        isMention: Boolean,
-    ): Query =
-        database
-            .insertInto(MEDIA_EXTERNAL_ID)
-            .set(MEDIA_EXTERNAL_ID.SOURCE, id.type.name)
-            .set(MEDIA_EXTERNAL_ID.EXTERNAL_ID, id.value)
-            .set(MEDIA_EXTERNAL_ID.MEDIA_ID, work.row.id)
-            .set(MEDIA_EXTERNAL_ID.IS_MENTION, isMention)
-            // The source itself can give an id that was only mentioned before.
-            .onConflict(MEDIA_EXTERNAL_ID.SOURCE, MEDIA_EXTERNAL_ID.EXTERNAL_ID, MEDIA_EXTERNAL_ID.MEDIA_ID)
-            .doUpdate()
-            .set(MEDIA_EXTERNAL_ID.IS_MENTION, isMention)
+    ): MediaEntryRecord {
+        val entry = database.newRecord(MEDIA_ENTRY)
+        entry.source = id.type.name
+        entry.externalId = id.value
+        entry.mediaId = work.row.id
+        entry.describes = work.entries.isEmpty()
+        return entry
+    }
 }
 
-/** Takes from [media] what is missing here, and all its titles for the search. The shown title, kind and creators stay. */
+/** Takes over what the entry says that describes this work. What it leaves out stays, and so does the kind. */
+private fun MediaRecord.correctWith(media: FoundMedia) {
+    kind = kind ?: media.kind.name
+    title = clean(media.title, LONGEST_TITLE)
+    searchTitle = storedForm(media.title)
+    year = media.year ?: year
+    description = descriptionOf(media) ?: description
+    coverUrl = coverOf(media) ?: coverUrl
+    creators = names(media.creators, MAX_CREATORS).ifEmpty { creators }
+    tags = names(media.tags, MAX_TAGS).ifEmpty { tags }
+}
+
+/** Takes only what is missing. */
 private fun MediaRecord.fillWith(media: FoundMedia) {
     year = year ?: media.year
-    description = description ?: media.description?.let { clean(it, LONGEST_DESCRIPTION) }
-    coverUrl = coverUrl ?: media.coverUrl?.takeIf(HTTPS_ADDRESS::matches)
-    if (creators.isEmpty()) creators = names(media.creators, MAX_CREATORS)
-    if (tags.isEmpty()) tags = names(media.tags, MAX_TAGS)
-    popularity = maxOf(popularity, media.popularity)
-    val titles =
-        (listOf(searchTitle) + titles() + storedForm(media.title) + media.otherTitles.map(::storedForm))
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .take(MAX_TITLES)
-    searchTitles = titles.joinToString(" | ", "| ", " |")
+    description = description ?: descriptionOf(media)
+    coverUrl = coverUrl ?: coverOf(media)
+    creators = creators.ifEmpty { names(media.creators, MAX_CREATORS) }
+    tags = tags.ifEmpty { names(media.tags, MAX_TAGS) }
+}
+
+private fun MediaRecord.updateSearch(titles: List<String>) {
+    val all = (listOf(searchTitle) + titles).filter { it.isNotEmpty() }.distinct().take(MAX_TITLES)
+    searchTitles = all.joinToString(" | ", "| ", " |")
     searchText = (listOf(searchTitles) + creators.map(::searchForm) + listOfNotNull(year?.toString())).joinToString(" ", postfix = " ")
 }
+
+private fun titlesOf(media: FoundMedia): Array<String> =
+    (listOf(media.title) + media.otherTitles)
+        .map(::storedForm)
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .take(MAX_TITLES)
+        .toTypedArray()
+
+private fun descriptionOf(media: FoundMedia) = media.description?.let { clean(it, LONGEST_DESCRIPTION) }?.ifEmpty { null }
+
+private fun coverOf(media: FoundMedia) = media.coverUrl?.takeIf(HTTPS_ADDRESS::matches)
 
 private fun names(
     names: List<String>,
@@ -152,8 +196,6 @@ private fun names(
         .distinct()
         .take(most)
         .toTypedArray()
-
-private fun MediaRecord.titles(): List<String> = searchTitles?.split('|')?.map { it.trim() }.orEmpty()
 
 private fun storedForm(title: String) = searchForm(clean(title, LONGEST_TITLE)).take(LONGEST_TITLE).trim()
 
