@@ -30,10 +30,11 @@ Highlights already in place:
   words appear in no log, wide event, span or stored row; the memory of answered searches keeps a SHA-256 hash (short
   words could still be guessed from it). Answers are capped at 2 MB (Wikidata 6 MB) and treated as untrusted:
   redirects are not followed, texts are cut to size and lose invisible characters, cover addresses must be HTTPS, and only
-  the source that described a work can correct it, and nobody can merge two works. A session may send 20 searches a minute on
+  the source that described a work can correct it, no source can change what the starter catalogue says about its works, and
+  nobody can merge two works. A session may send 20 searches a minute on
   to the sources and an address 40, at most 1,000 a day, and each source has a limit for the whole deployment, of which one address gets
-  at most half. All of this is counted in Redis;
-  without Redis no source is asked
+  half, rounded up to whole searches (6 of 10 requests a minute for Wikidata, because a search needs 3). All of this is counted in
+  Redis, which also keeps the hash of a running search for up to 40 seconds; without Redis no source is asked
 - Takes (`/v1/me/takes/{mediaId}`, anonymous sessions only) are private to the session that saved them. The owner comes only
   from the token, and a take of another session gets the same 404 as one that doesn't exist. What people write appears in no
   log, wide event, span or error answer. The worker deletes takes when their session has ended. So that nobody can fill

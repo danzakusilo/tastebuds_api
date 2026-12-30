@@ -62,11 +62,11 @@ internal class MediaSearch(
         asked.waitForFirst()
         return lookAgain(asked).takeIf { it.found.isNotEmpty() } ?: run {
             val answers = asked.waitForAll()
-            lookAgain(asked).also { if (it.found.isEmpty()) checkNothingExists(answers) }
+            lookAgain(asked).also { if (it.found.isEmpty() && !it.moreExpected) checkNothingExists(answers) }
         }
     }
 
-    /** "Nothing found" is only true when every source has said so. */
+    /** When nobody is being asked any more, "nothing found" is only true when every source has said so. */
     private fun checkNothingExists(answers: List<SourceAnswer>) {
         val isForTheDay = answers.any { it.outcome == SourceOutcome.OVER_DAILY_LIMIT }
         answers.mapNotNull { it.retryAfter }.maxOrNull()?.let { throw TooManySearches(it, isForTheDay) }

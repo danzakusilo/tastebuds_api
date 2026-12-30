@@ -269,6 +269,19 @@ class MediaSearchIntegrationTest(
     }
 
     @Test
+    fun `nothing found yet is an empty page as long as a source is late, and the next look finds it`() {
+        val answer = Answer("""{"docs": [{"key": "/works/OL1W", "title": "Unhurried"}]}""", delay = Duration.ofMillis(3_000))
+        fake.answer("openlibrary") { answer }
+        fake.answer("wikidata") { Answer("", status = 500) }
+
+        val tooEarly = search("q" to "unhurried", "kind" to "BOOK")
+        val later = search("q" to "unhurried", "kind" to "BOOK")
+
+        assertEquals(Triple(200, emptyList<String>(), true), Triple(tooEarly.status, tooEarly.titles, tooEarly.moreExpected))
+        assertEquals(listOf("Unhurried") to false, later.titles to later.moreExpected)
+    }
+
+    @Test
     fun `when no source answers and nothing is stored the search says so, and the next one asks again`() {
         fake.answer("anilist") { Answer("", status = 500) }
         fake.answer("wikidata") { Answer("", status = 500) }
@@ -353,9 +366,10 @@ class MediaSearchIntegrationTest(
         assertEquals(List(5) { 200 }, List(5) { ask("10.0.0.2", it) })
         fake.received.clear()
 
-        assertEquals(503, ask("10.0.0.3", 1))
-
+        assertEquals(200, ask("10.0.0.3", 1), "it still waits for its turn")
         assertEquals("busy", wideEvents(output).last { it.has("catalog") }.at("/catalog/source/wikidata").asString())
+        spans.waitUntilQuiet()
+        assertEquals(503, ask("10.0.0.3", 1))
         assertEquals(emptyList(), fake.received)
     }
 

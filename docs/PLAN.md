@@ -175,7 +175,7 @@ copies it into OpenAPI.
 
 | Area | Calls | Spec |
 |---|---|---|
-| Media search | `GET /v1/media/search` returns `{items, nextCursor, moreExpected}`: one page of `MediaSummary` (id, kind, title, year, creators, optional cover), best match first; nothing found is a 200 with empty `items`. `moreExpected` is true on the first page while a source is still being asked: the same search finds more a few seconds later, and doesn't count as a new one | F01 §6 |
+| Media search | `GET /v1/media/search` returns `{items, nextCursor, moreExpected}`: one page of `MediaSummary` (id, kind, title, year, creators, optional cover), best match first; nothing found is a 200 with empty `items`. `moreExpected` is true on the first page while a source is still being asked, also when `items` is empty: the same search finds more a few seconds later, and doesn't count as a new one | F01 §6 |
 | Takes | `PUT /v1/me/takes/{mediaId}` `{rating?, text?, spoiler?, loggedOn?}` (D18): without `spoiler` the take counts as free of spoilers, without `loggedOn` its date is unknown; `GET` to prefill; `DELETE` | F01 §6, F07 §4 |
 | Quick match | `POST /v1/matches/quick` `{mediaIds}` (1 to 3; only the session's takes on these media count) and `GET /v1/matches/{id}` return a `QuickMatch`: `status` QUICK → REFINING → REFINED or SKIPPED, `fallback`, `picks[]` with tier, explanation, vibe tags and supporter count; the client polls while REFINING (SSE later, D8) | F01 §6 |
 | Me | `GET /v1/me` (summary incl. take count), `PUT /v1/me/visibility` `{PUBLIC \| ANONYMOUS}`, `PUT /v1/me/preferences` | F04 §3.3, F08 §2, F03 §5 |

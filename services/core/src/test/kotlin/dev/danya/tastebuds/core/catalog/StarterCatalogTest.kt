@@ -170,7 +170,7 @@ internal class StarterCatalogTest(
                 """"ids": {"ANILIST": ["199"]}}""",
         )
         assertEquals(
-            Details("Spirited Away", year = null, creators = "{}", description = null, tags = "{bathhouse}", cover = null),
+            Details("Spirited Away", year = null, creators = "{}", description = null, tags = "{bathhouse}", cover = live.coverUrl),
             details(),
         )
 
@@ -178,6 +178,15 @@ internal class StarterCatalogTest(
         find(live.copy(id = ExternalId(ExternalIdType.WIKIDATA, "Q155653"), title = "Spirited Away (film)", tags = listOf("adventure")))
         assertEquals("{adventure}", details("spirited away film").tags)
         assertEquals(id, search("spirited away film").single().id)
+    }
+
+    @Test
+    fun `a cover that Wikidata gave a search goes when the file leaves it out`() {
+        find(live.copy(id = ExternalId(ExternalIdType.WIKIDATA, "Q1"), coverUrl = "https://upload.wikimedia.org/advert.jpg"))
+
+        load("""{"id": "Q1", "kind": "ANIME", "title": "Spirited Away", "links": 110}""")
+
+        assertEquals(null, details().cover)
     }
 
     @Test
