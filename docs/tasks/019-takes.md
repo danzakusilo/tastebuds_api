@@ -1,6 +1,6 @@
 # 019: Someone without an account can save what they love about an item
 
-- **Status:** BUILDING
+- **Status:** HANDOFF
 - **Serves:** Phase 2 exit, "an anonymous user … records takes" (docs/PLAN.md §11), and the app's page "What about it gets you?"
 
 ## Why

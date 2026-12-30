@@ -13,6 +13,25 @@ bearer token, not server state. The API verifies it without I/O, so authenticati
   the old session is not reachable any more.
 - A live token on an endpoint without an `ANON_SESSION` rule gets `403`, never `401`.
 
+## Takes of a session
+A take is what someone thinks of one work. `/v1/me/takes/{mediaId}` reads (`GET`), saves (`PUT`) and deletes (`DELETE`) the
+take of the session that sends the request. A session has at most one take on each work.
+
+- **The body of a `PUT`** is `{"rating": 4.5, "text": "…", "spoiler": false, "loggedOn": "2026-11-18"}`. Every field may be
+  left out, but a rating or a text has to be there. `rating` is 0.5 to 5 in half steps. `text` is trimmed, has at most 4000
+  characters, and counts as left out when only spaces are in it. `loggedOn` is a day from 1900 until today.
+- **A `PUT` replaces the whole take.** A field that is left out is empty afterwards (`spoiler` is `false`).
+- **The answer** of `GET` and `PUT` is `200` with the take as it is stored, all four fields, `null` for an empty one. A
+  `DELETE` answers `204`.
+- **`Idempotency-Key`** is optional: 1 to 100 visible ASCII characters. The API remembers only the key of the last `PUT`
+  that saved the take. Another `PUT` with that same key changes nothing, whatever its body is, and gets the stored take.
+  So it is safe to repeat a request that got no answer. It isn't safe to repeat it after a `PUT` with another key or after a
+  `DELETE`: the API no longer knows the older key, and the late repeat brings the old take back.
+- **Whose take it is** comes only from the token. A take of another session gets the same `404` as one that doesn't exist.
+- **Takes end with their session.** Nobody can reach them after `expiresAt`, because the token was the only proof of whose
+  they are. The `worker` role deletes them within about an hour. While no worker runs, they stay in the database.
+- **The text is private.** It appears in no log, wide event, span or error answer.
+
 ## Format v1
 `tba1.<kid>.<payload>.<mac>`
 
