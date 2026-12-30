@@ -27,17 +27,25 @@ internal class Candidate(
     val common: List<Wording> =
         vibe.feel?.let { feel -> favourites.feels.maxByOrNull(feel::closenessTo)?.let { shared(it, feel) } }.orEmpty()
 
-    /** One favourite is enough, because favourites can be very different. And we have to be able to say what the two share. */
-    val isClose = closeness.any { it >= CLOSE } && common.isNotEmpty()
+    /** The places of the favourites in [Favourites.feels] that this work is close to. We have to be able to say what they share. */
+    val closeTo: List<Int> = if (common.isEmpty()) emptyList() else closeness.indices.filter { closeness[it] >= CLOSE }
 
-    /** Near one of the favourites is good, and near all of them is better. */
-    private val fit: Double = if (closeness.isEmpty()) 0.0 else (closeness.max() + closeness.average()) / 2
+    /** One favourite is enough, because favourites can be very different. */
+    val isClose = closeTo.isNotEmpty()
+
+    private val strength = loved?.strength ?: 0.0
+
+    /** How good a pick this is for somebody who loves only this one [favourite]. */
+    fun scoreFor(favourite: Int): Double = score(closeness[favourite])
+
+    /** How good a pick this is for the favourite that it is closest to. */
+    val score: Double = score(closeness.maxOrNull() ?: 0.0)
 
     /**
-     * Decides the order within a tier. Many people count more than a feel that was computed from a few words, and a few people
-     * less. Being well known only decides between works that are about equally good otherwise.
+     * Many people count more than a feel that was computed from a few words, and a few people less. Being well known only decides
+     * between works that are about equally good otherwise.
      */
-    val score: Double = (loved?.strength ?: 0.0) + fit.coerceAtLeast(0.0) * FEEL + vibe.popularity * FAME
+    private fun score(closeness: Double) = strength + closeness.coerceAtLeast(0.0) * FEEL + vibe.popularity * FAME
 
     /** Null for a work that has nobody behind it and doesn't feel close either. */
     val tier: Tier? =

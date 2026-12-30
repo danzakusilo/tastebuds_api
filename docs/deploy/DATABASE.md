@@ -75,6 +75,21 @@ a new module needs an entry in `JooqClasses.kt`.
 During a rolling deploy the previous release keeps serving against the new schema. Every migration must be backward
 compatible with the release before it: expand, deploy, then contract in a later release.
 
+## Going back to an older release
+
+The worker stores with every work how it feels, and which version of the word table computed that. It never replaces what a
+higher version has computed. So after going back to a release with a lower version, matches find nothing by feel. The worker says
+nothing about this, because it sees nothing to do.
+
+1. Wait until the last worker of the newer release has stopped. Until then it would compute everything with its own table again.
+2. Run this in the application database as `migrator` or as the runtime login role:
+   ```sql
+   UPDATE core.media_vibe SET version = 0;
+   ```
+3. The worker computes all works again, 100,000 in less than a minute. `compute_vibes` is the event to look for.
+
+It isn't needed when both releases have the same first line in `vibes/words.txt`, nor when going forward again.
+
 ## Default privileges
 
 V2 grants `app_rw` access to the tables and sequences that exist, and runs `ALTER DEFAULT PRIVILEGES` for later ones.

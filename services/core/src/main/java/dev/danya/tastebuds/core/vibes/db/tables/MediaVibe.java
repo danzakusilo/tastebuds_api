@@ -51,6 +51,8 @@ public class MediaVibe extends TableImpl<MediaVibeRecord> {
 
     public final TableField<MediaVibeRecord, Integer> VERSION = createField(DSL.name("version"), SQLDataType.INTEGER.nullable(false), this, "");
 
+    public final TableField<MediaVibeRecord, String> CHECKSUM = createField(DSL.name("checksum"), SQLDataType.CLOB.nullable(false).defaultValue(DSL.field(DSL.raw("''::text"), SQLDataType.CLOB)), this, "");
+
     public final TableField<MediaVibeRecord, Float[]> FEEL = createField(DSL.name("feel"), SQLDataType.REAL.array(), this, "");
 
     public final TableField<MediaVibeRecord, String> KIND = createField(DSL.name("kind"), SQLDataType.CLOB.nullable(false), this, "");

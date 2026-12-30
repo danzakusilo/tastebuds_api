@@ -6,14 +6,23 @@ import dev.danya.tastebuds.core.catalog.searchForm
 import java.security.MessageDigest
 import java.util.HexFormat
 
+/** Which word table has computed something. Only what has the same version can be compared. */
+data class TableVersion(
+    /** A higher number replaces what a lower one has computed. Raise it in the table, also when [WordTable.feelOf] changes. */
+    val number: Int,
+    /** Two tables can get the same number, for example when a change is taken back and another one follows. */
+    val checksum: String,
+) {
+    override fun toString() = "$number-$checksum"
+}
+
 /**
  * Computes how a work feels from the words that describe it: its genres and topics, and its description if that is as short as
  * the ones in Wikidata ("2016 film by Barry Jenkins"). `vibes/words.txt` says what each word means on the axes.
  */
 internal class WordTable(
     table: String,
-    /** A higher number replaces what a lower one has computed. Raise it in the table, also when [feelOf] computes differently. */
-    val version: Int,
+    val version: TableVersion,
 ) {
     private class Meaning(
         val values: Map<VibeAxis, Double>,
@@ -180,12 +189,12 @@ internal class WordTable(
         fun load(): WordTable {
             val (firstLine, table) = checkNotNull(WordTable::class.java.getResource("/vibes/words.txt")).readText().split('\n', limit = 2)
             val match = checkNotNull(VERSION.matchEntire(firstLine)) { "words.txt has to begin with its version" }
-            val (version, checksum) = match.destructured
+            val (number, checksum) = match.destructured
             val hash = MessageDigest.getInstance("SHA-256").digest(table.toByteArray())
             val expected = HexFormat.of().formatHex(hash, 0, checksum.length / 2)
             // Without a higher number the worker would leave everything as the old table computed it.
             check(checksum == expected) { "words.txt has changed: raise the number in its first line, and write $expected behind it" }
-            return WordTable(table, version.toInt())
+            return WordTable(table, TableVersion(number.toInt(), checksum))
         }
     }
 }
