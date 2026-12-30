@@ -9,8 +9,8 @@ scripts/k8s/up.sh           # the local cluster, see docs/deploy/LOCAL_CLUSTER.m
 scripts/security/scan.sh    # about two minutes; the first time it downloads ZAP
 ```
 
-Afterwards the scan puts the normal settings back and removes what it has put in: two works, and the takes and matches of its own
-session. Your own data in the local cluster stays. This takes about half a minute, and also happens when you stop the scan with
+Afterwards the scan puts the normal settings back and removes what it has put in: two works, the takes and matches of its own
+session, and what the made-up language model was asked about them. Your own data in the local cluster stays. This takes about half a minute, and also happens when you stop the scan with
 Ctrl+C or close the terminal. After a `kill -9`, run `scripts/k8s/up.sh`, which restores the cluster. The next scan removes the data.
 
 The workflow `scan` does the same on GitHub: every night when main has changed since the last good scan, by hand, and on pull
