@@ -2,10 +2,12 @@ package dev.danya.tastebuds.core.catalog
 
 import dev.danya.tastebuds.core.catalog.db.Tables.COVER_LOOKUP
 import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA
+import dev.danya.tastebuds.core.catalog.db.tables.Media
 import dev.danya.tastebuds.core.catalog.sources.CoverId
 import dev.danya.tastebuds.core.catalog.sources.CoverService
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.Field
 import org.jooq.impl.DSL
 import org.jooq.impl.DSL.any
 import org.jooq.impl.DSL.currentOffsetDateTime
@@ -75,7 +77,7 @@ internal class CoverStore(
                         .where(MEDIA.ID.eq(id)),
                     database
                         .update(COVER_LOOKUP)
-                        .set(COVER_LOOKUP.DUE_AT, inFuture(if (address == null) UNTIL_NEXT_TRY else UNTIL_RENEWAL))
+                        .set(COVER_LOOKUP.DUE_AT, inFuture(if (address == null) UNTIL_NEXT_TRY else service.renewAfter))
                         .set(COVER_LOOKUP.RECEIVED_AT, receivedAt)
                         .where(COVER_LOOKUP.MEDIA_ID.eq(id)),
                 )
@@ -129,7 +131,7 @@ internal class CoverStore(
         COVER_LOOKUP.RECEIVED_AT.isNotNull.and(
             COVER_LOOKUP.SERVICE
                 .notIn(inUse.map { it.name })
-                .or(COVER_LOOKUP.RECEIVED_AT.lt(currentOffsetDateTime().minus(DayToSecond.valueOf(LONGEST_USE)))),
+                .or(isFresh().not()),
         )
 
     /** One writer at a time, as in [MediaStore.save], because a search can change the same works. */
@@ -140,9 +142,24 @@ internal class CoverStore(
         }
 
     private companion object {
-        /** The terms of TMDB allow 6 months. That is 181 days at least, and we start to renew a month before. */
-        val UNTIL_RENEWAL: Duration = Duration.ofDays(150)
-        val LONGEST_USE: Duration = Duration.ofDays(180)
         val UNTIL_NEXT_TRY: Duration = Duration.ofDays(30)
     }
 }
+
+/**
+ * The address of the cover, or null when it came from TMDB or IGDB so long ago that we may not use it any more. The worker deletes
+ * such a picture, but it can be switched off.
+ */
+internal fun usableCover(media: Media): Field<String> {
+    val isFree = media.COVER_SOURCE.isNull.or(media.COVER_SOURCE.notIn(CoverService.entries.map { it.name }))
+    val lookup = DSL.selectOne().from(COVER_LOOKUP).where(COVER_LOOKUP.MEDIA_ID.eq(media.ID))
+    return DSL.`when`(isFree.or(DSL.exists(lookup.and(isFresh()))), media.COVER_URL).`as`("usable_cover")
+}
+
+private fun isFresh(): Condition =
+    DSL.or(
+        CoverService.entries.map {
+            val oldest = currentOffsetDateTime().minus(DayToSecond.valueOf(it.longestUse))
+            COVER_LOOKUP.SERVICE.eq(it.name).and(COVER_LOOKUP.RECEIVED_AT.gt(oldest))
+        },
+    )

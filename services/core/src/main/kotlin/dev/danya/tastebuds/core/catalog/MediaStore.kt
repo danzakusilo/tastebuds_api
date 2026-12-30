@@ -58,6 +58,7 @@ internal class MediaStore(
         val candidates = best.union(withThisTitle).asTable(candidate)
         val score = score(candidate, text.normalized)
         val isWellKnownTitle = DSL.field(hasTitle(candidate, text.normalized).and(isWellKnown(candidate)))
+        val cover = usableCover(candidate)
         val matching =
             database
                 .select(
@@ -66,7 +67,7 @@ internal class MediaStore(
                     candidate.TITLE,
                     candidate.YEAR,
                     candidate.CREATORS,
-                    candidate.COVER_URL,
+                    cover,
                     score,
                     isWellKnownTitle,
                 ).from(candidates)
@@ -80,7 +81,7 @@ internal class MediaStore(
                     title = row[candidate.TITLE],
                     year = row[candidate.YEAR],
                     creators = row[candidate.CREATORS].toList(),
-                    coverUrl = row[candidate.COVER_URL],
+                    coverUrl = row[cover],
                 ),
                 SearchPosition(row[score], row[candidate.ID]),
                 row[isWellKnownTitle],

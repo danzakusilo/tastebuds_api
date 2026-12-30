@@ -31,7 +31,7 @@ internal class Igdb(
 
     override fun covers(ids: List<String>): Map<String, String> {
         val slugs = ids.joinToString(",") { "\"$it\"" }
-        val query = "fields slug,cover.image_id; where slug = ($slugs); limit $idsPerRequest;"
+        val query = "fields slug,cover.image_id,themes.slug; where slug = ($slugs); limit $idsPerRequest;"
         val games =
             try {
                 client.postText(
@@ -49,6 +49,8 @@ internal class Igdb(
             }
         if (!games.isArray) throw SourceFailure("sent no list of games")
         return games
+            // Anyone can change the id in Wikidata to that of an erotic game.
+            .filter { game -> game.path("themes").none { it.text("slug") == "erotic" } }
             .mapNotNull { game ->
                 val image = game.path("cover").text("image_id")?.takeIf(IMAGE::matches)
                 val slug = game.text("slug")

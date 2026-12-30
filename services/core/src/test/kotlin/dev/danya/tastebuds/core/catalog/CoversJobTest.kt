@@ -56,6 +56,7 @@ internal class CoversJobTest(
     @Autowired private val job: CoversJob,
     @Autowired private val store: CoverStore,
     @Autowired private val turns: CoverTurns,
+    @Autowired private val catalog: MediaCatalog,
     @Autowired private val jobs: WorkerJobs,
     @Autowired private val client: SourceClient,
     @Autowired private val schedule: ScheduledTaskHolder,
@@ -115,9 +116,7 @@ internal class CoversJobTest(
         val byId = files.toMap()
         fake.answer("tmdb") { request ->
             val file = byId[request.substringAfter("/3/").substringBefore("?")]
-            if (file ==
-                null
-            ) {
+            if (file == null) {
                 Answer("""{"status_code": 34}""", status = 404)
             } else {
                 Answer("""{"adult": false, "poster_path": "/$file.jpg"}""")
@@ -170,12 +169,17 @@ internal class CoversJobTest(
                 """"cover": "https://upload.wikimedia.org/r.jpg"}""",
             """{"id": "Q3", "kind": "GAME", "title": "Celeste", "links": 9, "igdb": "celeste"}""",
             """{"id": "Q4", "kind": "GAME", "title": "Unknown", "links": 9, "igdb": "nobody-knows"}""",
+            """{"id": "Q5", "kind": "GAME", "title": "Vandalised", "links": 9, "igdb": "strip"}""",
         )
         find("Dark", tmdb("tv/70523"), kind = MediaKind.TV)
         posters("movie/603" to "matrix", "movie/548" to "rashomon", "tv/70523" to "dark")
         fake.answer(
             "igdb",
-            """[{"id": 1, "slug": "celeste", "cover": {"id": 2, "image_id": "co3byy"}}, {"id": 3, "slug": "nobody-knows"}]""",
+            """
+            [{"id": 1, "slug": "celeste", "cover": {"id": 2, "image_id": "co3byy"}, "themes": [{"id": 1, "slug": "action"}]},
+             {"id": 3, "slug": "nobody-knows"},
+             {"id": 4, "slug": "strip", "cover": {"id": 5, "image_id": "co1"}, "themes": [{"id": 1, "slug": "action"}, {"id": 2, "slug": "erotic"}]}]
+            """,
         )
 
         job.fetchCovers()
@@ -186,10 +190,11 @@ internal class CoversJobTest(
                 "Rashomon" to "https://upload.wikimedia.org/r.jpg",
                 "Celeste" to "https://images.igdb.com/igdb/image/upload/t_cover_big/co3byy.jpg",
                 "Unknown" to null,
+                "Vandalised" to null,
                 "Dark" to poster("dark"),
             )
         assertEquals(expected, covers())
-        val query = """fields slug,cover.image_id; where slug = ("celeste","nobody-knows"); limit 500;"""
+        val query = """fields slug,cover.image_id,themes.slug; where slug = ("celeste","nobody-knows","strip"); limit 500;"""
         val sent =
             setOf(
                 "/oauth2/token?\nclient_id=igdb-id&client_secret=igdb-key&grant_type=client_credentials" to null,
@@ -200,7 +205,9 @@ internal class CoversJobTest(
         assertEquals(sent, fake.received.map { it.text to it.authorization }.toSet())
         val event = mapOf("work.kind" to "job", "job.name" to "fetch_covers", "app.role" to "worker", "outcome" to "success")
         assertEquals(
-            listOf("igdb", "tmdb").map { event + mapOf("catalog.covers.answered" to 2L, "catalog.source.$it" to "answered") },
+            listOf("igdb" to 3L, "tmdb" to 2L).map { (name, works) ->
+                event + mapOf("catalog.covers.answered" to works, "catalog.source.$name" to "answered")
+            },
             events.map { it.snapshot() - WideEvent.DURATION_MS },
         )
 
@@ -239,6 +246,118 @@ internal class CoversJobTest(
         pass("1 minute")
         job.fetchCovers()
         assertEquals(mapOf<String, String?>("Dune" to poster("right")), covers())
+    }
+
+    @Test
+    fun `when somebody corrects or removes a wrong id in Wikidata, its picture goes with the next search`() {
+        posters("movie/1" to "wrong", "movie/2" to "right")
+        find("Dune", tmdb("movie/1"))
+        job.fetchCovers()
+
+        // Another source that knows the same film says nothing about ids.
+        val live = FoundMedia(ExternalId(ExternalIdType.ANILIST, "1"), MediaKind.FILM, "Dune", 2000, listOf("Somebody"), 50)
+        MediaWriter(database).write(listOf(live.copy(otherIds = setOf(ExternalId(ExternalIdType.WIKIDATA, "Q-Dune")))))
+        assertEquals(mapOf<String, String?>("Dune" to poster("wrong")), covers())
+
+        find("Dune", tmdb("movie/2"))
+        assertEquals(mapOf<String, String?>("Dune" to null), covers())
+        pass("1 minute")
+        job.fetchCovers()
+        assertEquals(mapOf<String, String?>("Dune" to poster("right")), covers())
+
+        asked()
+        find("Dune", id = null)
+        assertEquals(mapOf<String, String?>("Dune" to null), covers())
+        pass("200 days")
+        job.fetchCovers()
+        assertEquals(emptyList(), asked())
+    }
+
+    @Test
+    fun `a film that turns out to be an anime loses its poster, also through the starter file`() {
+        posters("movie/1" to "dune")
+        find("Dune", tmdb("movie/1"))
+        job.fetchCovers()
+        find("Dune", id = null, kind = MediaKind.ANIME)
+        assertEquals(mapOf<String, String?>("Dune" to null), covers())
+
+        clear()
+        posters("movie/1" to "dune")
+        loadStarterCatalog("""{"id": "Q1", "kind": "FILM", "title": "Dune", "links": 9, "tmdb": "movie/1"}""")
+        job.fetchCovers()
+        assertEquals(mapOf<String, String?>("Dune" to poster("dune")), covers())
+        loadStarterCatalog("""{"id": "Q1", "kind": "ANIME", "title": "Dune", "links": 9}""")
+        assertEquals(mapOf<String, String?>("Dune" to null), covers())
+    }
+
+    @Test
+    fun `a free cover that replaces a poster stays, however old the poster gets and also without a key`() {
+        val free = "https://upload.wikimedia.org/d.jpg"
+        posters("movie/1" to "dune")
+        find("Dune", tmdb("movie/1"))
+        job.fetchCovers()
+        find("Dune", tmdb("movie/1"), cover = free)
+
+        jdbc.sql("update media set cover_url = null, cover_source = null").update()
+        pass("1 minute")
+        job.fetchCovers()
+        assertEquals(mapOf<String, String?>("Dune" to poster("dune")), covers(), "without the free one, it is asked for at once")
+
+        find("Dune", tmdb("movie/1"), cover = free)
+        events.clear()
+        pass("181 days")
+        job.fetchCovers()
+        job.deleteCovers()
+        jobWith().use { it.deleteCovers() }
+        assertEquals(mapOf<String, String?>("Dune" to free), covers())
+        assertEquals(0, events.size, "there is nothing to delete")
+
+        // An api of the release before sets the cover and leaves the lookup as it is.
+        jdbc.sql("update cover_lookup set received_at = now()").update()
+        jobWith().use { it.deleteCovers() }
+        assertEquals(mapOf<String, String?>("Dune" to free), covers())
+    }
+
+    @Test
+    fun `a picture that is too old is shown nowhere, also when no worker deletes it`() {
+        val free = "https://upload.wikimedia.org/r.jpg"
+        posters("movie/1" to "dune")
+        find("Dune", tmdb("movie/1"))
+        find("Rashomon", tmdb("movie/2"), cover = free)
+        job.fetchCovers()
+
+        fun shown(): Set<String?> {
+            val found = listOf("dune", "rashomon").flatMap { MediaStore(database).search(SearchText(it), setOf(MediaKind.FILM), null, 9) }
+            val known = catalog.works(found.map { it.media.id }).map { it.summary.coverUrl }.toSet()
+            return found.map { it.media.coverUrl }.toSet().also { assertEquals(it, known) }
+        }
+
+        pass("179 days")
+        assertEquals(setOf<String?>(poster("dune"), free), shown())
+        pass("2 days")
+        assertEquals(setOf(null, free), shown())
+    }
+
+    @Test
+    fun `a cover of IGDB is renewed after 20 days, and gone after 30 when that doesn't work`() {
+        fake.answer("igdb", """[{"slug": "celeste", "cover": {"image_id": "co1"}}]""")
+        find("Celeste", igdb("celeste"), kind = MediaKind.GAME)
+        job.fetchCovers()
+        forget()
+
+        pass("19 days")
+        job.fetchCovers()
+        assertEquals(0, fake.received.size)
+        pass("1 day")
+        job.fetchCovers()
+        assertTrue(fake.received.isNotEmpty())
+
+        pass("29 days")
+        job.deleteCovers()
+        assertTrue(covers().getValue("Celeste").orEmpty().endsWith("/co1.jpg"))
+        pass("2 days")
+        job.deleteCovers()
+        assertEquals(mapOf<String, String?>("Celeste" to null), covers())
     }
 
     @Test

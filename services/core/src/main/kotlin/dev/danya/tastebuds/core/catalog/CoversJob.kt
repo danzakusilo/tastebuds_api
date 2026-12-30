@@ -50,7 +50,7 @@ internal class CoversJob(
     @Scheduled(initialDelayString = INTERVAL, fixedRateString = INTERVAL)
     fun fetchCovers() {
         sources.filter { turns.isFree(it.service) && store.isAnythingDue(it.service) }.forEach { source ->
-            jobs.runInSteps("fetch_covers", "catalog.covers.answered") { askOnce(source) }
+            jobs.runInSteps("fetch_covers", "catalog.covers.answered") { takeTurn(source) }
         }
     }
 
@@ -60,34 +60,52 @@ internal class CoversJob(
         jobs.runInSteps("delete_covers", "catalog.covers.deleted") { store.delete(inUse, DELETED_AT_ONCE) }
     }
 
-    /** Sends as many requests as may go out together. Returns how many works they were about, or 0 when this has to end. */
-    private fun askOnce(source: CoverSource): Int {
+    /**
+     * Asks about the best known works until there is a problem or the time is up. Returns how many it got an answer for. After a
+     * problem the service has a pause, so there is no next turn.
+     */
+    private fun takeTurn(source: CoverSource): Int {
         val turn = turns.take(source.service) ?: return 0
-        val start = System.nanoTime()
-        val works = store.due(source.service, source.idsPerRequest * source.requestsAtOnce)
-        val problem = ask(source, works)
-        report(source, problem)
-        val pause = problem?.let(::pauseAfter) ?: source.interval.minusNanos(System.nanoTime() - start).coerceAtLeast(Duration.ZERO)
-        turns.end(turn, pause)
-        if (problem == null) Thread.sleep(pause)
-        return if (problem == null) works.size else 0
+        val end = System.nanoTime() + ASKING_IN_ONE_TURN.toNanos()
+        val works = store.due(source.service, WORKS_IN_ONE_TURN)
+        val groups = works.entries.chunked(source.idsPerRequest * source.requestsAtOnce).iterator()
+        var answered = 0
+        var problem: Throwable? = null
+        while (problem == null && groups.hasNext() && System.nanoTime() - end < 0) {
+            val start = System.nanoTime()
+            val answers = ask(source, groups.next())
+            answered += answers.works
+            problem = answers.problem
+            if (problem == null) Thread.sleep(source.interval.minusNanos(System.nanoTime() - start).coerceAtLeast(Duration.ZERO))
+        }
+        if (works.isNotEmpty()) report(source, problem)
+        turns.end(turn, problem?.let(::pauseAfter) ?: Duration.ZERO)
+        return answered
     }
 
-    /** Stores what [source] says about [works]. Returns the problem that needs the longest pause, if there was one. */
+    private class Answers(
+        /** How many works they are about. */
+        val works: Int,
+        /** The one that needs the longest pause, if there was one. */
+        val problem: Throwable?,
+    )
+
+    /** Sends the requests for [works] together and stores the answers. */
     private fun ask(
         source: CoverSource,
-        works: Map<UUID, CoverId>,
-    ): Throwable? {
-        val requests = works.entries.chunked(source.idsPerRequest)
-        val answers = threads.invokeAll(requests.map { Callable { answerTo(it, source) } }, LONGEST_ANSWER.toSeconds(), TimeUnit.SECONDS)
-        val (answered, failed) = requests.zip(answers).partition { (_, answer) -> answer.state() == Future.State.SUCCESS }
-        store.save(source.service, works, answered.flatMap { (_, answer) -> answer.get().entries }.associate { it.toPair() })
+        works: List<Map.Entry<UUID, CoverId>>,
+    ): Answers {
+        val requests = works.chunked(source.idsPerRequest)
+        val running = threads.invokeAll(requests.map { Callable { answerTo(it, source) } }, LONGEST_ANSWER.toSeconds(), TimeUnit.SECONDS)
+        val (answered, failed) = requests.zip(running).partition { (_, answer) -> answer.state() == Future.State.SUCCESS }
+        val covers = answered.flatMap { (_, answer) -> answer.get().entries }.associate { it.toPair() }
+        store.save(source.service, works.associate { it.toPair() }, covers)
 
         val problems = failed.map { (request, answer) -> request to problemOf(answer) }
         // Neither a key nor a limit has to do with the work.
         val suspicious = problems.filter { (_, problem) -> problem !is KeyRefusal && problem !is SourceRefusal }
         store.postpone(suspicious.flatMap { (request, _) -> request.map { it.key } }, AFTER_FAILURE)
-        return problems.map { it.second }.maxByOrNull(::pauseAfter)
+        return Answers(covers.size, problems.map { it.second }.maxByOrNull(::pauseAfter))
     }
 
     /** The address of the picture for each work of [request], or null for one without. */
@@ -139,6 +157,10 @@ internal class CoversJob(
     private companion object {
         const val INTERVAL = "\${tastebuds.covers.interval}"
         const val DELETED_AT_ONCE = 1_000
+
+        /** Finding out which works are due takes long when there are many, so a turn is about more than one group of requests. */
+        const val WORKS_IN_ONE_TURN = 500
+        val ASKING_IN_ONE_TURN: Duration = Duration.ofMinutes(1)
         val LONGEST_ANSWER: Duration = Duration.ofSeconds(8)
 
         /** Short enough that a new key works soon. */
