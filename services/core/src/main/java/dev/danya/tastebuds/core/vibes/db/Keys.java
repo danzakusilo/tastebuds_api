@@ -4,13 +4,23 @@
 package dev.danya.tastebuds.core.vibes.db;
 
 
+import dev.danya.tastebuds.core.vibes.db.tables.LlmCall;
+import dev.danya.tastebuds.core.vibes.db.tables.LlmMonth;
 import dev.danya.tastebuds.core.vibes.db.tables.MediaVibe;
+import dev.danya.tastebuds.core.vibes.db.tables.NoteReading;
+import dev.danya.tastebuds.core.vibes.db.tables.TakeReading;
+import dev.danya.tastebuds.core.vibes.db.tables.records.LlmCallRecord;
+import dev.danya.tastebuds.core.vibes.db.tables.records.LlmMonthRecord;
 import dev.danya.tastebuds.core.vibes.db.tables.records.MediaVibeRecord;
+import dev.danya.tastebuds.core.vibes.db.tables.records.NoteReadingRecord;
+import dev.danya.tastebuds.core.vibes.db.tables.records.TakeReadingRecord;
 
+import org.jooq.ForeignKey;
 import org.jooq.TableField;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
 import org.jooq.impl.Internal;
+import org.jooq.impl.QOM.ForeignKeyRule;
 
 
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
@@ -20,5 +30,16 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<LlmCallRecord> LLM_CALL_PKEY = Internal.createUniqueKey(LlmCall.LLM_CALL, DSL.name("llm_call_pkey"), new TableField[] { LlmCall.LLM_CALL.ID }, true);
+    public static final UniqueKey<LlmMonthRecord> LLM_MONTH_PKEY = Internal.createUniqueKey(LlmMonth.LLM_MONTH, DSL.name("llm_month_pkey"), new TableField[] { LlmMonth.LLM_MONTH.MONTH }, true);
     public static final UniqueKey<MediaVibeRecord> MEDIA_VIBE_PKEY = Internal.createUniqueKey(MediaVibe.MEDIA_VIBE, DSL.name("media_vibe_pkey"), new TableField[] { MediaVibe.MEDIA_VIBE.MEDIA_ID }, true);
+    public static final UniqueKey<NoteReadingRecord> NOTE_READING_PKEY = Internal.createUniqueKey(NoteReading.NOTE_READING, DSL.name("note_reading_pkey"), new TableField[] { NoteReading.NOTE_READING.NOTE_HASH }, true);
+    public static final UniqueKey<TakeReadingRecord> TAKE_READING_PKEY = Internal.createUniqueKey(TakeReading.TAKE_READING, DSL.name("take_reading_pkey"), new TableField[] { TakeReading.TAKE_READING.TAKE_ID, TakeReading.TAKE_READING.NOTE_HASH }, true);
+
+    // -------------------------------------------------------------------------
+    // FOREIGN KEY definitions
+    // -------------------------------------------------------------------------
+
+    public static final ForeignKey<LlmCallRecord, LlmMonthRecord> LLM_CALL__LLM_CALL_MONTH_FKEY = Internal.createForeignKey(LlmCall.LLM_CALL, DSL.name("llm_call_month_fkey"), new TableField[] { LlmCall.LLM_CALL.MONTH }, Keys.LLM_MONTH_PKEY, new TableField[] { LlmMonth.LLM_MONTH.MONTH }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<TakeReadingRecord, NoteReadingRecord> TAKE_READING__TAKE_READING_NOTE_HASH_FKEY = Internal.createForeignKey(TakeReading.TAKE_READING, DSL.name("take_reading_note_hash_fkey"), new TableField[] { TakeReading.TAKE_READING.NOTE_HASH }, Keys.NOTE_READING_PKEY, new TableField[] { NoteReading.NOTE_READING.NOTE_HASH }, true, ForeignKeyRule.CASCADE, ForeignKeyRule.NO_ACTION);
 }

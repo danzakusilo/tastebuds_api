@@ -4,7 +4,11 @@
 package dev.danya.tastebuds.core.vibes.db;
 
 
+import dev.danya.tastebuds.core.vibes.db.tables.LlmCall;
+import dev.danya.tastebuds.core.vibes.db.tables.LlmMonth;
 import dev.danya.tastebuds.core.vibes.db.tables.MediaVibe;
+import dev.danya.tastebuds.core.vibes.db.tables.NoteReading;
+import dev.danya.tastebuds.core.vibes.db.tables.TakeReading;
 
 import java.util.Arrays;
 import java.util.List;
@@ -22,7 +26,15 @@ public class Core extends SchemaImpl {
 
     public static final Core CORE = new Core();
 
+    public final LlmCall LLM_CALL = LlmCall.LLM_CALL;
+
+    public final LlmMonth LLM_MONTH = LlmMonth.LLM_MONTH;
+
     public final MediaVibe MEDIA_VIBE = MediaVibe.MEDIA_VIBE;
+
+    public final NoteReading NOTE_READING = NoteReading.NOTE_READING;
+
+    public final TakeReading TAKE_READING = TakeReading.TAKE_READING;
 
     private Core() {
         super(DSL.name("core"), null, DSL.comment(""));
@@ -37,7 +49,11 @@ public class Core extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
-            MediaVibe.MEDIA_VIBE
+            LlmCall.LLM_CALL,
+            LlmMonth.LLM_MONTH,
+            MediaVibe.MEDIA_VIBE,
+            NoteReading.NOTE_READING,
+            TakeReading.TAKE_READING
         );
     }
 }

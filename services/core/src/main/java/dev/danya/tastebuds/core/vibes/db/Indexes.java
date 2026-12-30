@@ -4,7 +4,9 @@
 package dev.danya.tastebuds.core.vibes.db;
 
 
+import dev.danya.tastebuds.core.vibes.db.tables.LlmCall;
 import dev.danya.tastebuds.core.vibes.db.tables.MediaVibe;
+import dev.danya.tastebuds.core.vibes.db.tables.TakeReading;
 
 import org.jooq.Index;
 import org.jooq.OrderField;
@@ -19,5 +21,8 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index LLM_CALL_CALLED_AT_IDX = Internal.createIndex(DSL.name("llm_call_called_at_idx"), LlmCall.LLM_CALL, new OrderField[] { LlmCall.LLM_CALL.CALLED_AT }, false);
+    public static final Index LLM_CALL_PAUSED_UNTIL_IDX = Internal.createIndex(DSL.name("llm_call_paused_until_idx"), LlmCall.LLM_CALL, new OrderField[] { LlmCall.LLM_CALL.PAUSED_UNTIL }, false);
     public static final Index MEDIA_VIBE_VERSION_IDX = Internal.createIndex(DSL.name("media_vibe_version_idx"), MediaVibe.MEDIA_VIBE, new OrderField[] { MediaVibe.MEDIA_VIBE.VERSION, MediaVibe.MEDIA_VIBE.CHECKSUM }, false);
+    public static final Index TAKE_READING_NOTE_HASH_IDX = Internal.createIndex(DSL.name("take_reading_note_hash_idx"), TakeReading.TAKE_READING, new OrderField[] { TakeReading.TAKE_READING.NOTE_HASH }, false);
 }
