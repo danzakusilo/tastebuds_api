@@ -22,7 +22,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].env
-          count: 9
+          count: 11
       - notExists:
           path: spec.template.spec.containers[0].envFrom
       - notExists:
@@ -32,6 +32,24 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: MANAGEMENT_HEALTH_REDIS_ENABLED, value: "false"}
+
+  - it: gets kafka and the key of the language model
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: KAFKA_BOOTSTRAP_SERVERS, value: "ci-kafka:9092"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TASTEBUDS_ANTHROPIC_APIKEY
+            valueFrom: {secretKeyRef: {name: ci-anthropic, key: TASTEBUDS_ANTHROPIC_APIKEY}}
+
+  - it: runs without the key of the language model
+    set:
+      anthropic.existingSecret: ""
+    asserts:
+      - notExists:
+          path: "spec.template.spec.containers[0].env[?(@.name == 'TASTEBUDS_ANTHROPIC_APIKEY')]"
 
   - it: never receives the migrator credentials
     asserts:

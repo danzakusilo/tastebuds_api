@@ -1,0 +1,51 @@
+# Kafka for the local cluster only: one small broker, no encryption and no login (docs/deploy/LOCAL_CLUSTER.md). The Strimzi
+# operator that runs it is installed by cluster-up.sh; Strimzi 1.4.0 supports Kafka 4.3.0 to 4.4.0.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: broker
+  namespace: tastebuds
+  labels:
+    app.kubernetes.io/part-of: tastebuds
+    strimzi.io/cluster: tastebuds
+spec:
+  replicas: 1
+  roles: [controller, broker]
+  storage:
+    type: persistent-claim
+    size: 1Gi
+    deleteClaim: true
+  jvmOptions:
+    -Xms: 256m
+    -Xmx: 256m
+  resources:
+    requests: {cpu: 100m, memory: 640Mi}
+    limits: {memory: 768Mi}
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: tastebuds
+  namespace: tastebuds
+  labels:
+    app.kubernetes.io/part-of: tastebuds
+spec:
+  kafka:
+    version: 4.4.0
+    # The one that the operator would use for this version, but not replaceable behind its tag.
+    image: quay.io/strimzi/kafka:1.4.0-kafka-4.4.0@sha256:701c73e93a5f3b0036b1007332eaa7a333aa164be9e623297062f9b3fda010a0
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+    config:
+      # Everything is stored once, because there is one broker.
+      offsets.topic.replication.factor: 1
+      transaction.state.log.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      default.replication.factor: 1
+      min.insync.replicas: 1
+      # For a topic that somebody uses before the worker has created it. As many as RefinementListener asks for.
+      num.partitions: 4
+      offsets.topic.num.partitions: 4

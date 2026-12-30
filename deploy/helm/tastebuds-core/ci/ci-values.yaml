@@ -8,6 +8,10 @@ database:
   migratorSecret: ci-db-migrator
 redis:
   host: ci-redis
+kafka:
+  bootstrapServers: ci-kafka:9092
+anthropic:
+  existingSecret: ci-anthropic
 anonSession:
   existingSecret: ci-anon-session
 otel:

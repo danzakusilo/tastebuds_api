@@ -20,6 +20,12 @@ redis:
   host: ""                 # required (api only: rate limiting)
   port: 6379
 
+kafka:
+  bootstrapServers: ""     # required: host:port, comma-separated
+
+anthropic:
+  existingSecret: ""       # optional: Secret with the key TASTEBUDS_ANTHROPIC_APIKEY (worker only). Without it nobody reads what people write
+
 anonSession:
   existingSecret: ""       # required: Secret whose keys are the env names TASTEBUDS_ANONSESSION_SIGNINGKEYS_<n>_ID/_SECRET (api only)
 

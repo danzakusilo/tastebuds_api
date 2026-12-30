@@ -3,6 +3,7 @@
 {{- $dbSecret := required "database.appSecret is required" .Values.database.appSecret }}
 {{- $redisHost := required "redis.host is required" .Values.redis.host }}
 {{- $anonSecret := required "anonSession.existingSecret is required" .Values.anonSession.existingSecret }}
+{{- $kafka := required "kafka.bootstrapServers is required" .Values.kafka.bootstrapServers }}
 {{- $otel := required "otel.endpoint is required" .Values.otel.endpoint }}
 {{- $ctx := dict "ctx" . "component" "api" }}
 apiVersion: apps/v1
@@ -64,6 +65,11 @@ spec:
               value: {{ $redisHost | quote }}
             - name: REDIS_PORT
               value: {{ .Values.redis.port | quote }}
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: {{ $kafka | quote }}
+            # Only the worker has the key, so the api has to be told whether anybody reads.
+            - name: TASTEBUDS_READING_ENABLED
+              value: {{ and .Values.worker.enabled (not (empty .Values.anthropic.existingSecret)) | quote }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ $otel | quote }}
             {{- with .Values.extraEnv }}

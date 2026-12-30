@@ -2,6 +2,7 @@
 {{- $environment := required "environment is required" .Values.environment }}
 {{- $dbUrl := required "database.url is required" .Values.database.url }}
 {{- $dbSecret := required "database.appSecret is required" .Values.database.appSecret }}
+{{- $kafka := required "kafka.bootstrapServers is required" .Values.kafka.bootstrapServers }}
 {{- $otel := required "otel.endpoint is required" .Values.otel.endpoint }}
 {{- $ctx := dict "ctx" . "component" "worker" }}
 apiVersion: apps/v1
@@ -59,6 +60,15 @@ spec:
               value: {{ .Values.database.poolSize | quote }}
             - name: SPRING_FLYWAY_ENABLED
               value: "false"
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: {{ $kafka | quote }}
+            {{- with .Values.anthropic.existingSecret }}
+            - name: TASTEBUDS_ANTHROPIC_APIKEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: TASTEBUDS_ANTHROPIC_APIKEY
+            {{- end }}
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ $otel | quote }}
             - name: MANAGEMENT_HEALTH_REDIS_ENABLED

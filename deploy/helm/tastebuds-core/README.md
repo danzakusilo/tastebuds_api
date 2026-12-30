@@ -6,7 +6,7 @@ pre-install/pre-upgrade Job.
 | Resource | Purpose |
 |---|---|
 | Deployment `<release>-api` | HTTP API (role `api`), port 8080, actuator on 8081 |
-| Deployment `<release>-worker` | Background work (role `worker`): deletes the takes and matches of ended sessions every hour, and computes how works feel. Rendered when `worker.enabled`; without it, what people wrote stays in the database, and matches never find works by their feel |
+| Deployment `<release>-worker` | Background work (role `worker`): deletes the takes and matches of ended sessions every hour, computes how works feel, and has a language model read what people write about their favourites. Rendered when `worker.enabled`; without it, what people wrote stays in the database, matches never find works by their feel, and nobody reads the texts |
 | Service `<release>-api` | ClusterIP in front of the api pods only (actuator port is never exposed) |
 | Job `<release>-migrate` | Runs Flyway as the schema owner before pods roll (hook, last run is kept until the next upgrade) |
 | ServiceAccount `<release>` | Used by api and worker; no token is mounted, no RBAC objects |
@@ -20,6 +20,9 @@ when it contains `tastebuds-core`; otherwise `<release name>-tastebuds-core`.
 - Postgres prepared as described in [docs/deploy/DATABASE.md](../../../docs/deploy/DATABASE.md).
 - Redis (used by the api for rate limiting and for the request limits of the media sources; without it a search only finds
   what is stored).
+- Kafka, without TLS or a login: the chart has no settings for them yet. Pods start without it, and matches with a text then end as
+  `SKIPPED`. The worker creates the topics that it needs.
+- To have texts read, outgoing HTTPS from the worker pods to `api.anthropic.com`, and a key ([what it costs](../../../docs/matching/README.md#what-it-costs-and-what-stops-it)).
 - Outgoing HTTPS from the api pods to `www.wikidata.org`, `openlibrary.org`, `musicbrainz.org` and `graphql.anilist.co`
   (media search). Set `TASTEBUDS_CATALOG_USERAGENT` through `extraEnv` to a name with contact details, for example
   `media-catalog/1.0 (https://example.org; admin@example.org)`. Then also set
@@ -37,6 +40,7 @@ The chart never creates Secrets. Create these before install:
 | `database.appSecret` | `kubernetes.io/basic-auth` | `username`, `password` | api and worker |
 | `database.migratorSecret` | `kubernetes.io/basic-auth` | `username`, `password` | migration Job only |
 | `anonSession.existingSecret` | `Opaque` | env names `TASTEBUDS_ANONSESSION_SIGNINGKEYS_<n>_ID` / `_SECRET` | api only |
+| `anthropic.existingSecret` (optional) | `Opaque` | `TASTEBUDS_ANTHROPIC_APIKEY` | worker only |
 
 ## Values
 
@@ -55,6 +59,8 @@ Required values have no default; `helm template` fails with `<key> is required` 
 | `database.poolSize` | `10` | Connection pool size |
 | `redis.host` | required | Redis host (api only) |
 | `redis.port` | `6379` | Redis port |
+| `kafka.bootstrapServers` | required | `host:port`, comma-separated |
+| `anthropic.existingSecret` | `""` | Secret with the key of the language model (worker only). Without it, or without a worker, the api doesn't promise that texts are read, and matches with a text are `SKIPPED` at once |
 | `anonSession.existingSecret` | required | Secret with the signing keys (api only) |
 | `otel.endpoint` | required | OTLP/HTTP base URL |
 | `extraEnv` | `[]` | Extra non-secret env vars for api and worker, list of `{name, value}` |
@@ -76,7 +82,7 @@ new schema, so every migration must be backward compatible; see
 
 ## Rotating a Secret
 
-Edit the Secret, then run `kubectl rollout restart deployment/<release>-api` (and `-worker` for the database Secret).
+Edit the Secret, then run `kubectl rollout restart deployment/<release>-api` (and `-worker` for the database Secret, or only `-worker` for the key of the language model).
 Signing keys follow [docs/security/ANON_SESSIONS.md](../../../docs/security/ANON_SESSIONS.md).
 
 ## Pod security

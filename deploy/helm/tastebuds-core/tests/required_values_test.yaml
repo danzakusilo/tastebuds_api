@@ -37,6 +37,13 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "redis.host is required"
+  - it: fails without kafka.bootstrapServers
+    template: templates/deployment-worker.yaml
+    set:
+      kafka.bootstrapServers: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "kafka.bootstrapServers is required"
   - it: fails without anonSession.existingSecret
     template: templates/deployment-api.yaml
     set:

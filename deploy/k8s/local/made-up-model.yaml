@@ -1,0 +1,96 @@
+# Stands in for the language model that reads what people write, so that the local cluster needs no key and costs nothing. It gives
+# every text the same answer: warm, funny and light. How to use the real one is in docs/deploy/LOCAL_CLUSTER.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: made-up-model
+  namespace: tastebuds
+  labels:
+    app.kubernetes.io/name: made-up-model
+    app.kubernetes.io/part-of: tastebuds
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      access_log off;
+      # nginx takes one of the two backslashes away.
+      location = /v1/messages {
+        default_type application/json;
+        return 200 '{"type":"message","stop_reason":"end_turn","usage":{"input_tokens":2000,"output_tokens":300},"content":[{"type":"text","text":"{\\"energy\\":{\\"value\\":0,\\"sure\\":0},\\"pace\\":{\\"value\\":0,\\"sure\\":0},\\"valence\\":{\\"value\\":8,\\"sure\\":8},\\"tension\\":{\\"value\\":-4,\\"sure\\":4},\\"melancholy\\":{\\"value\\":-5,\\"sure\\":5},\\"warmth\\":{\\"value\\":9,\\"sure\\":9},\\"density\\":{\\"value\\":0,\\"sure\\":0},\\"texture\\":{\\"value\\":0,\\"sure\\":0},\\"structure\\":{\\"value\\":0,\\"sure\\":0},\\"fantasy\\":{\\"value\\":0,\\"sure\\":0},\\"scale\\":{\\"value\\":0,\\"sure\\":0},\\"humor\\":{\\"value\\":8,\\"sure\\":8},\\"romance\\":{\\"value\\":0,\\"sure\\":0},\\"strangeness\\":{\\"value\\":0,\\"sure\\":0},\\"nostalgia\\":{\\"value\\":0,\\"sure\\":0},\\"craft\\":{\\"value\\":0,\\"sure\\":0}}"}]}';
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: made-up-model
+  namespace: tastebuds
+  labels:
+    app.kubernetes.io/name: made-up-model
+    app.kubernetes.io/part-of: tastebuds
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: made-up-model
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: made-up-model
+        app.kubernetes.io/part-of: tastebuds
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10101
+        runAsGroup: 10101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.31.7-alpine-slim
+          command: ["nginx", "-g", "daemon off;"]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 32Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            name: made-up-model
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: made-up-model
+  namespace: tastebuds
+  labels:
+    app.kubernetes.io/name: made-up-model
+    app.kubernetes.io/part-of: tastebuds
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: made-up-model
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

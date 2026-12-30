@@ -195,6 +195,43 @@ trace_id="$(jq_body -r '[.data.result[].stream.trace_id // empty][0] // empty')"
 within_a_minute loki_has "$wide_events | rate_limit_limited_by=\"session\"" || fail "no entry for query (b) in 60 s"
 pass
 
+# A session of its own, because the one above has used up its limit. The works are invented and deleted again.
+check="a text travels through Kafka and changes the picks"
+primary="$(kube -n "$NAMESPACE" get pod -l cnpg.io/cluster=tastebuds-db,cnpg.io/instanceRole=primary -o name)"
+psql() { kube -n "$NAMESPACE" exec "$primary" -c postgres -- psql -d tastebuds -qtAc "$1"; }
+favourite=00000000-0000-4000-8000-000000000001
+other=00000000-0000-4000-8000-000000000002
+psql "insert into core.media (id, kind, title, creators, tags, popularity, search_title, search_titles, search_text)
+  select id::uuid, 'FILM', title, '{}', '{romantic comedy,feel good}', 0, title, title, title
+  from (values ('$favourite', 'smoke one'), ('$other', 'smoke two')) work (id, title) on conflict do nothing" \
+  || fail "can't add works"
+vibes_are_there() { [[ "$(psql "select count(*) from core.media_vibe where media_id in ('$favourite', '$other') and version > 0")" == 2 ]]; }
+within_a_minute vibes_are_there || fail "the worker has not computed how the works feel in 60 s"
+request -X POST "$API/v1/sessions/anonymous"
+expect_status 201
+token="$(jq_body -r '.token // empty')"
+request_with_token -X PUT "$API/v1/me/takes/$favourite" -H 'Content-Type: application/json' \
+  -d "{\"text\": \"So warm, and so funny ($start_ns)\"}"
+expect_status 200
+request_with_token -X POST "$API/v1/matches/quick" -H 'Content-Type: application/json' -d "{\"mediaIds\": [\"$favourite\"]}"
+expect_status 200
+expect_json '.status == "REFINING"'
+match="$(jq_body -r .id)"
+for (( i = 1; i <= 13; i++ )); do
+  sleep 2
+  request_with_token "$API/v1/matches/$match"
+  expect_status 200
+  jq_body -e '.status == "REFINING"' >/dev/null || break
+done
+expect_json '.status == "REFINED" and (.picks | length > 0)'
+request_with_token -X DELETE "$API/v1/me/takes/$favourite"
+expect_status 204
+request_with_token "$API/v1/matches/$match"
+expect_json '.status == "SKIPPED"'
+psql "delete from core.take where media_id = '$favourite'; delete from core.media where id in ('$favourite', '$other')" || fail "can't delete the works again"
+within_a_minute loki_has "$wide_events | work_kind=\"message\" | matching_refinement=\"refined\"" || fail "no wide event of the worker in 60 s"
+pass
+
 tempo_has_trace() {
   request "$TEMPO/api/traces/$trace_id"
   (( curl_exit == 0 )) && [[ "$status" == 200 ]]
