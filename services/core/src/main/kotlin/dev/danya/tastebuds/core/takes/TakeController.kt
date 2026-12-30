@@ -27,6 +27,7 @@ import java.util.UUID
 internal class TakeController(
     private val takes: TakeStore,
     private val media: MediaCatalog,
+    private val properties: TakesProperties,
 ) {
     @GetMapping
     fun read(
@@ -45,8 +46,19 @@ internal class TakeController(
             throw TakeRefused("Idempotency-Key must have 1 to 100 visible ASCII characters.")
         }
         val take = request.toTake()
+        checkPlaceFor(mediaId, session)
+        val stored = takes.save(session, mediaId, take, idempotencyKey)
+        if (!stored.isSameAs(take)) throw IdempotencyKeyReused()
+        return stored
+    }
+
+    private fun checkPlaceFor(
+        mediaId: UUID,
+        session: AnonSessionPrincipal,
+    ) {
         if (!media.contains(mediaId)) throw UnknownMedia()
-        return takes.save(session, mediaId, take, idempotencyKey)
+        val isFull = takes.count(session) >= properties.maxPerSession
+        if (isFull && takes.find(session, mediaId) == null) throw TooManyTakes(properties.maxPerSession)
     }
 
     @DeleteMapping

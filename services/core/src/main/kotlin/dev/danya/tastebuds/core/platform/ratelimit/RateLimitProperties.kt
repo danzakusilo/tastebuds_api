@@ -29,6 +29,8 @@ data class RateLimitProperties(
         /** Spring `PathPattern` under `/v1/`, matched against the decoded request path, e.g. `/v1/media/{id}`. */
         val pattern: String,
         val cost: Long,
+        /** How many of these requests one client address may send in a day, whatever their answer. Null: no such limit. */
+        val perAddressAndDay: Long? = null,
     )
 
     data class SessionLimit(
@@ -59,6 +61,9 @@ data class RateLimitProperties(
         rules.forEachIndexed { index, rule ->
             val name = "tastebuds.rate-limit.rules[$index]"
             require(rule.cost in 1..maxCost) { "$name.cost must be between 1 and the smaller of capacity and session.capacity" }
+            require(rule.perAddressAndDay == null || rule.perAddressAndDay in 1..MAX_TOKENS) {
+                "$name.per-address-and-day must be between 1 and $MAX_TOKENS"
+            }
             require(rule.pattern.startsWith("/v1/")) { "$name.pattern must start with /v1/" }
             require(rule.method == null || rule.method in METHODS) {
                 "$name.method must be null or one of ${METHODS.joinToString(" ")}"

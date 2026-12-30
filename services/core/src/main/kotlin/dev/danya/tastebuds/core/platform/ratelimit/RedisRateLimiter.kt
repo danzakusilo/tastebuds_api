@@ -53,10 +53,17 @@ internal sealed interface RateLimitDecision {
     data object Unavailable : RateLimitDecision
 }
 
-internal fun interface RateLimiter {
+internal interface RateLimiter {
     fun tryConsume(
         key: ClientKey,
         cost: Long,
+    ): RateLimitDecision
+
+    /** Counts one request of [key] that matches [rule]: [most] are allowed in the 24 hours that begin with the first one. */
+    fun tryConsumeForDay(
+        key: ClientKey,
+        rule: String,
+        most: Long,
     ): RateLimitDecision
 }
 
@@ -76,12 +83,30 @@ internal class RedisRateLimiter(
     override fun tryConsume(
         key: ClientKey,
         cost: Long,
+    ): RateLimitDecision {
+        val isSession = key.type == ClientKeyType.SESSION
+        val configuration = if (isSession) sessionConfiguration else ipConfiguration
+        return draw((if (isSession) sessionPrefix else ipPrefix) + key.value, configuration, cost)
+    }
+
+    override fun tryConsumeForDay(
+        key: ClientKey,
+        rule: String,
+        most: Long,
+    ): RateLimitDecision {
+        // Everything comes back at once after the day. Spread over the day, a client could send twice as many in the first one.
+        val configuration =
+            BucketConfiguration.builder().addLimit { it.capacity(most).refillIntervally(most, Duration.ofDays(1)) }.build()
+        return draw(dailyBucketKey(key, rule, most), configuration, cost = 1)
+    }
+
+    private fun draw(
+        bucketKey: String,
+        configuration: BucketConfiguration,
+        cost: Long,
     ): RateLimitDecision =
         try {
             val manager = proxyManager() ?: return RateLimitDecision.Unavailable
-            val isSession = key.type == ClientKeyType.SESSION
-            val configuration = if (isSession) sessionConfiguration else ipConfiguration
-            val bucketKey = (if (isSession) sessionPrefix else ipPrefix) + key.value
             val probe =
                 inFlight.tryRun(bucketKey) {
                     manager.builder().build(bucketKey) { configuration }.tryConsumeAndReturnRemaining(cost)
@@ -200,6 +225,13 @@ internal fun bucketKeyPrefix(properties: RateLimitProperties): String =
 /** `rl:<capacity>-<refillTokens>-<refillPeriodMillis>:` of the session bucket; session keys add `as:<uuid>`. */
 internal fun sessionBucketKeyPrefix(properties: RateLimitProperties): String =
     "rl:${properties.session.capacity}-${properties.session.refillTokens}-${properties.session.refillPeriod.toMillis()}:"
+
+/** For example `rl:day-2000:PUT /v1/me/takes/{mediaId}:ip4:203.0.113.7`. */
+internal fun dailyBucketKey(
+    key: ClientKey,
+    rule: String,
+    most: Long,
+): String = "rl:day-$most:$rule:${key.value}"
 
 /** Whole seconds, rounded up, at least 1. */
 internal fun retryAfterSeconds(nanosToWait: Long): Long = maxOf(1L, Math.ceilDiv(nanosToWait, NANOS_PER_SECOND))

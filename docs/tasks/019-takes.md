@@ -19,6 +19,10 @@ Matching needs to know what someone loves and why. The app already sends this "t
 - **`Idempotency-Key` is optional and remembered per take, only the last one.** A repeated `PUT` with that key changes
   nothing and answers as before. It protects a newer change from a late repeat of the request before it only when the
   keys differ from the last one; say so in the API docs, and don't build a store of old keys for it.
+- **The same key with different content is refused (422).** Otherwise a client that reuses a key by mistake would lose what
+  someone wrote without noticing.
+- **One person can't fill the database.** A session has at most 500 takes, and one address can save at most 2,000 a day,
+  because a new session costs almost nothing. Replacing a take counts for the address, but not for the session.
 - **Whose take it is comes only from the session token**, never from the request. The owner column leaves room for
   accounts (Phase 4) without building them.
 - **The clean-up** is a scheduled job of the `worker` role, one delete by date in small steps. Running twice at once does no harm.
@@ -31,6 +35,8 @@ Reading the text (021), takes of accounts, imports, lists of takes, comments and
 - `docs/tasks/README.md`
 - `docs/observability/**`
 - `docs/security/**`
+- `docs/backlog/**`
+- `SECURITY.md`
 - `services/core/**`
 - `deploy/helm/**`
 

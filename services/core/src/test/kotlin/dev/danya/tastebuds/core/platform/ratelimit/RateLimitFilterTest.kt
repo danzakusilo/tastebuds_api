@@ -14,12 +14,21 @@ import kotlin.test.assertTrue
 
 class RateLimitFilterTest {
     private val clientAddress = "198.51.100.23"
-    private val properties = RateLimitProperties(rules = listOf(RateLimitProperties.Rule("GET", "/v1/meta", 2)))
+    private val properties =
+        RateLimitProperties(
+            rules =
+                listOf(
+                    RateLimitProperties.Rule("GET", "/v1/meta", 2),
+                    RateLimitProperties.Rule("GET", "/v1/daily", 1, perAddressAndDay = 5),
+                ),
+        )
 
     private class FakeLimiter(
         private val decision: RateLimitDecision,
         private val sessionDecision: RateLimitDecision = decision,
+        private val dayDecision: RateLimitDecision = decision,
     ) : RateLimiter {
+        val days = mutableListOf<Triple<ClientKey, String, Long>>()
         val keys = mutableListOf<ClientKey>()
         val calls get() = keys.size
 
@@ -29,6 +38,15 @@ class RateLimitFilterTest {
         ): RateLimitDecision {
             keys += key
             return if (key.type == ClientKeyType.SESSION) sessionDecision else decision
+        }
+
+        override fun tryConsumeForDay(
+            key: ClientKey,
+            rule: String,
+            most: Long,
+        ): RateLimitDecision {
+            days += Triple(key, rule, most)
+            return dayDecision
         }
     }
 
@@ -46,8 +64,9 @@ class RateLimitFilterTest {
         decision: RateLimitDecision,
         path: String = "/v1/meta",
         sessionDecision: RateLimitDecision? = null,
+        dayDecision: RateLimitDecision = decision,
     ): Run {
-        val limiter = if (sessionDecision == null) FakeLimiter(decision) else FakeLimiter(decision, sessionDecision)
+        val limiter = FakeLimiter(decision, sessionDecision ?: decision, dayDecision)
         val resolvers = if (sessionDecision == null) listOf(IpClientKeyResolver()) else listOf(sessionResolver, IpClientKeyResolver())
         val filter = RateLimitFilter(resolvers, RequestCostResolver(properties), limiter)
         val request = MockHttpServletRequest("GET", path).apply { remoteAddr = clientAddress }
@@ -190,6 +209,19 @@ class RateLimitFilterTest {
         assertNotNull(run.chain.request)
         assertEquals("unavailable", run.event["rate_limit.outcome"])
         assertNull(run.event["rate_limit.remaining"])
+    }
+
+    @Test
+    fun `a rule with a limit for the day also counts the address for the day`() {
+        val rejected = RateLimitDecision.Rejected(0, 40_000, RejectReason.TOKENS)
+        val run = run(RateLimitDecision.Allowed(9), "/v1/daily", RateLimitDecision.Allowed(5), dayDecision = rejected)
+        assertEquals(listOf(Triple(IpClientKeyResolver.keyFor(clientAddress), "GET /v1/daily", 5L)), run.limiter.days)
+        assertNull(run.chain.request)
+        assertEquals(429, run.response.status)
+        assertEquals("40000", run.response.getHeader("Retry-After"))
+        assertEquals("ip_day", run.event["rate_limit.limited_by"])
+        assertEquals(0, run(RateLimitDecision.Allowed(9)).limiter.days.size, "a rule without such a limit")
+        assertEquals(0, run(rejected, "/v1/daily").limiter.days.size, "a request that the other limits refuse")
     }
 
     @Test

@@ -33,6 +33,12 @@ Highlights already in place:
   to the sources and an address 40, and each source has a limit for the whole deployment, of which one address gets
   at most half. All of this is counted in Redis;
   without Redis no source is asked
+- Takes (`/v1/me/takes/{mediaId}`, anonymous sessions only) are private to the session that saved them. The owner comes only
+  from the token, and a take of another session gets the same 404 as one that doesn't exist. What people write appears in no
+  log, wide event, span or error answer. The worker deletes takes when their session has ended. So that nobody can fill
+  the database, a session can have 500 takes, and an address can send 2,000 requests a day that save one. The second
+  limit is counted in Redis, whose key contains the address in plain form for up to a day (that of the other rate limits
+  for a few minutes), and it fails open like them
 - Distroless non-root container image; Trivy, CodeQL, gitleaks and Renovate in CI
 - Helm chart: every pod runs with the restricted Pod Security profile (non-root, read-only root filesystem, all
   capabilities dropped, `RuntimeDefault` seccomp, no service-account token, no service links); only the migration Job

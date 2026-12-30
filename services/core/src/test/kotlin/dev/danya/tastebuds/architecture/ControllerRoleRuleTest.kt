@@ -1,6 +1,7 @@
 package dev.danya.tastebuds.architecture
 
 import com.tngtech.archunit.core.importer.ClassFileImporter
+import com.tngtech.archunit.lang.ArchRule
 import dev.danya.tastebuds.core.ArchitectureTest
 import dev.danya.tastebuds.core.catalog.MediaSearchController
 import dev.danya.tastebuds.core.meta.MetaController
@@ -9,13 +10,14 @@ import dev.danya.tastebuds.core.platform.Role
 import dev.danya.tastebuds.core.sessions.AnonSessionController
 import dev.danya.tastebuds.core.takes.TakeController
 import org.junit.jupiter.api.Test
+import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Self-test of the rule in [ArchitectureTest]: its must-fail cases fail for the stated reason. */
+/** Self-test of the rules about roles in [ArchitectureTest]: their must-fail cases fail for the stated reason. */
 class ControllerRoleRuleTest {
     @RestController
     class WithoutRole
@@ -34,8 +36,31 @@ class ControllerRoleRuleTest {
     @RestControllerAdvice
     class Advice
 
-    private fun violations(vararg types: Class<*>): List<String> =
-        ArchitectureTest.controllersOnlyInApiRole
+    class ScheduledWithoutRole {
+        @Scheduled(fixedDelay = 1)
+        fun work() = Unit
+    }
+
+    @ConditionalOnRole(Role.API)
+    class ScheduledTwiceInApiRole {
+        @Scheduled(fixedDelay = 1)
+        @Scheduled(fixedDelay = 2)
+        fun work() = Unit
+    }
+
+    @ConditionalOnRole(Role.WORKER)
+    class ScheduledInWorkerRole {
+        @Scheduled(fixedDelay = 1)
+        fun work() = Unit
+    }
+
+    private fun violations(vararg types: Class<*>) = violations(ArchitectureTest.controllersOnlyInApiRole, *types)
+
+    private fun violations(
+        rule: ArchRule,
+        vararg types: Class<*>,
+    ): List<String> =
+        rule
             .evaluate(ClassFileImporter().importClasses(*types))
             .failureReport
             .details
@@ -75,5 +100,15 @@ class ControllerRoleRuleTest {
         assertEquals(emptyList(), violations(MetaController::class.java))
         assertEquals(emptyList(), violations(MediaSearchController::class.java))
         assertEquals(emptyList(), violations(TakeController::class.java))
+    }
+
+    @Test
+    fun `scheduled work without the role annotation or in the api role breaks the rule`() {
+        val rule = ArchitectureTest.schedulersOnlyInWorkerRole
+        listOf(ScheduledWithoutRole::class.java, ScheduledTwiceInApiRole::class.java).forEach { type ->
+            val violation = violations(rule, type).single()
+            assertTrue(violation.startsWith("Class <${type.name}> is not annotated with @ConditionalOnRole(Role.WORKER)"), violation)
+        }
+        assertEquals(emptyList(), violations(rule, ScheduledInWorkerRole::class.java))
     }
 }

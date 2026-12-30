@@ -57,10 +57,10 @@ Never the token, the session id or a key id.
 |---|---|---|
 | `rate_limit.outcome` | string | `allowed`, `rejected` (429; `rate_limit.reject_reason` says why) or `unavailable` (Redis unreachable or too slow; the request went through) |
 | `rate_limit.cost` | long | Tokens this request costs |
-| `rate_limit.remaining` | long | Tokens left after this request in the bucket that decided: the smaller of the session and IP buckets when allowed, the rejecting bucket when rejected; absent when `unavailable` or when `reject_reason` is `contention` |
+| `rate_limit.remaining` | long | Tokens left after this request in the bucket that decided: the smallest of its buckets when allowed, the rejecting bucket when rejected; absent when `unavailable` or when `reject_reason` is `contention` |
 | `rate_limit.rule` | string | Matching rule (`GET /v1/meta`, `* /v1/...`) or `default`. Needed because `http.route` is `UNMATCHED` on a 429 |
 | `rate_limit.key_type` | string | `ip4`, `ip6` (the key is the /64) or `invalid` (unparsable address, one shared bucket) |
-| `rate_limit.limited_by` | string | Only when `rejected`: `session` (the anonymous session's bucket) or `ip` (the client address bucket) |
+| `rate_limit.limited_by` | string | Only when `rejected`: `session` (the anonymous session's bucket), `ip` (the client address bucket) or `ip_day` (the client address has sent as many requests of this rule as it may in a day) |
 | `rate_limit.reject_reason` | string | Only when `rejected`: `tokens` (the bucket had fewer tokens than the cost) or `contention` (too many parallel requests on one bucket: 16 already in flight on this pod, or 32 lost compare-and-swap attempts; `Retry-After: 1`, the contended bucket was not charged) |
 
 Never the client address, the session id or the bucket key (personal data).
@@ -81,7 +81,7 @@ and `catalog.outcome` (and a timer of the same name). It has no address, because
 | `job.name` | string | `migrate`: the Flyway migration command (docs/deploy/DATABASE.md). `delete_ended_takes`: the worker deletes the takes of ended sessions, every hour |
 | `flyway.migrations_executed` | int | Migrations applied by this run (0 when the schema was current); absent when the run failed |
 | `flyway.schema_version` | string | Schema version after the run, e.g. `2`; absent when the run failed or no migration was ever applied |
-| `takes.deleted` | long | Only with `delete_ended_takes`: how many takes this run deleted. When the run failed, those that it deleted before the failure; absent when there were none |
+| `takes.deleted` | long | Only with `delete_ended_takes`: how many takes this run deleted, 0 when no session had ended. When the run failed, those that it deleted before the failure; absent when it failed before it could delete any |
 
 The `migrate` command writes its event to the console only (no OTLP export); read it with `kubectl logs job/<release>-migrate`.
 `<release>` is the chart fullname, as defined in the [chart README](../../deploy/helm/tastebuds-core/README.md).

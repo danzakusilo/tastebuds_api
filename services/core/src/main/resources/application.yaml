@@ -129,7 +129,7 @@ tastebuds:
     ephemeral-signing-key: false  # true only for local development and tests: a random key per start
   # Changing capacity, refill-tokens or refill-period (top level or under session) changes the Redis key prefix of
   # those buckets: every client, an attacker too, gets a new full bucket, and during a rolling deploy old and new pods
-  # count in separate buckets.
+  # count in separate buckets. The same goes for per-address-and-day of a rule.
   rate-limit:
     # Per-client token buckets in Redis, docs/PLAN.md §8.2. Fails open while Redis is unavailable.
     enabled: true
@@ -153,6 +153,10 @@ tastebuds:
       - method: GET
         pattern: /v1/media/search
         cost: 2            # a new search asks other people's servers; still one a second while somebody types
+      - method: PUT
+        pattern: /v1/me/takes/{mediaId}
+        cost: 1
+        per-address-and-day: 2000  # a new session costs almost nothing, so the limit per session alone can't stop anyone
   catalog:
     # Sent to the media sources as User-Agent. In production add contact details, for example
     # "media-catalog/1.0 (https://example.org; admin@example.org)": Wikimedia allows a client without them only 10
@@ -166,6 +170,8 @@ tastebuds:
       music-brainz: https://musicbrainz.org
       ani-list: https://graphql.anilist.co
       wikidata: https://www.wikidata.org/w/api.php
+  takes:
+    max-per-session: 500
   observability:
     wide-events:
       exclude-paths:

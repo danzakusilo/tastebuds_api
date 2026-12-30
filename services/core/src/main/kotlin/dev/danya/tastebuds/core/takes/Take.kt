@@ -10,4 +10,7 @@ internal class Take(
     val text: String?,
     val spoiler: Boolean,
     val loggedOn: LocalDate?,
-)
+) {
+    fun isSameAs(other: Take): Boolean =
+        compareValues(rating, other.rating) == 0 && text == other.text && spoiler == other.spoiler && loggedOn == other.loggedOn
+}

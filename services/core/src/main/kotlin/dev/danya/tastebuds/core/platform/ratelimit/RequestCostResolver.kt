@@ -8,6 +8,7 @@ import org.springframework.web.util.pattern.PathPatternParser
 internal data class RequestCost(
     val tokens: Long,
     val rule: String,
+    val perAddressAndDay: Long? = null,
 )
 
 internal class RequestCostResolver(
@@ -25,7 +26,7 @@ internal class RequestCostResolver(
             CompiledRule(
                 it.method,
                 PathPatternParser.defaultInstance.parse(it.pattern),
-                RequestCost(it.cost, "${it.method ?: "*"} ${it.pattern}"),
+                RequestCost(it.cost, "${it.method ?: "*"} ${it.pattern}", it.perAddressAndDay),
             )
         }
 
