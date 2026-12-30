@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>How do these works feel to you?</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; color: #1c1c1c; background: #fff; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; color: #555; border-bottom: 1px solid #ccc; padding-bottom: .5rem; }
+  h1 { font-size: 1.6rem; margin: 1.5rem 0 0; }
+  h2 { font-size: 1.1rem; margin: 1.5rem 0 .3rem; }
+  .about { color: #555; margin: 0 0 1.5rem; }
+  button { font: inherit; padding: .7rem 1rem; border: 1px solid #888; border-radius: 6px; background: #f4f4f4; color: inherit; cursor: pointer; }
+  button:hover { background: #e6e6e6; }
+  .choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .8rem; margin: 1rem 0; }
+  .choices button { min-height: 6rem; }
+  .other { display: flex; flex-wrap: wrap; gap: .8rem; margin: 1rem 0; }
+  kbd { display: block; color: #555; font: .85rem system-ui, sans-serif; }
+  .list { columns: 17rem; }
+  .list label { display: block; break-inside: avoid; padding: .15rem 0; }
+  .near li { margin: .4rem 0; }
+</style>
+</head>
+<body>
+<header><span id="progress"></span><button id="save">Save to a file</button></header>
+<main id="main" aria-live="polite"></main>
+<script>
+"use strict";
+const DATA = /* data */ null;
+
+// About 3 minutes for the list, 17 for 18 works with 16 questions each, and 10 for up to 30 groups of neighbours.
+const WORKS_TO_FEEL = 18, WORKS_WITH_NEIGHBOURS = 10, SHOWN = 3;
+// With fewer to choose from, the closest three would be nearly all there are, whoever chose them.
+const FEWEST_CANDIDATES = 12;
+const STORED = "vibe-axes-" + DATA.page;
+
+const byId = new Map(DATA.works.map(work => [work.id, work]));
+let state = {
+  page: DATA.page, part: "pick", known: [],
+  feelGoal: WORKS_TO_FEEL, asked: [], feel: {},
+  groupGoal: WORKS_WITH_NEIGHBOURS, grouped: [], groups: [],
+  done: [],
+};
+let canStore = true;
+try {
+  state = JSON.parse(localStorage.getItem(STORED)) || state;
+} catch { canStore = false; }
+
+function store() {
+  try { localStorage.setItem(STORED, JSON.stringify(state)); } catch { canStore = false; }
+}
+
+const main = document.getElementById("main");
+function element(name, text, ...children) {
+  const made = document.createElement(name);
+  if (text) made.textContent = text;
+  made.append(...children);
+  return made;
+}
+function button(text, key, action) {
+  const made = element("button", text);
+  if (key) made.append(element("kbd", key));
+  made.onclick = action;
+  return made;
+}
+const about = work => work.kind + (work.about ? ", " + work.about : "");
+
+/* The next known work that isn't used yet, of the kind that had the fewest turns, so that films don't take all places. */
+function nextWork(used, isPossible) {
+  const turns = kind => used.filter(id => byId.get(id).kind === kind).length;
+  const open = DATA.works.filter(work => state.known.includes(work.id) && !used.includes(work.id) && isPossible(work));
+  return open.reduce((best, work) => best && turns(best.kind) <= turns(work.kind) ? best : work, null);
+}
+
+function openFeel() {
+  for (;;) {
+    for (const id of state.asked) {
+      const axis = byId.get(id).axes.find(name => !(name in (state.feel[id] || {})));
+      if (axis) return { work: byId.get(id), axis };
+    }
+    const next = state.asked.length < state.feelGoal && nextWork(state.asked, () => true);
+    if (!next) return null;
+    state.asked.push(next.id);
+  }
+}
+
+const candidates = work => work.lists[0].filter(id => state.known.includes(id));
+
+/* The same work comes back only after all others, and a group that two lists share is asked once. */
+function addGroups() {
+  const added = [];
+  while (state.grouped.length < state.groupGoal) {
+    const work = nextWork(state.grouped, work => work.lists && candidates(work).length >= FEWEST_CANDIDATES);
+    if (!work) break;
+    state.grouped.push(work.id);
+    added.push(work);
+  }
+  const first = state.groups.length;
+  for (let list = 0; list < 3; list++) {
+    for (const work of added) {
+      const shown = work.lists[list].filter(id => state.known.includes(id)).slice(0, SHOWN);
+      const same = state.groups.slice(first).find(group => group.work === work.id && shown.every(id => group.shown.includes(id)));
+      if (same) same.lists.push(list);
+      else state.groups.push({ work: work.id, lists: [list], shown });
+    }
+  }
+}
+
+function answerFeel(question, value) {
+  (state.feel[question.work.id] ||= {})[question.axis] = value;
+  state.done.push({ work: question.work.id, axis: question.axis });
+  show();
+}
+function answerGroup(index, fit) {
+  state.groups[index].fit = fit;
+  state.done.push({ group: index });
+  show();
+}
+function forget(id) {
+  state.known = state.known.filter(known => known !== id);
+  state.asked = state.asked.filter(asked => asked !== id);
+  delete state.feel[id];
+  state.done = state.done.filter(done => done.work !== id);
+}
+function back() {
+  const last = state.done.pop();
+  if (!last) state.part = "pick";
+  else if ("group" in last) delete state.groups[last.group].fit;
+  else delete state.feel[last.work][last.axis];
+  show();
+}
+
+let keys = {};
+function show() {
+  main.replaceChildren();
+  keys = {};
+  const view = state.part === "pick" ? showPick : showQuestion;
+  view();
+  store();
+  if (!canStore) main.append(element("p", "This browser doesn't keep what you enter. Save it to a file before you close the page."));
+  window.scrollTo(0, 0);
+}
+
+function showPick() {
+  progress("");
+  main.append(
+    element("h1", "Which of these do you know well enough to say how they feel?"),
+    element("p", "Tick them. Then you say for some of them how they feel to you, and after that which works feel alike. All of it takes about"
+      + " 30 minutes. What you enter is kept in this browser, so you can take a break. There are no wrong answers: say how a work"
+      + " feels to you, not what others think of it."));
+  const count = element("p");
+  const update = () => { count.textContent = `${state.known.length} ticked. With 40 or more from different kinds we learn the most.`; };
+  for (const kind of new Set(DATA.works.map(work => work.kind))) {
+    const list = element("div");
+    list.className = "list";
+    const works = DATA.works.filter(work => work.kind === kind).sort((a, b) => a.title.localeCompare(b.title));
+    for (const work of works) {
+      const box = element("input");
+      box.type = "checkbox";
+      box.checked = state.known.includes(work.id);
+      box.onchange = () => {
+        if (box.checked) state.known.push(work.id); else forget(work.id);
+        update();
+        store();
+      };
+      list.append(element("label", "", box, ` ${work.title} (${work.about || "no year"})`));
+    }
+    main.append(element("h2", kind), list);
+  }
+  update();
+  main.append(count, button("Go on", "", () => { state.part = "questions"; show(); }));
+}
+
+function showQuestion() {
+  const open = openFeel();
+  if (open) return showFeel(open);
+  addGroups();
+  const group = state.groups.findIndex(group => !("fit" in group));
+  if (group >= 0) return showGroup(group);
+  showEnd();
+}
+
+function showFeel(question) {
+  const { work, axis } = question;
+  progress(`Part 1 of 2: work ${state.asked.indexOf(work.id) + 1} of ${state.feelGoal}, question ${work.axes.indexOf(axis) + 1} of ${work.axes.length}`);
+  const choose = value => () => answerFeel(question, value);
+  const { low, high } = DATA.axes[axis];
+  const choices = element("div", "", button(low, "← or 1", choose(-1)), button("neither, or both", "↓ or 2", choose(0)), button(high, "→ or 3", choose(1)));
+  choices.className = "choices";
+  const unknown = () => { forget(work.id); show(); };
+  heading(work);
+  main.append(element("p", "How does it feel to you?"), choices, others(button("I don't know this well enough", "X", unknown)));
+  Object.assign(keys, { ArrowLeft: choose(-1), 1: choose(-1), ArrowDown: choose(0), 2: choose(0), ArrowRight: choose(1), 3: choose(1), x: unknown });
+}
+
+function showGroup(index) {
+  const group = state.groups[index];
+  progress(`Part 2 of 2: group ${index + 1} of ${state.groups.length}`);
+  heading(byId.get(group.work));
+  const list = element("ul");
+  list.className = "near";
+  for (const id of [...group.shown].sort()) list.append(element("li", `${byId.get(id).title} (${about(byId.get(id))})`));
+  const choices = element("div");
+  choices.className = "choices";
+  for (let fit = 0; fit <= group.shown.length; fit++) {
+    const choose = () => answerGroup(index, fit);
+    choices.append(button(["none", "one", "two", "all three"][fit], String(fit), choose));
+    keys[fit] = choose;
+  }
+  keys.x = () => answerGroup(index, null);
+  main.append(
+    element("p", "How many of these three feel like it? They can tell a different story and be of another kind. What counts is the feel."),
+    list, choices, others(button("I can't say", "X", keys.x)));
+}
+
+function showEnd() {
+  progress("Done");
+  const more = () => { state.feelGoal = state.asked.length + 5; state.groupGoal = state.grouped.length + 5; show(); };
+  main.append(
+    element("h1", "Thank you, that is enough."),
+    element("p", `You described ${state.asked.length} works and judged ${state.groups.length} groups. Save it to a file now, and give that file`
+      + " to scripts/vibes/report.py."));
+  if (!state.groups.length) {
+    main.append(element("p", "There were no groups of works to compare, because that needs more works of different kinds that you know."
+      + " You can tick more."));
+  }
+  main.append(element("p", "If you like to go on, every further work makes the result surer."),
+    others(button("Five more works and their neighbours", "", more), button("Tick more works that I know", "", () => { state.part = "pick"; show(); })));
+}
+
+function heading(work) {
+  const line = element("p", about(work));
+  line.className = "about";
+  main.append(element("h1", work.title), line);
+}
+function others(...buttons) {
+  const row = element("div", "", ...buttons, button("Back", "Backspace", back));
+  row.className = "other";
+  keys.Backspace = back;
+  return row;
+}
+function progress(text) { document.getElementById("progress").textContent = text; }
+
+document.addEventListener("keydown", event => {
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+  const action = keys[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+  if (action) { event.preventDefault(); action(); }
+});
+
+document.getElementById("save").onclick = () => {
+  const { page, feel, groups } = state;
+  const judged = groups.filter(group => "fit" in group);
+  const link = element("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({ page, feel, groups: judged }, null, 1)], { type: "application/json" }));
+  link.download = "vibe-judgement.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+};
+
+show();
+</script>
+</body>
+</html>

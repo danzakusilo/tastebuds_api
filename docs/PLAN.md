@@ -337,7 +337,8 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
 
 ### Phase 3: Vibe engine and matching (vertical slice 2, the core value)
 - **Entry gate:** the vibe-axis report recommends a rubric with acceptable stability and agreement. **This check is
-  still open.** The quick match (task 021) was built before it, on 2026-12-30, with the 16 axes of §5.1 as a draft and a table
+  still open.** Its tools are ready ([`scripts/vibes`](../scripts/vibes/README.md), task 023), but nobody has asked the model or
+  judged yet. The quick match (task 021) was built before it, on 2026-12-30, with the 16 axes of §5.1 as a draft and a table
   of words instead of the model. The main agent decided that during its session, not the user, because the check needs a key for
   the model and ratings by a person. Every stored vibe and match has the version of the table, so other axes mean computing
   again, not migrating data.

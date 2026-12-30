@@ -139,7 +139,7 @@ numbers are lower. Knowing a work's words also doesn't mean that they say much: 
 feel exactly the same.
 
 ## What is a draft
-The axes haven't been checked against ratings by people yet (docs/PLAN.md §11), and a table of words can't know that one
+The axes haven't been checked against ratings by people yet ([how one can do that](../../scripts/vibes/README.md)), and a table of words can't know that one
 drama is tender and another one cruel. It also knows only what the sources say. Nothing in the tags of "Persepolis" says how
 terrible parts of it are, so it doesn't count as heavy. And it believes them: Wikidata calls Agatha Christie's first detective
 novel "romantic fiction", so it comes up for "Pride and Prejudice". A song with few genres of its own has some of its singer in
