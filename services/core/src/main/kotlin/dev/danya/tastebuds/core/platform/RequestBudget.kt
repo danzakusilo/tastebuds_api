@@ -1,4 +1,4 @@
-package dev.danya.tastebuds.core.catalog
+package dev.danya.tastebuds.core.platform
 
 import org.springframework.dao.DataAccessException
 import org.springframework.data.redis.core.StringRedisTemplate
@@ -22,11 +22,11 @@ internal sealed interface BudgetAnswer {
         val wait: Duration,
     ) : BudgetAnswer
 
-    /** Nobody can count now. A search can do without the sources, and their limits are not ours to break. */
+    /** Nobody can count now. Whatever costs others or us something doesn't happen then. */
     data object Unavailable : BudgetAnswer
 }
 
-/** Counts requests to the sources, together for all instances. */
+/** Counts requests that cost somebody something, together for all instances. */
 internal fun interface RequestBudget {
     /** Takes [requests] from each of the budgets in [limits], or from none of them. Then the first one with too few left refuses. */
     fun take(
@@ -37,6 +37,8 @@ internal fun interface RequestBudget {
 
 internal class RedisRequestBudget(
     private val redis: StringRedisTemplate,
+    /** Keeps the budgets of one module apart from those of another. */
+    private val module: String,
 ) : RequestBudget {
     override fun take(
         requests: Int,
@@ -45,7 +47,7 @@ internal class RedisRequestBudget(
         val names = limits.keys.toList()
         val arguments = listOf(requests) + limits.values.flatMap { listOf(it.requests, it.window.toMillis()) }
         return try {
-            val (refusedBy, wait) = redis.execute(TAKE, names.map { "catalog:budget:$it" }, *arguments.map(Any::toString).toTypedArray())
+            val (refusedBy, wait) = redis.execute(TAKE, names.map { "$module:budget:$it" }, *arguments.map(Any::toString).toTypedArray())
             if (refusedBy == 0L) BudgetAnswer.Granted else BudgetAnswer.Refused(names[refusedBy.toInt() - 1], Duration.ofMillis(wait))
         } catch (_: DataAccessException) {
             BudgetAnswer.Unavailable

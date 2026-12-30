@@ -7,6 +7,7 @@ import dev.danya.tastebuds.core.catalog.sources.Found
 import dev.danya.tastebuds.core.catalog.sources.FoundMedia
 import dev.danya.tastebuds.core.catalog.sources.MediaSource
 import dev.danya.tastebuds.core.catalog.sources.SourceGuard
+import dev.danya.tastebuds.core.platform.RequestLimit
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired

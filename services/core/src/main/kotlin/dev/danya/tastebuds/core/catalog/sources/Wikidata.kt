@@ -1,9 +1,9 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
-import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
 import dev.danya.tastebuds.core.catalog.searchForm
+import dev.danya.tastebuds.core.platform.RequestLimit
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.net.URLEncoder

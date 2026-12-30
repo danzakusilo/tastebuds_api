@@ -1,4 +1,4 @@
-package dev.danya.tastebuds.core.catalog
+package dev.danya.tastebuds.core.platform
 
 import dev.danya.tastebuds.core.RedisTestcontainersConfiguration
 import dev.danya.tastebuds.core.RedisTestcontainersConfiguration.Companion.REDIS_PORT
@@ -24,7 +24,7 @@ class RequestBudgetTest {
     ): T {
         val connections = LettuceConnectionFactory(RedisStandaloneConfiguration(host, port)).apply { afterPropertiesSet() }
         try {
-            return block(RedisRequestBudget(StringRedisTemplate(connections)))
+            return block(RedisRequestBudget(StringRedisTemplate(connections), "test"))
         } finally {
             connections.destroy()
         }

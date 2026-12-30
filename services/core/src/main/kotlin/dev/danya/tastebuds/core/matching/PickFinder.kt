@@ -3,8 +3,6 @@ package dev.danya.tastebuds.core.matching
 import dev.danya.tastebuds.core.catalog.KnownWork
 import dev.danya.tastebuds.core.catalog.MediaCatalog
 import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
-import dev.danya.tastebuds.core.platform.ConditionalOnRole
-import dev.danya.tastebuds.core.platform.Role
 import dev.danya.tastebuds.core.takes.Tastes
 import dev.danya.tastebuds.core.vibes.Vibes
 import dev.danya.tastebuds.core.vibes.WorkVibe
@@ -17,7 +15,6 @@ import java.util.UUID
  * them (docs/matching/README.md).
  */
 @Component
-@ConditionalOnRole(Role.API)
 internal class PickFinder(
     private val tastes: Tastes,
     private val vibes: Vibes,
@@ -26,13 +23,15 @@ internal class PickFinder(
     /** Changes with every rule that can change the picks. */
     val version = "$RULES/${vibes.version}"
 
+    /** [lot] decides which people count when there are too many. */
     fun find(
         works: List<KnownWork>,
         session: AnonSessionPrincipal,
+        lot: ByteArray,
     ): List<Pick> {
         val ids = works.map { it.summary.id }
         val favourites = Favourites(works.map { it.summary.kind }.toSet(), works.mapNotNull { vibes.of(it).feel })
-        val loved = tastes.alsoLoved(ids, except = session).associateBy { it.mediaId }
+        val loved = tastes.alsoLoved(ids, except = session, lot).associateBy { it.mediaId }
         val found = vibesOf(loved.keys) + vibes.near(favourites.feels, Candidate.CLOSE, Candidate.BONUS, NEAR_PER_KIND)
         val others = found.distinctBy { it.mediaId }.filter { it.mediaId !in ids }
         val disliked = tastes.dislikedBy(session, others.map { it.mediaId })

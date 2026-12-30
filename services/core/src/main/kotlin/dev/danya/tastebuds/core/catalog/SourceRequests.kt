@@ -5,6 +5,9 @@ import dev.danya.tastebuds.core.catalog.sources.MediaSource
 import dev.danya.tastebuds.core.catalog.sources.SourceAnswer
 import dev.danya.tastebuds.core.catalog.sources.SourceFailure
 import dev.danya.tastebuds.core.catalog.sources.SourceOutcome
+import dev.danya.tastebuds.core.platform.BudgetAnswer
+import dev.danya.tastebuds.core.platform.RequestBudget
+import dev.danya.tastebuds.core.platform.RequestLimit
 import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationRegistry
 import org.slf4j.Logger
