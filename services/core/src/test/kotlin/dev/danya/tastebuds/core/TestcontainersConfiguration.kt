@@ -30,8 +30,7 @@ class TestcontainersConfiguration {
     companion object {
         const val MIGRATOR_DB_USER = "migrator"
         const val MIGRATOR_DB_PASSWORD = "test"
-        val POSTGRES_IMAGE: DockerImageName =
-            DockerImageName.parse("pgvector/pgvector:0.8.7-pg17").asCompatibleSubstituteFor("postgres")
+        val POSTGRES_IMAGE: DockerImageName = JooqClasses.POSTGRES_IMAGE
 
         const val APP_DB_USER = "tastebuds_app"
         const val APP_DB_PASSWORD = "test"
