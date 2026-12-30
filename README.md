@@ -41,7 +41,7 @@ Then open Grafana → Explore → Tempo/Loki and search for service `tastebuds-c
 | `build-logic` | Gradle convention plugins and quality gates |
 | `deploy` | Local compose stack; Helm/k8s from Phase 1 |
 | `docs` | [Plan](docs/PLAN.md), [tasks](docs/tasks), [backlog](docs/backlog), [wide event schema](docs/observability/WIDE_EVENT_SCHEMA.md) |
-| `.claude` | Agent roles, orchestration skills, scope-guard hook |
+| `.claude` | Agent roles, the `/task` workflow, scope-guard hook ([how agents work here](docs/agentic/WORKFLOW.md)) |
 
 ## License
 Apache License 2.0, see [LICENSE](LICENSE).

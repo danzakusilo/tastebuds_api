@@ -1,7 +1,11 @@
-# Task specs
+# Plans
 
-Every change made by an implementer agent starts as a spec in this folder: `NNN-short-slug.md`, created from
-[TEMPLATE.md](TEMPLATE.md) by the planner. See [docs/agentic/WORKFLOW.md](../agentic/WORKFLOW.md).
+A change of more than a few files starts as a one-page plan in this folder: `NNN-short-slug.md`, created from
+[TEMPLATE.md](TEMPLATE.md). See [docs/agentic/WORKFLOW.md](../agentic/WORKFLOW.md).
+
+Tasks 001–016 were written for an earlier workflow and are much longer. One that is still READY counts as a plan that was
+agreed: its goal, decisions, allowed paths and acceptance criteria are fixed, and its design notes are advice. Where it
+has no "Decisions" section, the design notes hold the decisions, and they are fixed too.
 
 | ID | Title | Phase | Status |
 |----|-------|-------|--------|
@@ -16,8 +20,8 @@ Every change made by an implementer agent starts as a spec in this folder: `NNN-
 | [009](009-helm-chart-core.md) | Helm chart for core: api/worker Deployments, migration Job hook, restricted pod security, `scripts/k8s/lint.sh` in CI (depends on 008) | 1 | DONE |
 | [010](010-local-k3d-cluster.md) | Local k3d cluster: pinned tools, CloudNativePG with roles and pgvector, Redis (depends on 008, 009) | 1 | READY |
 | [011](011-deploy-core-local-smoke.md) | Deploy core to k3d with in-cluster LGTM; exit-criterion smoke test (depends on 009, 010) | 1 | READY |
-| [012](012-rate-limit-contention-fail-closed.md) | Cap parallel calls per bucket: in-flight cap per key + Bucket4j retry cap, contention gets 429 instead of failing open; fail-open tests name the failure (audit B1, D3) | 1 | READY |
-| [013](013-docs-audit-fixes.md) | Documentation fixes from the spec audit (C1–C11): leaked keys and rotation, DNS lookups in forwarded headers, DB default privileges, error gaps | 1 | READY |
-| [014](014-tests-name-the-reason.md) | Tests name the reason: least-privilege SQLSTATE 42501, V2 default privileges, controllers only in the api role (audit D1, D2, D4) | 1 | READY |
-| [015](015-agentic-scripts-hardening.md) | Agentic scope scripts: fail-closed hook (EXIT trap, path checks, stale active-task hint), review-log text that cannot change spec structure, tested git listings | 1 | READY |
+| [012](012-rate-limit-contention-fail-closed.md) | Cap parallel calls per bucket: in-flight cap per key + Bucket4j retry cap, contention gets 429 instead of failing open; fail-open tests name the failure (audit B1, D3) | 1 | DONE |
+| [013](013-docs-audit-fixes.md) | Documentation fixes from the spec audit (C1–C11): leaked keys and rotation, DNS lookups in forwarded headers, DB default privileges, error gaps | 1 | DONE |
+| [014](014-tests-name-the-reason.md) | Tests name the reason: least-privilege SQLSTATE 42501, V2 default privileges, controllers only in the api role (audit D1, D2, D4) | 1 | DONE |
+| [015](015-agentic-scripts-hardening.md) | Agentic scope scripts: fail-closed hook (EXIT trap, path checks, stale active-task hint), review-log text that cannot change spec structure, tested git listings | 1 | DONE |
 | [016](016-ci-and-test-hygiene.md) | Pin GitHub Actions to commits, Boot security test starter so `@WithMockUser` works, un-ignore `docs/build/` | 1 | READY |

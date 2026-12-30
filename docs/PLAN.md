@@ -34,7 +34,7 @@ emphasis on **observability, iteration speed, agentic development, security, and
 | D6 | Observability backend | Self-hosted Grafana LGTM (Loki/Tempo/Mimir/Grafana) via OTel Collector; exporter switch for New Relic / Grafana Cloud | |
 | D7 | Retention | Raw telemetry **14 days**; LLM digests **90 days**; export on demand | |
 | D8 | API style | REST + OpenAPI 3.1 (generated, committed, diff-checked in CI) under `/v1`; SSE for live feed later | |
-| D9 | Agent loop | Planner **Opus** → Implementer **Sonnet** → Reviewer **Opus**, max 3 review rounds, then human handoff; scope enforced by a hook | See `docs/agentic/WORKFLOW.md` |
+| D9 | Agent loop | **One builder and one review.** The session plans the change with the user, a builder agent writes it, and a fresh reviewer agent reads it once; only defects block. Changes to security or a migration get a second reviewer that tries to break them | Revised 2026-12-30: was planner → implementer → up to 3 review rounds. `tastebuds_app` found that this wrote most changes twice and found few defects. See `docs/agentic/WORKFLOW.md` |
 | D10 | Git | `main` branch, GitHub remote `danzakusilo/tastebuds_api`, CI on GitHub Actions | |
 | D11 | Persistence | PostgreSQL 17 + pgvector; **jOOQ** (typesafe SQL, no string-built queries) + Flyway | |
 | D12 | Messaging | Kafka (KRaft); **Spring Modulith event publication registry** (JDBC) + event externalization to Kafka instead of a hand-rolled outbox; idempotent consumers; DLQs | Strimzi on k8s. Revised 2026-11-15: Modulith already ships the outbox |
@@ -249,9 +249,9 @@ Target baseline: **OWASP ASVS 5.0 Level 2** (D15) with selected L3 controls for 
 ## 9. Agentic development workflow
 
 See `docs/agentic/WORKFLOW.md` (authoritative). Summary:
-1. **Plan** (Opus, `planner` agent): writes `docs/tasks/NNN-slug.md` from `TEMPLATE.md`: goal, non-goals, **allowed paths**, acceptance criteria, required tests, coverage gate.
-2. **Implement** (Sonnet, `implementer` agent): works only within allowed paths. A PreToolUse hook (`.claude/hooks/scope-guard.sh`) **blocks** edits outside them. Unrelated findings go to `docs/backlog/`, never fixed in place.
-3. **Review** (Opus, `reviewer` agent): checks the diff against the spec, scope, tests and coverage; returns `APPROVE` or `CHANGES_REQUESTED` with numbered items. Max 3 rounds, then handoff to the human with a summary.
+1. **Plan:** the session agrees the change with the user in plain words. A change of more than a few files gets a one-page plan, `docs/tasks/NNN-slug.md`, with its **allowed paths**.
+2. **Build** (`builder` agent): writes the code and the tests inside the allowed paths, and decides what the plan leaves open. Unrelated findings go to `docs/backlog/`, never fixed in place.
+3. **Review** (`reviewer` agent): reads the finished change once. Only defects block it. Changes to security or a migration get a second reviewer that only tries to break them.
 4. **Gate:** `./gradlew check` (tests, Kover, ktlint, detekt, ArchUnit/Modulith) must pass; the same command runs in CI.
 
 ## 10. Infrastructure and budget (D2: ≤ $200/mo)
@@ -287,7 +287,7 @@ that introduces them; the budget is enforced by the cost meter, not by estimates
 
 ## 11. Phases
 
-Each phase ends with a demoable, observable, secured increment. Exit criteria are checked by the reviewer agent.
+Each phase ends with a demoable, observable, secured increment. Exit criteria are checked with the user before the next phase starts.
 
 ### Phase 0: Foundations *(done 2026-11-15; hardening done 2026-11-18)*
 - ✅ Gradle multi-module + convention plugins; quality gates (Kover 70% floor, ktlint, detekt, ArchUnit, Modulith verification).
