@@ -69,6 +69,10 @@ step "Kubeconfig .tools/kubeconfig"
 mv "$KUBECONFIG.tmp" "$KUBECONFIG"
 kube wait --for=condition=Ready node --all --timeout=180s >&2
 
+step "Leftovers of a scan that was killed"
+kube delete namespace security-scan --ignore-not-found --timeout=120s >&2
+kube delete networkpolicy --all-namespaces --field-selector metadata.name=no-internet >&2
+
 step "CloudNativePG operator"
 helm_local upgrade --install cnpg cloudnative-pg --repo https://cloudnative-pg.github.io/charts --version 0.29.2 \
   --namespace cnpg-system --create-namespace --hide-notes --wait --timeout 5m >&2

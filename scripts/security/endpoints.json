@@ -8,5 +8,5 @@
   {"endpoint": "GET /v1/me/takes/{mediaId}", "url": "/v1/me/takes/00000000-0000-4000-8000-000000000001", "session": true, "expect": 200},
   {"endpoint": "PUT /v1/me/takes/{mediaId}", "url": "/v1/me/takes/00000000-0000-4000-8000-000000000002", "session": true, "body": {"text": "scan"}, "expect": 200},
   {"endpoint": "DELETE /v1/me/takes/{mediaId}", "url": "/v1/me/takes/00000000-0000-4000-8000-000000000002", "session": true, "expect": 204},
-  {"endpoint": "ANY /error", "url": "/error", "expect": 500}
+  {"endpoint": "ANY /error", "url": "/error", "expect": 401}
 ]

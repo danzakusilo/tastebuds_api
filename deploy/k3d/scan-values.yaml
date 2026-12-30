@@ -12,11 +12,14 @@ extraEnv:
           "session": {"capacity": 1000000, "refill-tokens": 1000000},
           "rules": []
         },
-        "tastebuds.catalog.sources": {
-          "open-library": "http://127.0.0.1:9",
-          "music-brainz": "http://127.0.0.1:9",
-          "ani-list": "http://127.0.0.1:9",
-          "wikidata": "http://127.0.0.1:9"
+        "tastebuds.catalog": {
+          "new-searches-per-address-and-day": 10000,
+          "sources": {
+            "open-library": "http://127.0.0.1:9",
+            "music-brainz": "http://127.0.0.1:9",
+            "ani-list": "http://127.0.0.1:9",
+            "wikidata": "http://127.0.0.1:9"
+          }
         },
         "logging.level": {"_org.springframework.web.servlet.HandlerMapping.Mappings": "debug"}
       }
