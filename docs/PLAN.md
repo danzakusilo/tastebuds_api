@@ -102,7 +102,8 @@ Roles: `tastebuds.role=api|worker|all` (`all` for local dev). Kafka listeners an
 
 ### 3.3 Kafka topics (initial)
 `catalog.media-ingested`, `takes.take-upserted`, `vibes.vectors-updated`, `matching.recompute-requested`,
-`imports.job-submitted`, `social.activity`, `feedback.submitted` + a `.dlq` per consumer group.
+`imports.job-submitted`, `social.activity`, `feedback.submitted` + a `.dlq` for each topic. So far there is
+`matching.recompute-requested`, with the id of the match.
 Keys = aggregate ID (ordering per entity). Schemas: JSON Schema, versioned, contract-tested.
 
 ## 4. Domain model (sketch)
@@ -157,6 +158,7 @@ score(a,b) = w1·overlap_idf(a,b)          # shared media weighted by rarity (ID
 ### 5.6 LLM safety and cost
 - User text is **data**: strict JSON-schema structured output, no tools, rubric in the system prompt, output validated and clamped.
 - Async only (Kafka worker), never on the request path. Cache keyed by hash(normalized text + rubric version).
+- Built for the texts on takes in task 022: [what it costs, what stops it and what a text can't do](matching/README.md#what-somebody-wrote).
 - Per-anon-session and per-user daily budgets; a global monthly cost meter with a circuit breaker (degrades to overlap + catalog-prior matching).
 - Batch API for catalog annotation backfills, and for the text of imported reviews (under the cost meter).
 
@@ -284,8 +286,8 @@ See `docs/agentic/WORKFLOW.md` (authoritative). Summary:
 | **Total** | | **≈ 16 GB** → 24 GB cluster leaves room for one node failure only by shedding LGTM/Argo CD |
 
 Levers if it doesn't fit: Grafana Cloud free tier instead of in-cluster LGTM (−3.5 GB), Argo CD → Flux (−0.7 GB), single
-Postgres instance with WAL archiving instead of a standby. Pricing for LLM and embeddings gets re-verified in the task
-that introduces them; the budget is enforced by the cost meter, not by estimates.
+Postgres instance with WAL archiving instead of a standby. Claude Haiku 5.5 costs $0.10 for a million tokens of input and $0.50 for
+output (checked 2026-12-30), about $0.0004 for a text. Pricing for embeddings gets re-verified in the task that introduces them; the budget is enforced by the cost meter, not by estimates.
 
 ## 11. Phases
 
@@ -316,9 +318,8 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
 - DB roles (`app_rw`, `migrator`) with Flyway as a separate Job (task 008); ✅ jOOQ classes generated from the
   migrations and committed (task 017, with the first real tables).
 - ✅ Anonymous sessions (signed tokens, 30-day TTL; task 006 done) + rate limiting (task 001 done, Bucket4j/Redis,
-  cost-weighted; a bucket per anon session, task 007 done). Per-session LLM budgets (§5.6) arrive with their first
-  consumer, the Phase 3 extraction worker and cost meter; until then the rate limiter bounds abuse.
-- Kafka (Strimzi on k3d) + Spring Modulith event externalization (D12).
+  cost-weighted; a bucket per anon session, task 007 done). ✅ LLM budgets per session and address (§5.6, task 022).
+- ✅ Kafka (Strimzi on k3d) + Spring Modulith event externalization (D12), task 022.
 - ✅ Threat model v1 and a test that asks every endpoint who may use it (task 024); limits also count IPv6 /48 networks,
   and spans hold no ids (task 025).
 - ✅ k3d in CI with the task 011 smoke test and a ZAP scan (task 026).
@@ -342,6 +343,8 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
   of words instead of the model. The main agent decided that during its session, not the user, because the check needs a key for
   the model and ratings by a person. Every stored vibe and match has the version of the table, so other axes mean computing
   again, not migrating data.
+- Reading the texts on the favourites of a match, with a draft rubric, a cost ledger and a circuit breaker (task 022). It is built and
+  off: no key is set, and nothing has been read by the real model yet.
 - Rubric v1 + anchors, catalog prior annotation (batch), take extraction worker, embeddings, pgvector HNSW.
 - Quick match (overlap-IDF) → deep match → explanations → partial reveal for anon. The quick match returns picks
   with a refinement status (§6 client contract, spec F01).

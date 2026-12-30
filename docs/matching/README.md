@@ -104,7 +104,84 @@ the title of a favourite (the film of the book), and what the session rated 2.5 
 `fallback` is true when none of the picks has people behind it.
 
 **The reason** of a close pick names what it and the closest favourite have in common, in words from `VibeWording.kt`. A pick
-that isn't close is there because of people, and its reason says that. No text of a person is ever used.
+that isn't close is there because of people, and its reason says that. No text of a person is ever quoted.
+
+## What somebody wrote
+Two people can love the same film for opposite reasons. When a favourite has a text, the match is answered at once with the picks
+from above and the status `REFINING`. Then the worker has a language model (Claude Haiku 5.5) read the text, finds the picks
+again, and the status becomes `REFINED`. When that isn't possible within 25 seconds, it is `SKIPPED` and the first picks stay. The
+app stops asking after 30.
+
+- **What the model does.** It gets the kind and title of the work and the text, and says for each of the 16 axes a value and how
+  sure it is. How it should judge is in [`vibes/rubric.md`](../../services/core/src/main/resources/vibes/rubric.md), one file to
+  read and correct: both ends of every axis, a few rules and examples. It has a version in its first line, like the word table.
+  A new version reads texts again when somebody asks for a match with them, and that costs money.
+- **What it changes.** For this match, the favourite feels like the text says, as far as the text is sure. What the text leaves out
+  counts less than before, down to half (`NoteFeel`). Everything after that is the same: which works are close, the turns, and the
+  reasons, which name what the picks have in common with that feel. What other people love isn't affected.
+- **What it doesn't change.** Nothing that others see. The feel of the work itself stays as it is.
+- With several texts, one that could be read is enough for `REFINED`. When no work feels like the text says, the match is
+  `SKIPPED`, because the first picks are better than none.
+- **The way there.** The request stores the match together with an event, which Spring Modulith then sends to the Kafka topic
+  `matching.recompute-requested`. It holds the id of the match and nothing else. The worker loads the text from the database.
+  Nothing is read when somebody only saves a take.
+
+### What it costs, and what stops it
+Every call is a row in `core.llm_call`, without a hint at whose text it was. Before a call, the highest price that it can have is
+added to the month in `core.llm_month`, in one statement that does nothing when the limit would be exceeded. Afterwards it is
+replaced by the price of the tokens that were used. So the sum of a month never exceeds the limit, however many workers there are.
+When nobody knows what a call has cost (a timeout, an error of the server, a worker that died), it keeps the highest price.
+
+| Limit | Default | Setting under `tastebuds.reading` |
+|---|---|---|
+| A calendar month (UTC), everything together | 20 dollars | `dollars-per-month` |
+| New texts of a session in 24 hours | 20 | `notes-per-session-and-day` |
+| New texts of an address in 24 hours | 60, and 240 for a whole IPv6 /48 network | `notes-per-address-and-day` |
+
+By the prices of 2026-12-30 (0.10 dollars for a million tokens of input, 0.50 for output) a short text costs about 0.0004 dollars,
+**estimated** with 2,500 tokens of input and 350 of output, and at most 0.0016. So 20 dollars are enough for at least 12,000 short
+texts, and probably for 50,000. The longest text can cost up to 0.005 dollars.
+
+The two limits for a day are counted in Redis, before the match is answered. Without Redis no new text is read. The same text about
+the same work is read once, for everybody who wrote it, but counts once for each take. Only the texts that were counted are
+read: when one is replaced in the meantime, the match is `SKIPPED`. **Somebody with about two hundred addresses, or fifty IPv6 /48
+networks, can still use up the month in a day.** Then matches go on without texts until the
+next month, or until somebody raises the limit.
+
+Reading pauses for everybody when the model refuses requests (for as long as it asks, or five minutes), and for five minutes after
+three failures in a row. An answer that we can't use, or a request that it doesn't accept, is no reason for a pause, because a text
+could cause it.
+
+What was spent, and on what:
+```sql
+SELECT month, cost / 1e9 AS dollars FROM core.llm_month ORDER BY month DESC;
+SELECT called_at::date AS day, outcome, count(*), sum(cost) / 1e9 AS dollars, max(paused_until) AS paused_until
+FROM core.llm_call GROUP BY 1, 2 ORDER BY 1 DESC, 2;
+```
+Every message also leaves a wide event with the price ([schema](../observability/WIDE_EVENT_SCHEMA.md)).
+
+### When something fails
+| What | What happens |
+|---|---|
+| No key, over a limit of a day, or no Redis | `SKIPPED` in the first answer. Nothing is sent |
+| Over the limit of the month, or a pause | `REFINING`, and `SKIPPED` as soon as the worker sees it |
+| The model fails, is slower than 8 seconds or answers nonsense | `SKIPPED`. The text isn't sent again for this match. It is for the next one, unless the answer was nonsense |
+| Kafka is down | Matches and takes go on. The event waits in `core.event_publication` and is sent again every few seconds. A match that waited too long is `SKIPPED` |
+| No worker runs, or it is too slow | `SKIPPED` after 25 seconds. Messages that come too late do nothing |
+| A worker stops for an update | It finishes the match it is working on. The other messages go to the next worker |
+| A worker is killed during a call | The message comes again, but the text isn't sent again, because nobody knows whether the call was paid. The match is `SKIPPED`. The next match with this text reads it, from one minute later |
+| A message fails three times | It goes to `matching.recompute-requested.dlq` ([how to see and repeat it](../deploy/LOCAL_CLUSTER.md#messages-that-were-put-aside)) |
+
+### What a text can't do
+The model gets it as data in a JSON object, apart from the rubric, and has no tools. We take 32 numbers from its answer, cut them to
+their range, and throw everything else away. So a text that talks the model into something changes the feel of its own work, in a
+match that only its writer sees. Nothing the model writes is shown, stored or logged.
+
+### Deleting
+Triggers on `core.take` delete with a text what was understood of it (unless somebody else wrote the same about the same work) and
+the picks that count it. The match then has its first picks again and is `SKIPPED`. This also happens when a text is replaced, when
+a session ends, and while a worker is reading: it then finds no row to save its answer in. The row in `core.llm_call` stays,
+because the money is spent.
 
 ## What it costs
 Nearest works are found by comparing the favourites with every work in one pass over `core.media_vibe`, without an index.
@@ -144,4 +221,7 @@ drama is tender and another one cruel. It also knows only what the sources say. 
 terrible parts of it are, so it doesn't count as heavy. And it believes them: Wikidata calls Agatha Christie's first detective
 novel "romantic fiction", so it comes up for "Pride and Prejudice". A song with few genres of its own has some of its singer in
 the starter catalogue, which is why "I Kissed a Girl" counts as gospel and comes up for "Imagine". All of this gets better
-with the language model.
+when the language model reads about the works too (task 023).
+
+The rubric for texts and how much a text counts are drafts as well. No real text has been read with it yet: all tests use a made-up
+model.

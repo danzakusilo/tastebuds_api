@@ -15,6 +15,7 @@ Everything can be used without an account. A session is free, so assume that an 
 | save 2,000 takes a day from one address, 8,000 from one IPv6 network of the size /48, and more from more networks | read, change or delete the take of another session, or find out that it exists |
 | use up what we may ask the media sources, so that others find only what is stored already. Two or three addresses are enough | make the service call an address of their choice, or put a work of their own into the catalog through our API |
 | use up the daily limits of the people who share their address: nobody there can save a take or find anything new until the next day | act as another session without its token |
+| use up the money for reading texts with about two hundred addresses, so that nobody's text counts until the next month | make us spend more than the limit of the month, or change with a text what others see |
 | see from the id of a work when it was first found here, and test whether somebody searched for an exact text in the last day | see who searched for it, who has a take on it, or how many have |
 
 ## What is worth attacking
@@ -23,8 +24,9 @@ Everything can be used without an account. A session is free, so assume that an 
 3. **Sessions.** The token is the only proof of whose takes they are. Whoever has the signing key can make a valid token for
    any session id.
 4. **The service itself:** its time, its database space, and the goodwill of the media sources, who can block us.
-5. **The catalog.** Wrong or offensive data there reaches everybody.
-6. **The way into it all:** database passwords, the cluster, the build.
+5. **Our money.** Reading a text with the language model costs some, and whoever has the key can spend it elsewhere.
+6. **The catalog.** Wrong or offensive data there reaches everybody.
+7. **The way into it all:** database passwords, the cluster, the build.
 
 ## Who could attack
 - **Anyone on the internet**, with a script, many free sessions and perhaps many addresses.
@@ -39,17 +41,20 @@ Everything can be used without an account. A session is free, so assume that an 
 flowchart LR
     people([Anyone]) -->|token in a header| api
     api -->|words of a search| sources([Wikidata, AniList,<br/>Open Library, MusicBrainz])
+    worker -->|"texts, only for a match"| model([Anthropic])
     subgraph cluster [Our cluster]
         api --> redis[(Redis<br/>limits)]
         api --> db[(Postgres<br/>takes, catalog)]
         worker --> db
+        api -->|id of a match| kafka[(Kafka)] --> worker
         migrate[migrate job] -->|as owner of the tables| db
         api --> telemetry[(logs, events, traces)]
         worker --> telemetry
     end
 ```
 
-Nothing that crosses the border of the cluster is trusted: neither what people send nor what the sources answer. Inside the
+Nothing that crosses the border of the cluster is trusted: neither what people send nor what the sources and the language
+model answer. Inside the
 cluster the parts trust each other today.
 
 ## Sessions
@@ -139,6 +144,36 @@ Matching is the first feature where the takes of one person change what another 
 the only fan of a rare work can add two sessions of their own and ask with a third. In a few days that shows which works of the
 catalogue that person loves, also ones that nobody suspected ([backlog](../backlog/2026-12-30-matching-reveals-loves-by-bulk-guessing.md)).
 
+### Reading what people wrote
+When somebody asks for a match and has written about a favourite, a language model of Anthropic reads the text
+([how it works](../matching/README.md#what-somebody-wrote)). Without a key, nothing is sent.
+
+| Someone tries to | What stops them | Where |
+|---|---|---|
+| spend our money | Each call is set aside with its highest price before it is sent, in one statement that does nothing over the limit of the month (20 dollars). So parallel workers can't exceed it. A session can have 20 new texts read a day, an address 60 and an IPv6 /48 network 240. Without Redis nothing is read | `CallLedger`, `NoteReader`, `NoteReaderTest`, `RefinedMatchIntegrationTest` |
+| have more read than was counted, by changing a text at the right moment | Only the texts that were counted are read. When one was replaced in the meantime, the match does without | `MatchMaker`, `RefinedMatchIntegrationTest` |
+| make a text give orders to the model | The model gets it as data, apart from our rules, and has no tools. Of its answer we use only 32 numbers, cut to their range. A text that fools it changes only the match of its own writer | `ModelClient`, `NoteReaderTest` |
+| steer the picks of others with a text | What a text says counts only in that match. The feel of the work and what others love stay as they are | `MatchRefinement`, `NoteFeel` |
+| find texts, the key or answers of the model in logs, events, traces or Kafka | They are never written there. A message has the id of a match and nothing else | `RefinedMatchIntegrationTest` |
+| get the key | It comes from a Secret that only the worker reads. The api only knows whether there is one | `deployment-worker.yaml`, `deployment_api_test.yaml` |
+| get at what was understood of a deleted text | It is deleted with the text, also while the model is reading, and so are the picks that counted it | `V9__note_reading.sql`, `V10__refined_match.sql`, `RefinedMatchIntegrationTest` |
+
+**What goes to Anthropic:** the text as it was written, and the title and kind of the work. No id, session, address, date or rating.
+What people write about themselves goes along, so the app has to tell them before they write
+([what leaves our system](ANON_SESSIONS.md#what-leaves-our-system)).
+
+**What is stored:** 32 numbers for each text, under a hash of the text, the work and the version of our rules. They are deleted
+with the last take that has this text. Of each call we keep the time, the price and how it went, without a hint at whose text it was. That stays.
+
+**Open:** about two hundred addresses, or fifty /48 networks, can use up the money of a month in a day. Then matches go on without
+texts until the next month, or until somebody raises the limit. There is no limit for a day that would spread the
+money over the month.
+
+**Open:** the same text about the same work is read only once, for everybody. So somebody who guesses a text word for word can notice
+that their match is refined faster, and conclude that somebody has written exactly this. It doesn't tell who.
+
+**Open:** no real text has been read yet, only made-up answers were tested. So we don't know how easily a text fools the model.
+
 ## Too many requests
 | Someone tries to | What stops them | Where |
 |---|---|---|
@@ -183,6 +218,8 @@ its message. We know of none that quotes a request.
 | find a password in the public repository | None is stored there, and a scan looks for them in every change | `.pre-commit-config.yaml`, `ci.yml` |
 
 **Open:** every pod can talk to every other one. One that is taken over can empty Redis, and tell the api any client address.
+The Kafka of the local cluster has no login, so it can also delete messages, or send ids of matches. An id makes nobody read a
+text twice, or one that wasn't counted.
 
 ## What is still open
 The worst first. "Backlog" links to the item with the details.
@@ -190,6 +227,7 @@ The worst first. "Backlog" links to the item with the details.
 | Gap | What it allows | When |
 |---|---|---|
 | Two addresses can use up what we may ask the sources | Others find only what is stored already | Higher limits at the sources, with our contact details |
+| About two hundred addresses can use up the money for reading texts | Nobody's text counts until the next month | To be decided before there is a key in production ([above](#reading-what-people-wrote)) |
 | Someone with many /48 networks or rented machines gets the limits that often | Filling the database slowly | Cloudflare, Phase 6 |
 | Search stores every work that it finds, and nothing deletes works | Filling the database, with up to 295,000 works a day from one address | [Backlog](../backlog/2026-12-30-works-are-never-deleted.md) |
 | Every request writes an event and a trace, also a refused one | Filling their storage | [Backlog](../backlog/2026-12-30-refused-requests-fill-telemetry.md), with the ingress |
@@ -205,3 +243,4 @@ The worst first. "Backlog" links to the item with the details.
 | One person can use up the daily limits of a shared address, or of a /48 with four /64 networks | Others there can't save takes or find anything new for a day | Limits for accounts, Phase 4 |
 | The id of a work tells when it was first found | A hint about a person with rare taste | [Backlog](../backlog/2026-12-30-media-id-tells-first-search.md) |
 | The answer to a search tells whether somebody has searched for the same text in the last day | A guess about a person can be confirmed, if one knows the exact text | [Backlog](../backlog/2026-12-30-search-tells-what-was-searched.md) |
+| A refined match comes faster when the same text about the same work was read before | A guess about what somebody wrote can be confirmed, word for word | To be decided ([above](#reading-what-people-wrote)) |

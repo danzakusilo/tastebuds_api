@@ -1,6 +1,6 @@
 # Wide event schema
 
-One `wide_event` log record per unit of work (HTTP request, migration job; Kafka message later). It is the primary
+One `wide_event` log record per unit of work (HTTP request, job, Kafka message). It is the primary
 input for dashboards, alerts and the LLM digests (docs/PLAN.md §7), so **field names are an API**: add freely, rename
 never (deprecate, then remove after 90 days, which is the digest retention).
 
@@ -27,7 +27,7 @@ never (deprecate, then remove after 90 days, which is the digest retention).
 ### Common
 | Field | Type | Source | Description |
 |---|---|---|---|
-| `work.kind` | string | lib | `http`, `job` (later `message`) |
+| `work.kind` | string | lib | `http`, `job`, `message` |
 | `outcome` | string | lib / handler | `success`, `client_error`, `error`; handlers may set others (e.g. `degraded`) |
 | `duration_ms` | long | lib | Wall time of the unit of work |
 | `error.class` | string | lib / advice | Exception class name |
@@ -86,12 +86,31 @@ of those clients has to check its spans first: when a call fails, the message of
 | Field | Type | Description |
 |---|---|---|
 | `matching.algo_version` | string | The version of the rules and that of the word table that made the picks, e.g. `quick-2/2-5f0c21aa`. Also stored with the match |
+| `matching.status` | string | The first answer: `quick`, `refining` (texts will be read) or `skipped` (there are texts, but nobody can read them now) |
 | `matching.favourites` | int | How many works the request names, 1 to 3 |
 | `matching.candidates` | int | Works that could have become a pick |
 | `matching.fallback` | boolean | `true` when no pick has people behind it |
 | `matching.picks.<tier>` | int | Picks in the tier `safe`, `likely` or `possible` |
 
 Absent when the request was refused. Never which works they are.
+
+### Messages (`work.kind = message`)
+One event for each try to work on a message from Kafka.
+
+| Field | Type | Description |
+|---|---|---|
+| `kafka.topic` | string | `matching.recompute-requested`: the worker reads the texts on the favourites of a match and finds the picks again |
+| `matching.refinement` | string | What became of the match: `refined`; `skipped` (no text could be read); `nothing_found` (no work feels like the text says); `too_late` (the picks were there, but nobody waited any more or the text was deleted); `nobody_waits` (the match was over, done or deleted before the message came). Absent after an error |
+| `matching.algo_version` | string | As above, and the version of the rubric: `quick-2/2-3f0b2dfb/notes-1-2ef6e4a5`. Also `matching.candidates`, `matching.fallback` and `matching.picks.<tier>` as above, only when texts were read |
+| `reading.<result>` | long | How many texts of this match had this result. After a call to the model: `read`, `unusable` (an answer that isn't what we asked for), `rejected` (it didn't accept the request), `refused` (a limit, the key or the payment), `failed` (no answer in time, or an error on its side). Without a call: `known` (read before), `over_limit` (of the month), `paused` (after failures), `too_late`, `other_failed` (another match was reading it, without success), `no_key`. `deleted`: the text was deleted before or during the call |
+| `llm.model` | string | The model, only when it was called. The same for the next fields |
+| `llm.calls` | int | Calls for this match, 1 to 3 |
+| `llm.tokens_in`, `llm.tokens_out` | long | As the model counts them, 0 for a call whose tokens nobody knows |
+| `llm.cost_usd` | double | What these calls have cost, with the highest possible price for those that nobody knows |
+| `llm.month_cost_usd` | double | What the calendar month (UTC) has cost so far, with the highest price of the calls that are still running |
+
+Never the text, what the model has answered, or which works they are. The ledger with every call is in Postgres
+([how to read it](../matching/README.md#what-it-costs-and-what-stops-it)).
 
 ### Jobs (`work.kind = job`)
 | Field | Type | Description |
@@ -109,5 +128,4 @@ The `migrate` command writes its event to the console only (no OTLP export); rea
 
 ### Reserved namespaces (to be filled by their modules)
 `auth.*`, `principal.*`, `db.*`
-(`db.query_count`), `llm.*` (`llm.model`, `llm.tokens_in`, `llm.tokens_out`, `llm.cost_usd`, `llm.cache_hit`),
-`kafka.*`, `import.*`.
+(`db.query_count`), `import.*`.

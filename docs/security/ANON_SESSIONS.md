@@ -49,7 +49,10 @@ take of the session that sends the request. A session has at most one take on ea
 - **Whose take it is** comes only from the token. A take of another session gets the same `404` as one that doesn't exist.
 - **Takes end with their session.** Nobody can reach them after `expiresAt`, because the token was the only proof of whose
   they are. The `worker` role deletes them within about an hour. While no worker runs, they stay in the database.
-- **The text is private.** It appears in no log, wide event, span or error answer.
+- **The text is private.** It appears in no log, wide event, span, error answer or Kafka message, and no other user sees it.
+- **A language model reads it only when the session asks for a match with that work**, and only when the operator has set a key.
+  Then the text and the title and kind of the work go to Anthropic (Claude Haiku 5.5). No id, session, address or date goes with
+  them. Whatever people write about themselves in the text does. The [privacy notes](#what-leaves-our-system) say more.
 
 ## Matches of a session
 `POST /v1/matches/quick` with `{"mediaIds": ["…"]}` finds picks for 1 to 3 different works, and `GET /v1/matches/{id}` reads the
@@ -58,9 +61,16 @@ same match again. Both answer `200` with the shape in `tastebuds_spec` F01 §6. 
 
 - **The session needs a take on each work.** Otherwise the answer is a `400`, also when the work doesn't exist. After a new
   session, save the takes again first.
-- **`status`** is `QUICK`, or `SKIPPED` when one of the takes has a text, because texts are not read yet. Both are final.
-- **`GET` sends an `ETag`** and answers `304` to a matching `If-None-Match`. The picks stay the same, but what is known about a
-  work, such as its cover, can change.
+- **`status`** says whether the picks can still change:
+  - `QUICK`: none of the takes has a text. Final.
+  - `REFINING`: the texts are being read. Ask again with `GET`, every 2 seconds. It is over after 25 seconds at the latest.
+  - `REFINED`: other picks, which count at least one of the texts. They stay, unless such a text is deleted or replaced.
+  - `SKIPPED`: the texts don't count, and the picks are the first ones. Final. It can be the first answer, when nobody can read now,
+    and a `REFINED` match gets it when the text is deleted or replaced.
+- **A session can have 20 new texts read in 24 hours, and an address 60** (an IPv6 /48 network 240), because each costs money. After
+  that, matches with a new text are `SKIPPED` at once. There is no error.
+- **`GET` sends an `ETag`** and answers `304` to a matching `If-None-Match`. Apart from `REFINING`, the picks stay the same, but what is
+  known about a work, such as its cover, can change.
 - **Whose match it is** comes only from the token. A match of another session gets the same `404` as one that doesn't exist.
 - **A session keeps its latest 20 matches.** They end with it, like its takes.
 - **An address can ask for 1000 matches a day**, because each one is stored and new sessions cost almost nothing.
@@ -71,6 +81,21 @@ same match again. Both answer `200` with the shape in `tastebuds_spec` F01 §6. 
   they say. Somebody who makes sessions of their own can still find out what a person loves, if they know a rare favourite of
   that person ([how, and what stands in the way](../matching/README.md#people)). After the session has ended they don't count
   any more.
+
+## What leaves our system
+Only for a match with a text, and only when `TASTEBUDS_ANTHROPIC_APIKEY` is set:
+
+| Goes to Anthropic | Doesn't |
+|---|---|
+| The text, as it was written. The title and kind of the work | Ids, the session, the address, dates, ratings, other takes |
+
+By [its documentation](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) (read on 2026-12-30), Anthropic doesn't
+use what comes through the API for training without permission and doesn't keep it by default. The app has to tell people about this
+before they write.
+
+What the model understood (32 numbers) is stored under a SHA-256 hash of the text, the work and the version of the rubric, and is
+deleted with the last take that has this text. Somebody who guesses a text word for word could notice that it is already known,
+because the match is refined faster. That tells them that somebody wrote it, not who.
 
 ## Format v1
 `tba1.<kid>.<payload>.<mac>`
@@ -99,7 +124,7 @@ Verification order: length at most 128; the whole token matches the format; the 
 - Other parts of the service that need a secret hash get one from `SecretHash`. It uses a key of its own for each purpose,
   derived from the key at index 0, so its results never help to forge a token. They change when the key at index 0 changes, so
   nothing may be stored that has to be compared later. Today it decides whose takes count when a match finds too many
-  people.
+  people. A match keeps that hash until it is deleted, so that the worker can choose the same people.
 - `tastebuds.anon-session.ephemeral-signing-key=true` gives a random key per start. Use it for local development and
   tests only: tokens stop working on restart and are not shared between replicas.
 
