@@ -217,6 +217,19 @@ tastebuds:
       music-brainz: https://musicbrainz.org
       ani-list: https://graphql.anilist.co
       wikidata: https://www.wikidata.org/w/api.php
+  covers:
+    interval: 1m # how often the worker looks for films, series and games whose picture is missing, old or no longer allowed
+  # Posters of films and series. Without an access token we don't use TMDB, and its pictures are deleted. The token comes from a
+  # secret, never from this file: TASTEBUDS_TMDB_ACCESSTOKEN. Only the worker needs it.
+  tmdb:
+    access-token:
+    url: https://api.themoviedb.org
+  # The same for covers of games: TASTEBUDS_IGDB_CLIENTID and TASTEBUDS_IGDB_CLIENTSECRET, both from an app at Twitch.
+  igdb:
+    client-id:
+    client-secret:
+    url: https://api.igdb.com
+    token-url: https://id.twitch.tv/oauth2/token
   takes:
     max-per-session: 500
   vibes:

@@ -26,8 +26,16 @@ internal class SourceRefusal(
 
 /** The source doesn't accept what we search for. Other searches still work, so this is no reason to pause. */
 internal class QueryRefusal(
+    val status: Int,
+) : SourceFailure("answered with status $status")
+
+/** The source doesn't let us in at all: it needs a key, and ours is missing or wrong. */
+internal class KeyRefusal(
     status: Int,
 ) : SourceFailure("answered with status $status")
+
+/** The JDK's client quotes a header that it can't send in the message of its exception, so a key has to pass this first. */
+internal fun isSendable(key: String) = key.all { it in '!'..'~' }
 
 /**
  * Sends requests to the sources and reads their JSON. It uses the JDK's client directly because addresses contain what
@@ -49,28 +57,53 @@ internal class SourceClient(
     fun get(
         address: URI,
         vararg parameters: Pair<String, String>,
+        headers: Map<String, String> = emptyMap(),
         maxBytes: Int = MAX_ANSWER_BYTES,
     ): JsonNode {
-        val query = parameters.joinToString("&") { (name, value) -> name + "=" + URLEncoder.encode(value, Charsets.UTF_8) }
-        return send(HttpRequest.newBuilder(URI.create("$address?$query")), maxBytes)
+        val query = if (parameters.isEmpty()) "" else "?" + encoded(*parameters)
+        return send(HttpRequest.newBuilder(URI.create("$address$query")), maxBytes, headers)
     }
 
     fun post(
         address: URI,
         body: Map<String, Any>,
+    ): JsonNode = post(address, json.writeValueAsString(body), MediaType.APPLICATION_JSON)
+
+    fun postForm(
+        address: URI,
+        vararg fields: Pair<String, String>,
+    ): JsonNode = post(address, encoded(*fields), MediaType.APPLICATION_FORM_URLENCODED)
+
+    fun postText(
+        address: URI,
+        text: String,
+        headers: Map<String, String>,
+    ): JsonNode = post(address, text, MediaType.TEXT_PLAIN, headers)
+
+    private fun post(
+        address: URI,
+        body: String,
+        type: MediaType,
+        headers: Map<String, String> = emptyMap(),
     ): JsonNode =
         send(
             HttpRequest
                 .newBuilder(address)
-                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(json.writeValueAsBytes(body))),
+                .header(HttpHeaders.CONTENT_TYPE, type.toString())
+                .POST(HttpRequest.BodyPublishers.ofString(body)),
             MAX_ANSWER_BYTES,
+            headers,
         )
+
+    private fun encoded(vararg fields: Pair<String, String>) =
+        fields.joinToString("&") { (name, value) -> name + "=" + URLEncoder.encode(value, Charsets.UTF_8) }
 
     private fun send(
         request: HttpRequest.Builder,
         maxBytes: Int,
+        headers: Map<String, String>,
     ): JsonNode {
+        headers.forEach(request::header)
         request
             .header(HttpHeaders.USER_AGENT, userAgent)
             .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
@@ -90,6 +123,7 @@ internal class SourceClient(
         if (status == HttpStatus.OK.value()) return
         throw when (status) {
             HttpStatus.TOO_MANY_REQUESTS.value(), HttpStatus.SERVICE_UNAVAILABLE.value() -> SourceRefusal(retryAfter(response))
+            HttpStatus.UNAUTHORIZED.value(), HttpStatus.FORBIDDEN.value() -> KeyRefusal(status)
             in ABOUT_THE_QUERY -> QueryRefusal(status)
             else -> SourceFailure("answered with status $status")
         }
@@ -111,9 +145,8 @@ internal class SourceClient(
 
         /** The client errors, except those that would meet every request. */
         val ABOUT_THE_QUERY =
-            (HttpStatus.BAD_REQUEST.value()..<HttpStatus.INTERNAL_SERVER_ERROR.value()) -
-                listOf(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, HttpStatus.REQUEST_TIMEOUT).map { it.value() }.toSet()
-        const val MAX_RETRY_AFTER_SECONDS = 3_600L
+            (HttpStatus.BAD_REQUEST.value()..<HttpStatus.INTERNAL_SERVER_ERROR.value()) - HttpStatus.REQUEST_TIMEOUT.value()
+        const val MAX_RETRY_AFTER_SECONDS = 86_400L
         val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(1)
         val DEFAULT_RETRY_AFTER: Duration = Duration.ofSeconds(5)
     }

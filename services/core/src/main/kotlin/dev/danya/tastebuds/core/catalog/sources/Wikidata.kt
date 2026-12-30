@@ -170,6 +170,7 @@ internal class Wikidata(
                 description = entity.path("descriptions").path("en").text("value"),
                 tags = genres.mapNotNull(names::get),
                 coverUrl = cover(),
+                coverId = coverId(),
             )
         }
 
@@ -184,6 +185,20 @@ internal class Wikidata(
                 MediaKind.MUSIC_ALBUM -> entity.values(RELEASE_GROUP_ID).firstOrNull()?.let(::albumCover)
                 else -> null
             }
+
+        /** TMDB has some specials and miniseries only as films, so a film can have the id of a series there and the other way round. */
+        private fun coverId(): CoverId? {
+            fun tmdb(
+                property: String,
+                type: String,
+            ) = CoverId.ofFirstEdition(CoverService.TMDB, entity.values(property).map { "$type/$it" })
+            return when (kind) {
+                MediaKind.FILM -> tmdb(TMDB_FILM_ID, "movie") ?: tmdb(TMDB_SERIES_ID, "tv")
+                MediaKind.TV -> tmdb(TMDB_SERIES_ID, "tv") ?: tmdb(TMDB_FILM_ID, "movie")
+                MediaKind.GAME -> CoverId.ofFirstEdition(CoverService.IGDB, entity.values(IGDB_ID))
+                else -> null
+            }
+        }
 
         /** The first publication, broadcast or performance. When it was written counts only if nothing else is known. */
         private fun year(): Int? = listOf(PUBLISHED, STARTED, FIRST_PERFORMED).mapNotNull(::earliest).minOrNull() ?: earliest(INCEPTION)
@@ -254,6 +269,9 @@ internal class Wikidata(
         private const val RELEASE_GROUP_ID = "P436"
         private const val WORK_ID = "P435"
         private const val POSTER = "P3383"
+        private const val TMDB_FILM_ID = "P4947"
+        private const val TMDB_SERIES_ID = "P4983"
+        private const val IGDB_ID = "P5794"
 
         private const val AUTHOR = "P50"
         private const val DIRECTOR = "P57"

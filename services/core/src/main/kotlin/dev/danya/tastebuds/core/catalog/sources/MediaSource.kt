@@ -63,6 +63,8 @@ internal data class FoundMedia(
     /** Genres and topics, the most fitting ones first. */
     val tags: List<String> = emptyList(),
     val coverUrl: String? = null,
+    /** Where to ask for a cover, when there is none. */
+    val coverId: CoverId? = null,
 )
 
 /** What an [ExternalId] identifies. The names are stored. */

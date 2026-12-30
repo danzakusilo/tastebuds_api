@@ -2,6 +2,8 @@ package dev.danya.tastebuds.core.catalog
 
 import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA
 import dev.danya.tastebuds.core.catalog.db.Tables.STARTER_CATALOG
+import dev.danya.tastebuds.core.catalog.sources.CoverId
+import dev.danya.tastebuds.core.catalog.sources.CoverService
 import dev.danya.tastebuds.core.catalog.sources.ExternalId
 import dev.danya.tastebuds.core.catalog.sources.ExternalIdType
 import dev.danya.tastebuds.core.catalog.sources.FoundMedia
@@ -98,6 +100,8 @@ internal class StarterCatalog(
         val tags: List<String> = emptyList(),
         val ids: Map<ExternalIdType, List<String>> = emptyMap(),
         val cover: String?,
+        val tmdb: String?,
+        val igdb: String?,
     ) {
         fun toMedia(): FoundMedia {
             require(WIKIDATA_ID.matches(id)) { "\"$id\" is not an id of Wikidata" }
@@ -114,6 +118,7 @@ internal class StarterCatalog(
                 description = description,
                 tags = tags,
                 coverUrl = cover,
+                coverId = tmdb?.let { CoverId(CoverService.TMDB, it) } ?: igdb?.let { CoverId(CoverService.IGDB, it) },
             )
         }
     }

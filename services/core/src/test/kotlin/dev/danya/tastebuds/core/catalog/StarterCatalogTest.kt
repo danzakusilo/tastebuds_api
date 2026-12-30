@@ -199,6 +199,7 @@ internal class StarterCatalogTest(
                 """{"id": "Q2", "kind": "BOOK", "title": " ", "links": 5}""",
                 """{"id": "Q2", "kind": "CLOTH", "title": "Dune", "links": 5}""",
                 """{"id": "tt2", "kind": "BOOK", "title": "Dune", "links": 5}""",
+                """{"id": "Q2", "kind": "FILM", "title": "Dune", "links": 5, "tmdb": "438631"}""",
                 "",
             )
 

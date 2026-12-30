@@ -1,16 +1,20 @@
 package dev.danya.tastebuds.core.catalog
 
+import dev.danya.tastebuds.core.catalog.db.Tables.COVER_LOOKUP
 import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA
 import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA_ENTRY
 import dev.danya.tastebuds.core.catalog.db.Tables.MEDIA_MENTION
+import dev.danya.tastebuds.core.catalog.db.tables.records.CoverLookupRecord
 import dev.danya.tastebuds.core.catalog.db.tables.records.MediaEntryRecord
 import dev.danya.tastebuds.core.catalog.db.tables.records.MediaMentionRecord
 import dev.danya.tastebuds.core.catalog.db.tables.records.MediaRecord
+import dev.danya.tastebuds.core.catalog.sources.CoverService
 import dev.danya.tastebuds.core.catalog.sources.ExternalId
 import dev.danya.tastebuds.core.catalog.sources.ExternalIdType
 import dev.danya.tastebuds.core.catalog.sources.FoundMedia
 import org.jooq.DSLContext
 import org.jooq.impl.DSL.row
+import java.time.OffsetDateTime
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlin.uuid.toJavaUuid
@@ -30,6 +34,8 @@ internal class MediaWriter(
         /** What sources say about it, by the id that each of them gives it. */
         val entries: MutableMap<ExternalId, MediaEntryRecord> = mutableMapOf(),
         val mentionedIds: MutableSet<ExternalId> = mutableSetOf(),
+        /** What the worker needs to ask for a picture. It plays no part in which works are the same. */
+        var coverLookup: CoverLookupRecord? = null,
     ) {
         fun sharesIdWith(media: FoundMedia) = (media.otherIds + media.id).any { it in entries || it in mentionedIds }
 
@@ -79,6 +85,9 @@ internal class MediaWriter(
         database.batchInsert(newEntries).execute()
         database.batchUpdate(oldEntries.filter { it.modified() }).execute()
         database.batchInsert(mentions).execute()
+        val (newLookups, oldLookups) = works.mapNotNull { it.coverLookup }.partition { it.original(COVER_LOOKUP.MEDIA_ID) == null }
+        database.batchInsert(newLookups).execute()
+        database.batchUpdate(oldLookups.filter { it.modified() }).execute()
     }
 
     /**
@@ -97,9 +106,38 @@ internal class MediaWriter(
                 work.entries.values.forEach { it.describes = it === entry }
                 row.isFromStarterCatalog = true
                 row.replaceWith(media)
+                takeCoverId(work, media)
             }
-            !entry.describes -> row.fillWith(media)
-            !row.isFromStarterCatalog -> row.correctWith(media)
+            !entry.describes -> {
+                row.fillWith(media)
+                if (work.coverLookup == null) takeCoverId(work, media)
+            }
+            !row.isFromStarterCatalog -> {
+                row.correctWith(media)
+                takeCoverId(work, media)
+            }
+        }
+    }
+
+    /** The picture of the id before goes, because it can be that of another work. */
+    private fun takeCoverId(
+        work: Work,
+        media: FoundMedia,
+    ) {
+        val id = media.coverId ?: return
+        val lookup =
+            work.coverLookup ?: database.newRecord(COVER_LOOKUP).also {
+                it.mediaId = work.row.id
+                work.coverLookup = it
+            }
+        if (lookup.service == id.service.name && lookup.externalId == id.value) return
+        lookup.service = id.service.name
+        lookup.externalId = id.value
+        lookup.dueAt = OffsetDateTime.now()
+        lookup.receivedAt = null
+        if (CoverService.entries.any { it.name == work.row.coverSource }) {
+            work.row.coverUrl = null
+            work.row.coverSource = null
         }
     }
 
@@ -144,6 +182,9 @@ internal class MediaWriter(
         }
         database.selectFrom(MEDIA_MENTION).where(MEDIA_MENTION.MEDIA_ID.`in`(worksById.keys)).forEach {
             worksById.getValue(it.mediaId).mentionedIds += ExternalId(ExternalIdType.valueOf(it.source), it.externalId)
+        }
+        database.selectFrom(COVER_LOOKUP).where(COVER_LOOKUP.MEDIA_ID.`in`(worksById.keys)).forEach {
+            worksById.getValue(it.mediaId).coverLookup = it
         }
         return works
     }
