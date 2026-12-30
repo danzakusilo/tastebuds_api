@@ -5,7 +5,9 @@ metadata:
   namespace: tastebuds
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie   # "standard" images include pgvector
+  # A dated build, because the tag without a date moves to newer pgvector versions. This one has pgvector 0.8.7, like the
+  # test containers; change both together.
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-202612070809-standard-trixie
   enableSuperuserAccess: false
   storage:
     size: 2Gi

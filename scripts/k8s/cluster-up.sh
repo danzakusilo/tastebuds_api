@@ -110,13 +110,13 @@ if ! retry 12 5 postgres_answers; then
 fi
 check_database "database owner" \
   "select pg_get_userbyid(datdba) from pg_database where datname = 'tastebuds'" "migrator"
-check_database "migrator (superuser, login)" \
-  "select concat(rolsuper::text, ',', rolcanlogin::text) from pg_roles where rolname = 'migrator'" "false,true"
-check_database "app_rw (login)" \
-  "select rolcanlogin::text from pg_roles where rolname = 'app_rw'" "false"
-check_database "tastebuds_app (superuser, login, member of app_rw)" \
-  "select concat(rolsuper::text, ',', rolcanlogin::text, ',', pg_has_role('tastebuds_app', 'app_rw', 'member')::text) from pg_roles where rolname = 'tastebuds_app'" \
-  "false,true,true"
+# Extra rights: superuser, CREATEDB, CREATEROLE, REPLICATION or BYPASSRLS.
+check_database "roles" \
+  "select string_agg(concat(rolname, ' login=', rolcanlogin, ' extra_rights=', rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls), ', ' order by rolname) from pg_roles where rolname in ('app_rw', 'migrator', 'tastebuds_app')" \
+  "app_rw login=f extra_rights=f, migrator login=t extra_rights=f, tastebuds_app login=t extra_rights=f"
+check_database "memberships" \
+  "select string_agg(concat(member::regrole, ' in ', roleid::regrole), ', ' order by member::regrole::text, roleid::regrole::text) from pg_auth_members where member::regrole::text in ('app_rw', 'migrator', 'tastebuds_app') or roleid::regrole::text in ('app_rw', 'migrator', 'tastebuds_app')" \
+  "tastebuds_app in app_rw"
 check_database "pgvector extensions" \
   "select count(*) from pg_extension where extname = 'vector'" "1"
 
