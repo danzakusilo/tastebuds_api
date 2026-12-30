@@ -33,7 +33,7 @@ internal class PickFinder(
         val ids = works.map { it.summary.id }
         val favourites = Favourites(works.map { it.summary.kind }.toSet(), works.mapNotNull { vibes.of(it).feel })
         val loved = tastes.alsoLoved(ids, except = session).associateBy { it.mediaId }
-        val found = vibesOf(loved.keys) + vibes.near(favourites.feels, Candidate.CLOSE, NEAR_PER_KIND)
+        val found = vibesOf(loved.keys) + vibes.near(favourites.feels, Candidate.CLOSE, Candidate.BONUS, NEAR_PER_KIND)
         val others = found.distinctBy { it.mediaId }.filter { it.mediaId !in ids }
         val disliked = tastes.dislikedBy(session, others.map { it.mediaId })
         val candidates =

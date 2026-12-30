@@ -29,12 +29,13 @@ class Vibes internal constructor(
     fun of(ids: Collection<UUID>): List<WorkVibe> = store.find(ids, version)
 
     /**
-     * For each of [feels] and of every kind up to [perKind] works whose closeness to it is [atLeast] this. First those that are
-     * so close to others of them too, then the closest, and of equally close ones the better known.
+     * For each of [feels] and of every kind the best [perKind] works, out of those whose closeness to one of them is [atLeast] this.
+     * The closest are the best, with a [bonus] for every further one that a work is so close to, and a little for being well known.
      */
     fun near(
         feels: List<Feel>,
         atLeast: Double,
+        bonus: Double,
         perKind: Int,
-    ): List<WorkVibe> = if (feels.isEmpty()) emptyList() else store.near(feels, atLeast, perKind, version)
+    ): List<WorkVibe> = if (feels.isEmpty()) emptyList() else store.near(feels, atLeast, bonus, perKind, version)
 }
