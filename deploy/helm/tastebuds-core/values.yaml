@@ -29,6 +29,11 @@ anthropic:
 anonSession:
   existingSecret: ""       # required: Secret whose keys are the env names TASTEBUDS_ANONSESSION_SIGNINGKEYS_<n>_ID/_SECRET (api only)
 
+tmdb:
+  existingSecret: ""       # optional: Secret with the key TASTEBUDS_TMDB_ACCESSTOKEN (worker only). Without it films and series have no posters of TMDB
+igdb:
+  existingSecret: ""       # optional: Secret with the keys TASTEBUDS_IGDB_CLIENTID and TASTEBUDS_IGDB_CLIENTSECRET (worker only). The same for games
+
 otel:
   endpoint: ""             # required: OTLP/HTTP base URL; the app appends /v1/traces, /v1/logs, /v1/metrics
 

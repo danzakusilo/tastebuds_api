@@ -73,6 +73,25 @@ spec:
               value: {{ $otel | quote }}
             - name: MANAGEMENT_HEALTH_REDIS_ENABLED
               value: "false"
+            {{- with .Values.tmdb.existingSecret }}
+            - name: TASTEBUDS_TMDB_ACCESSTOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: TASTEBUDS_TMDB_ACCESSTOKEN
+            {{- end }}
+            {{- with .Values.igdb.existingSecret }}
+            - name: TASTEBUDS_IGDB_CLIENTID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: TASTEBUDS_IGDB_CLIENTID
+            - name: TASTEBUDS_IGDB_CLIENTSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: TASTEBUDS_IGDB_CLIENTSECRET
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

@@ -51,6 +51,27 @@ tests:
       - notExists:
           path: "spec.template.spec.containers[0].env[?(@.name == 'TASTEBUDS_ANTHROPIC_APIKEY')]"
 
+  - it: gets the keys of the services with pictures
+    set:
+      tmdb.existingSecret: ci-tmdb
+      igdb.existingSecret: ci-igdb
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TASTEBUDS_TMDB_ACCESSTOKEN
+            valueFrom: {secretKeyRef: {name: ci-tmdb, key: TASTEBUDS_TMDB_ACCESSTOKEN}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TASTEBUDS_IGDB_CLIENTID
+            valueFrom: {secretKeyRef: {name: ci-igdb, key: TASTEBUDS_IGDB_CLIENTID}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: TASTEBUDS_IGDB_CLIENTSECRET
+            valueFrom: {secretKeyRef: {name: ci-igdb, key: TASTEBUDS_IGDB_CLIENTSECRET}}
+
   - it: never receives the migrator credentials
     asserts:
       - notExists:
