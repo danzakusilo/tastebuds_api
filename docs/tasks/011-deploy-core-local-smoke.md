@@ -1,6 +1,6 @@
 # 011 — Deploy core to the local cluster with in-cluster LGTM, and an exit-criterion smoke test
 
-- **Status:** READY
+- **Status:** HANDOFF
 - **Phase:** 1
 - **Planned by:** claude-opus-5-5 on 2026-11-21; amended by claude-opus-5-5 on 2026-11-21 after the spec audit
 - **Depends on:** 009, 010
@@ -39,7 +39,7 @@ of the exit criterion against the running cluster and exits 0 only when all of t
 Notation: `<root>` is the repository root (the `root` variable of 010's `env.sh`); `<tag>` is the image tag of §3 step 2
 (`local-<hash>`, `<hash>` = its 12 hex characters); `<name>` is a check name from §6; `<reason>` is defined in §6;
 `<url>` is a URL of the §6 `port-forward` step; `<token>` is the session token of check 5; `<trace_id>` is the id kept
-by check 7; `<now ns>` is the current epoch time in nanoseconds; `<code>` is an HTTP status; `<i>` is a request number
+by check 8; `<now ns>` is the current epoch time in nanoseconds; `<code>` is an HTTP status; `<i>` is a request number
 counted from 1; `<value>` is the actual value a check read; `<n>` is a curl exit code. `kube`, `helm_local` and
 `show_state` come from 010's `env.sh`.
 
@@ -193,9 +193,10 @@ port-forwards (stderr), and exits 1. Otherwise it prints `PASS port-forward`.
 | 3 | `runtime role reaches the database and redis` | `GET http://127.0.0.1:18081/actuator/health` → 200 with `.status == "UP"` (the api's root health includes the `db` indicator, which connects as `tastebuds_app`, and `redis`) | |
 | 4 | `worker reaches the database` | `GET http://127.0.0.1:18082/actuator/health` → 200 with `.status == "UP"` (the worker's root health includes `db` as `tastebuds_app`; the chart sets `MANAGEMENT_HEALTH_REDIS_ENABLED=false` for the worker; details are never shown) | |
 | 5 | `anonymous session is issued` | `POST /v1/sessions/anonymous` → 201 with `.tokenType == "Bearer"` and `.token` starting with `tba1.` | `token does not start with tba1.` (the token itself is never printed) |
-| 6 | `the session is rate-limited` | Up to 40 × `GET /v1/meta` with `Authorization: Bearer <token>`: the first non-200 answer is 429, arrives within 25 requests (session capacity 20; greedy refill may add one or two), has a `Retry-After` header and `Content-Type` starting with `application/problem+json` | `status <code> at request <i>`; `no 429 in 40 requests`; `429 at request <i>, expected at most 25`; `no Retry-After header`; `Content-Type '<value>'` |
-| 7 | `wide events reach Loki` | `GET http://127.0.0.1:13100/loki/api/v1/query_range` (`-G --data-urlencode`, `start=$start_ns`, `end=<now ns>`, `limit=20`, `direction=backward`), retried every 3 s until 60 s have passed: (a) `{service_name="tastebuds-core"} \|= "wide_event" \| http_route="/v1/meta" \| principal_tier="anon"` has at least one entry; keep its `trace_id` from `[.data.result[].stream.trace_id // empty][0]`; (b) `{service_name="tastebuds-core"} \|= "wide_event" \| rate_limit_limited_by="session"` has at least one entry | `no entry for query (a) in 60 s`; `no trace_id in the entries of query (a)`; `no entry for query (b) in 60 s` |
-| 8 | `the request trace is in Tempo` | `GET http://127.0.0.1:13200/api/traces/<trace_id>` → 200, retried every 3 s until 60 s have passed | `status <code> after 60 s`; `curl exit <n> after 60 s` |
+| 6 | `media search reads the catalog` | `GET /v1/media/search?q=!!!&kind=BOOK` with the token → 200 with `.items` an array. No source is asked about a text without letters and digits, so this only reads our own tables, as `tastebuds_app` | |
+| 7 | `the session is rate-limited` | Up to 40 × `GET /v1/meta` with `Authorization: Bearer <token>`: the first non-200 answer is 429, arrives within 25 requests (session capacity 20, of which check 6 takes 2; greedy refill may add one or two), has a `Retry-After` header and `Content-Type` starting with `application/problem+json` | `status <code> at request <i>`; `no 429 in 40 requests`; `429 at request <i>, expected at most 25`; `no Retry-After header`; `Content-Type '<value>'` |
+| 8 | `wide events reach Loki` | `GET http://127.0.0.1:13100/loki/api/v1/query_range` (`-G --data-urlencode`, `start=$start_ns`, `end=<now ns>`, `limit=20`, `direction=backward`), retried every 3 s until 60 s have passed: (a) `{service_name="tastebuds-core"} \|= "wide_event" \| http_route="/v1/meta" \| principal_tier="anon"` has at least one entry; keep its `trace_id` from `[.data.result[].stream.trace_id // empty][0]`; (b) `{service_name="tastebuds-core"} \|= "wide_event" \| rate_limit_limited_by="session"` has at least one entry | `no entry for query (a) in 60 s`; `no trace_id in the entries of query (a)`; `no entry for query (b) in 60 s` |
+| 9 | `the request trace is in Tempo` | `GET http://127.0.0.1:13200/api/traces/<trace_id>` → 200, retried every 3 s until 60 s have passed | `status <code> after 60 s`; `curl exit <n> after 60 s` |
 
 A path without a host (`/v1/...`) goes to `http://127.0.0.1:18080`. In the table, `\|` stands for a plain `|` in the
 LogQL query (escaped only for Markdown). Loki in this image returns
@@ -216,8 +217,8 @@ file):
 - Troubleshooting: migration Job logs (`kube -n tastebuds logs job/tastebuds-core-migrate`); an LGTM wait that timed
   out during the first image pull (§3 step 1).
 - "Recover a stuck release": `helm_local -n tastebuds status tastebuds-core` shows the status. `failed`: run
-  `deploy-core.sh` again (it upgrades the failed release). `pending-upgrade` (deploy interrupted, for example by
-  Ctrl-C): `helm_local -n tastebuds rollback tastebuds-core`, then `deploy-core.sh`. `pending-install` (first install
+  `deploy-core.sh` again (it upgrades the failed release). (Ctrl-C leaves this status too.) `pending-upgrade` (Helm was
+  killed): `helm_local -n tastebuds rollback tastebuds-core`, then `deploy-core.sh`. `pending-install` (first install
   interrupted): `helm_local -n tastebuds uninstall tastebuds-core`, then `deploy-core.sh`. Or start over with
   `cluster-down.sh` and `up.sh`.
 - `helm_local -n tastebuds uninstall tastebuds-core` keeps Job `tastebuds-core-migrate` (Helm does not track hook
@@ -229,8 +230,7 @@ file):
   `lgtm.yaml` changes (`Recreate`), and with `cluster-down.sh`.
 
 `README.md`:
-- Status line: "> Status: **Phase 1, platform baseline and anonymous access.** See the [plan](docs/PLAN.md) for
-  architecture, roadmap and decisions."
+- Status line: Phases 1 and 2 are in progress, because the media search of Phase 2 is already in main.
 - Under "Run it", a subsection "Run on Kubernetes (k3d)": requirements (Docker, JDK 21 to build the image), the
   commands `scripts/k8s/up.sh`, `scripts/k8s/smoke.sh`, `scripts/k8s/port-forward.sh`, `scripts/k8s/cluster-down.sh`,
   and a link to `docs/deploy/LOCAL_CLUSTER.md`.
@@ -248,27 +248,27 @@ file):
 | Port-forwards and the smoke temp directory | `smoke.sh`, `port-forward.sh` | — | the `EXIT INT TERM` trap kills the forwards and removes the directory | — |
 
 ## Assumptions verified
-"Audit" means the spec audit of 2026-11-21, which ran or read each item. No k3d cluster was created while planning, so
-every acceptance criterion that runs `kube` is UNVERIFIED until the implementer runs it.
+"Audit" means the spec audit of 2026-11-21, which ran or read each item. "Build" means that the builder saw it in the real
+cluster on 2026-12-30 (Linux, amd64).
 
 | Claim | How checked |
 |---|---|
 | `grafana/otel-lgtm:0.41.0` becomes healthy with a read-only root filesystem, user 10001:10001, all capabilities dropped, no privilege escalation and writable `/data`, `/tmp` and `/var/tempo`; `/otel-lgtm/docker/healthcheck.sh` exits 0 | Ran with `docker run --read-only --user 10001:10001 --cap-drop ALL --security-opt no-new-privileges` and three tmpfs mounts: healthy at the first probe; about 1.07 GiB memory; no read-only errors in the log (also audit A1) |
 | Without `/var/tempo` the stack stops | Ran the same without `/var/tempo`: "Error: Tempo exited before becoming ready", container exit code 1 |
 | Tempo writes only its shutdown marker to `/var/tempo`; its WAL and blocks are in `/data/tempo` | Read `/otel-lgtm/tempo-config.yaml` in the image: `/data/tempo/wal`, `/data/tempo/blocks`, `/data/tempo/generator/wal` |
-| The check 7 LogQL queries match OTLP log attributes (`http.route` → `http_route`, `principal.tier` → `principal_tier`, `rate_limit.limited_by` → `rate_limit_limited_by`); `trace_id` is in `.stream`; Tempo answers 200 for a known trace and 404 for an unknown one | Ran against the same container: posted an OTLP/HTTP log with body `wide_event` and the app's attribute names plus a span with the same trace id. Query (a): 1 entry, and the spec's `jq` filter returned the sent trace id; query (b): 1 entry; (b) with `ip` instead of `session`: 0 entries; Tempo 200 after about 3 s, unknown id 404. The payload is synthetic, with the shape `OpenTelemetryAppender` produces (message as body, key-value pairs as attributes, trace context) |
+| The check 8 LogQL queries match OTLP log attributes (`http.route` → `http_route`, `principal.tier` → `principal_tier`, `rate_limit.limited_by` → `rate_limit_limited_by`); `trace_id` is in `.stream`; Tempo answers 200 for a known trace and 404 for an unknown one | Ran against the same container: posted an OTLP/HTTP log with body `wide_event` and the app's attribute names plus a span with the same trace id. Query (a): 1 entry, and the spec's `jq` filter returned the sent trace id; query (b): 1 entry; (b) with `ip` instead of `session`: 0 entries; Tempo 200 after about 3 s, unknown id 404. The payload is synthetic, with the shape `OpenTelemetryAppender` produces (message as body, key-value pairs as attributes, trace context) |
 | The boot jar has fixed entry timestamps, and build-info has no time | All 278 entries of the current `services/core/build/libs/core-0.1.0-SNAPSHOT.jar` are dated 1980-02-01 00:00; `tastebuds.spring-service` excludes `time` from build-info |
-| UNVERIFIED: two `bootJar` runs without code changes give the same jar SHA-256 | Implementer checks first (`./gradlew` was not run while planning); AC 2 depends on it |
+| two `bootJar` runs without code changes give the same jar SHA-256 | Build, also with `--rerun` |
 | UNVERIFIED: with BuildKit and the containerd image store, the image ID changes between identical builds (attestations) | Not relied on: the tag comes from the jar and the Dockerfile. This machine (Docker 29.1.3, containerd snapshotter, no buildx, legacy builder) gave the same ID twice (audit A5) |
 | bash 3.2 writes a heredoc to a temporary file; a pipe from the builtin `printf` stays a pipe | Ran `bash:3.2.57` and `bash:5.2.37` (see 010) |
 | `kubectl port-forward` waits up to `--pod-running-timeout` (default 1 min) for a running pod | Audit A3 (kubectl v1.35.10 help) |
 | Helm `--timeout` is the "time to wait for any individual Kubernetes operation (like Jobs for hooks)" | Audit A2 (Helm 4.3 `upgrade --help`) |
 | The console wide event nests dotted keys (`.job.name`) | docs/observability/WIDE_EVENT_SCHEMA.md: "Dotted keys become nested objects" |
 | UNVERIFIED: `kubectl rollout status` stops with "exceeded its progress deadline" once the Deployment reports `ProgressDeadlineExceeded` | Not relied on for correctness: `progressDeadlineSeconds` (1200 s) is smaller than the wait (1260 s), so the wait ends inside its limit either way |
-| UNVERIFIED: `k3d image import` imports an image built with the containerd image store | Implementer checks first; if it fails, record the error and stop (HANDOFF), no workaround |
-| UNVERIFIED: through `kubectl port-forward`, the api sees every request from the loopback address, so all smoke requests share one IP bucket | Implementer checks with check 6 (the 429 must come from the session bucket, query 7b) |
-| UNVERIFIED: Helm 4.3.2 leaves `pending-install` or `pending-upgrade` when killed during the wait; `rollback` recovers `pending-upgrade`, `uninstall` recovers `pending-install`, and `upgrade --install` upgrades a `failed` release | Docs only (§7), no acceptance criterion depends on it |
-| UNVERIFIED: the app's OTLP batch export sends logs and spans within a few seconds (SDK defaults) | Checks 7 and 8 retry for 60 s |
+| `k3d image import` imports an image built with the containerd image store | Build |
+| through `kubectl port-forward`, the api sees every request from the loopback address, so all smoke requests share one IP bucket | Build: the 429 comes from the session bucket |
+| Helm 4.3.2 leaves `pending-install` or `pending-upgrade` when it is killed (SIGKILL), and `failed` after Ctrl-C; `uninstall` recovers the first, `rollback` the second, and `upgrade --install` upgrades a `failed` release | Build |
+| the app's OTLP batch export sends logs and spans within a few seconds (SDK defaults) | Build: the whole smoke test takes 4 to 9 s |
 
 ## Limits
 | Limit | Value | Wrapped by (must be larger) |
@@ -286,13 +286,13 @@ every acceptance criterion that runs `kube` is UNVERIFIED until the implementer 
 | `tastebuds_app` `connectionLimit` (010) | 40 | Peak pools during a rollout: (api 1 + surge 1 + worker 1 + surge 1) × `database.poolSize` 10 = 40, at the limit. A second api replica in the local values needs a higher limit |
 | Port-forward `--pod-running-timeout` | 20 s | `port-forward` step, 30 s |
 | `port-forward` step | 30 s, one round per second | None |
-| curl, each request | `--max-time 10` | The 60 s window of checks 7 and 8, or none |
-| Check 6 burst | the first 25 requests must take less than 15 s: greedy refill adds one token per 3 s to the 20-token session bucket | — |
-| Checks 7 and 8 | retry every 3 s until 60 s have passed; the last attempt can add up to 10 s | None |
+| curl, each request | `--max-time 10` | The 60 s window of checks 8 and 9, or none |
+| Check 7 burst | the first 25 requests must take less than 15 s: greedy refill adds one token per 3 s to the 20-token session bucket | — |
+| Checks 8 and 9 | retry every 3 s until 60 s have passed; the last attempt can add up to 10 s | None |
 
 ## Acceptance criteria
 1. On a machine with Docker, JDK 21, git, curl, openssl and jq and no existing cluster, `scripts/k8s/up.sh` exits 0,
-   then `scripts/k8s/smoke.sh` exits 0, printing `PASS port-forward`, `PASS` for all eight checks and
+   then `scripts/k8s/smoke.sh` exits 0, printing `PASS port-forward`, `PASS` for all nine checks and
    `Phase 1 exit criterion: PASS` (the Phase 1 exit criterion).
 2. Running `scripts/k8s/deploy-core.sh` again without code changes keeps the image tag and rolls neither Deployment:
    `metadata.generation` of `tastebuds-core-api` and of `tastebuds-core-worker` is unchanged.
@@ -301,7 +301,8 @@ every acceptance criterion that runs `kube` is UNVERIFIED until the implementer 
    a. `kube -n tastebuds delete job tastebuds-core-migrate`, then `smoke.sh` exits 1, and its stdout is exactly the
       two lines `PASS port-forward` and `FAIL migration job succeeded: job not found`. Restore:
       `scripts/k8s/deploy-core.sh` (the pre-upgrade hook creates the Job again).
-   b. `kube -n tastebuds scale deployment/tastebuds-core-worker --replicas=0`, then `smoke.sh` exits 1, its stdout is
+   b. `kube -n tastebuds scale deployment/tastebuds-core-worker --replicas=0`, wait until the pod is gone (it still
+      answers while it shuts down), then `smoke.sh` exits 1, its stdout is
       exactly the line `FAIL port-forward: http://127.0.0.1:18082/actuator/health/liveness did not answer in 30 s`,
       and its stderr has the port-forward output files. Restore:
       `kube -n tastebuds scale deployment/tastebuds-core-worker --replicas=1` and
@@ -324,7 +325,7 @@ every acceptance criterion that runs `kube` is UNVERIFIED until the implementer 
 No automated test framework exists for these scripts; the checks below are required evidence in the handoff
 (command plus the relevant output lines):
 - `scripts/k8s/lint.sh` (shellcheck covers the four new scripts; kubeconform and Trivy cover `lgtm.yaml`).
-- `scripts/k8s/up.sh` from a deleted cluster, then `scripts/k8s/smoke.sh` with `PASS port-forward`, its eight `PASS`
+- `scripts/k8s/up.sh` from a deleted cluster, then `scripts/k8s/smoke.sh` with `PASS port-forward`, its nine `PASS`
   lines and the final line (AC 1).
 - The second `deploy-core.sh` run with the image tag and both Deployment generations before and after (AC 2).
 - Both negative smoke runs with their exit codes and FAIL lines, each restore, and the passing run after each (AC 3).

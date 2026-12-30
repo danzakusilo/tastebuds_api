@@ -7,7 +7,7 @@ Tastebuds matches users on **why** they love things, and links works across medi
 This is the backend: an open-source, production-minded Kotlin/Spring system built with an emphasis on
 observability, security, scalability and transparent agentic development.
 
-> Status: **Phase 0, foundations.** See the [plan](docs/PLAN.md) for architecture, roadmap and decisions.
+> Status: **Phases 1 and 2 in progress** (platform, anonymous access, media search). See the [plan](docs/PLAN.md) for architecture, roadmap and decisions.
 
 ## Highlights
 - **Modular monolith** (Spring Modulith, boundaries verified in CI) shipped as one image running `api` / `worker` roles
@@ -39,14 +39,25 @@ new searches) until the name we send has contact details. Then set both
 
 Then open Grafana → Explore → Tempo/Loki and search for service `tastebuds-core`.
 
+### Run on Kubernetes (k3d)
+Requirements: Docker, JDK 21, jq, and about 6 GB of free memory. This runs the Helm chart with Postgres, Redis and Grafana
+in a local cluster and doesn't touch your own kubeconfig. More in [Local Kubernetes cluster](docs/deploy/LOCAL_CLUSTER.md).
+
+```bash
+scripts/k8s/up.sh              # create the cluster and install core
+scripts/k8s/smoke.sh           # check it: sessions, rate limit, wide events, traces
+scripts/k8s/port-forward.sh    # API on http://127.0.0.1:18080, Grafana on http://127.0.0.1:13000
+scripts/k8s/cluster-down.sh    # delete everything
+```
+
 ## Repository map
 | Path | What |
 |---|---|
 | `services/core` | Core API + worker (modular monolith) |
 | `libs/observability` | Wide events, error fingerprints, OTLP log bridge |
 | `build-logic` | Gradle convention plugins and quality gates |
-| `deploy` | Local compose stack; Helm/k8s from Phase 1 |
-| `docs` | [Plan](docs/PLAN.md), [tasks](docs/tasks), [backlog](docs/backlog), [wide event schema](docs/observability/WIDE_EVENT_SCHEMA.md) |
+| `deploy` | Helm chart (`deploy/helm`), local k3d cluster (`deploy/k3d`, `deploy/k8s/local`), compose for local observability |
+| `docs` | [Plan](docs/PLAN.md), [tasks](docs/tasks), [backlog](docs/backlog), [wide event schema](docs/observability/WIDE_EVENT_SCHEMA.md), [database roles](docs/deploy/DATABASE.md) |
 | `.claude` | Agent roles, the `/task` workflow, scope-guard hook ([how agents work here](docs/agentic/WORKFLOW.md)) |
 
 ## License
