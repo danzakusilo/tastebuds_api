@@ -20,8 +20,9 @@ when it contains `tastebuds-core`; otherwise `<release name>-tastebuds-core`.
 - Postgres prepared as described in [docs/deploy/DATABASE.md](../../../docs/deploy/DATABASE.md).
 - Redis (used by the api for rate limiting and for the request limits of the media sources; without it a search only finds
   what is stored).
-- Kafka, without TLS or a login: the chart has no settings for them yet. Pods start without it, and matches with a text then end as
-  `SKIPPED`. The worker creates the topics that it needs.
+- Kafka, without TLS or a login: the chart has no settings for them yet. Pods start without it, also when
+  its name can't be resolved, and matches with a text then end as `SKIPPED`. The worker looks for Kafka every 10 seconds, creates the
+  topics that it needs, and begins with the messages. Its other work doesn't wait for that.
 - To have texts read, outgoing HTTPS from the worker pods to `api.anthropic.com`, and a key ([what it costs](../../../docs/matching/README.md#what-it-costs-and-what-stops-it)).
 - Outgoing HTTPS from the api pods to `www.wikidata.org`, `openlibrary.org`, `musicbrainz.org` and `graphql.anilist.co`
   (media search). Set `TASTEBUDS_CATALOG_USERAGENT` through `extraEnv` to a name with contact details, for example

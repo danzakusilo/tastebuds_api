@@ -44,7 +44,7 @@ Highlights already in place:
 - What people write about their favourites is read by a language model, but only when they ask for a match with it and an operator has
   set a key. The model gets the text as data, has no tools, and must answer with numbers, which are checked and cut to their range.
   Nothing it writes is shown, stored or logged, so a text can only change the picks of its own writer. Every call is counted before it
-  is made, against a limit for the month that parallel workers can't exceed, and against limits for a session, an address and an IPv6 /48,
+  is made, against limits for the day and the month that parallel workers can't exceed, and against limits for a session, an address and an IPv6 /48,
   which fail closed. The key is only in the worker. Kafka gets ids and no texts. What was understood is deleted with the text.
   See [docs/matching](docs/matching/README.md#what-somebody-wrote)
 - A scan of the running service from outside: OWASP ZAP attacks every endpoint in a throwaway cluster in CI, see [docs/security/SCAN.md](docs/security/SCAN.md)
