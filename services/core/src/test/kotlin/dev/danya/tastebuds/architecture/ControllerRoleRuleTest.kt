@@ -7,6 +7,7 @@ import dev.danya.tastebuds.core.meta.MetaController
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
 import dev.danya.tastebuds.core.sessions.AnonSessionController
+import dev.danya.tastebuds.core.takes.TakeController
 import org.junit.jupiter.api.Test
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.RestController
@@ -73,5 +74,6 @@ class ControllerRoleRuleTest {
         assertEquals(emptyList(), violations(AnonSessionController::class.java))
         assertEquals(emptyList(), violations(MetaController::class.java))
         assertEquals(emptyList(), violations(MediaSearchController::class.java))
+        assertEquals(emptyList(), violations(TakeController::class.java))
     }
 }

@@ -78,9 +78,10 @@ and `catalog.outcome` (and a timer of the same name). It has no address, because
 ### Jobs (`work.kind = job`)
 | Field | Type | Description |
 |---|---|---|
-| `job.name` | string | `migrate`: the Flyway migration command (docs/deploy/DATABASE.md) |
+| `job.name` | string | `migrate`: the Flyway migration command (docs/deploy/DATABASE.md). `delete_ended_takes`: the worker deletes the takes of ended sessions, every hour |
 | `flyway.migrations_executed` | int | Migrations applied by this run (0 when the schema was current); absent when the run failed |
 | `flyway.schema_version` | string | Schema version after the run, e.g. `2`; absent when the run failed or no migration was ever applied |
+| `takes.deleted` | long | Only with `delete_ended_takes`: how many takes this run deleted. When the run failed, those that it deleted before the failure; absent when there were none |
 
 The `migrate` command writes its event to the console only (no OTLP export); read it with `kubectl logs job/<release>-migrate`.
 `<release>` is the chart fullname, as defined in the [chart README](../../deploy/helm/tastebuds-core/README.md).
