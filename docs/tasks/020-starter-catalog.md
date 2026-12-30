@@ -30,6 +30,7 @@ TMDB and IGDB (018), vibes of the works (021).
 
 ## Allowed paths
 - `docs/tasks/README.md`
+- `docs/tasks/017-catalog-search.md`
 - `docs/PLAN.md`
 - `docs/observability/**`
 - `docs/deploy/**`

@@ -147,9 +147,9 @@ internal class MediaWriter(
     }
 }
 
-/** Takes over what the entry says that describes this work. What it leaves out stays, and so does the kind. */
+/** Takes over what the entry says that describes this work. What it leaves out stays. */
 private fun MediaRecord.correctWith(media: FoundMedia) {
-    kind = kind ?: media.kind.name
+    kind = media.kind.name
     title = clean(media.title, LONGEST_TITLE)
     searchTitle = storedForm(media.title)
     year = media.year ?: year

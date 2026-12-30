@@ -31,12 +31,12 @@ The app's demo starts with a search, and until now it only talks to a made-up se
   proves too little. Something new joins a stored work only when a source gives it the same id as before; or when it shares
   an id of another source and the title fits; or when kind, title, year and a creator are all the same. Joining adds ids and
   fills empty fields. A work that a source has described takes no second entry of that source because of a shared id. The
-  source that described a work may correct it when it sends the same id again: title, other titles, year, creators,
-  description, tags, cover and popularity, but never the kind. A few works will be there twice, which does less harm
+  source that described a work may correct it when it sends the same id again: kind, title, other titles, year,
+  creators, description, tags, cover and popularity. Other sources can't change what is there. A few works will be there twice, which does less harm
   than a wrong merge, because takes point to these ids.
 - **One person can't use up the sources for everybody.** Each session and address may send only some searches a minute on to
-  the sources, and each source has a shared limit for the whole deployment, of which one address gets at most half (but
-  always enough for one search). Above a limit, a search answers from our database. When that has nothing, the answer is 429
+  the sources, and each source has a shared limit for the whole deployment, of which one address gets half, rounded up to
+  whole searches. Above a limit, a search answers from our database. When that has nothing, the answer is 429
   with `Retry-After` if it was the person's own limit, and otherwise 503. Without Redis, no search goes to a source with such a limit.
 - **Text of a search is private.** It goes to the sources without anything about the person. It appears in no log, wide
   event, trace or stored row in readable form: the memory of answered searches keeps a hash. Watch out for the

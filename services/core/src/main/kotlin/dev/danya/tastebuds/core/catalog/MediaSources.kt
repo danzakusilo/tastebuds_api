@@ -19,6 +19,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.math.ceil
 
 /** One request to one source, for the [kinds] that it covers. */
 internal class SourceRequest(
@@ -102,10 +103,11 @@ internal class MediaSources(
         }
     }
 
-    /** Half of what the source allows in a minute, but enough for one search. */
+    /** Half of what the source allows in a minute, rounded up to whole searches. */
     private fun shareOf(source: MediaSource): RequestLimit {
         val perMinute = source.limit.requests * MINUTE.toMillis() / source.limit.window.toMillis()
-        return RequestLimit(maxOf(perMinute.toInt() / 2, source.requestsPerSearch), MINUTE)
+        val searches = ceil(perMinute / 2.0 / source.requestsPerSearch).toInt()
+        return RequestLimit(searches * source.requestsPerSearch, MINUTE)
     }
 
     private fun askOpen(
