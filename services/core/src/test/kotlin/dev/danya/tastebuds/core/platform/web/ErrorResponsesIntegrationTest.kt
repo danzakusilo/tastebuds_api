@@ -13,16 +13,13 @@ import org.springframework.http.MediaType
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.test.context.support.WithMockUser
-import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
-import org.springframework.test.web.servlet.setup.DefaultMockMvcBuilder
-import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.handler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
-import org.springframework.web.context.WebApplicationContext
 import tools.jackson.databind.json.JsonMapper
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,18 +30,10 @@ import kotlin.test.assertFalse
 @Import(TestcontainersConfiguration::class, ErrorResponsesIntegrationTest.ThrowingController::class)
 @ExtendWith(OutputCaptureExtension::class)
 class ErrorResponsesIntegrationTest(
-    @Autowired private val context: WebApplicationContext,
-    /** Boot's MockMvc: every Filter/FilterRegistrationBean in production order (wide event, body limit, security). */
-    @Autowired private val productionMockMvc: MockMvc,
+    /** Boot's MockMvc: every Filter in production order, and `@WithMockUser` reaches the stateless security chain. */
+    @Autowired private val mockMvc: MockMvc,
 ) {
     private val json = JsonMapper.builder().build()
-
-    // Only the Spring Security test support (so @WithMockUser reaches the stateless chain); no other servlet filters.
-    private val mockMvc: MockMvc =
-        MockMvcBuilders
-            .webAppContextSetup(context)
-            .apply<DefaultMockMvcBuilder>(springSecurity())
-            .build()
 
     @RestController
     class ThrowingController {
@@ -60,7 +49,7 @@ class ErrorResponsesIntegrationTest(
 
     @Test
     fun `unauthenticated requests get a 401 problem with a bearer challenge`() {
-        productionMockMvc.get("/v1/anything").andExpect {
+        mockMvc.get("/v1/anything").andExpect {
             status { isUnauthorized() }
             content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
             header { string("WWW-Authenticate", "Bearer") }
@@ -74,6 +63,7 @@ class ErrorResponsesIntegrationTest(
     @WithMockUser
     fun `access denied inside a controller becomes a 403 problem, not a 500`() {
         mockMvc.get("/v1/test/access-denied").andExpect {
+            match(handler().methodName("accessDenied"))
             status { isForbidden() }
             content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
             jsonPath("$.title") { value("Forbidden") }
@@ -85,6 +75,7 @@ class ErrorResponsesIntegrationTest(
     @WithMockUser
     fun `authentication failures inside a controller become a 401 problem, not a 500`() {
         mockMvc.get("/v1/test/authentication-failure").andExpect {
+            match(handler().methodName("authenticationFailure"))
             status { isUnauthorized() }
             content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
             jsonPath("$.title") { value("Unauthorized") }
@@ -110,7 +101,7 @@ class ErrorResponsesIntegrationTest(
 
     @Test
     fun `oversized bodies are rejected with 413 before authentication`(output: CapturedOutput) {
-        productionMockMvc
+        mockMvc
             .post("/v1/meta") {
                 contentType = MediaType.APPLICATION_OCTET_STREAM
                 content = ByteArray(1024 * 1024 + 1)
