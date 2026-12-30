@@ -105,8 +105,15 @@ UNWANTED_TAGS = {
     # explicit and other podcasts, in-app purchases, root detection, HDR, set in a future that is past, entries by mistake
     *["Q106588463", "Q106677578", "Q98177775", "Q99763488", "Q309254", "Q108284325", "Q131757497", "Q10162355", "Q54980267", "Q18733"],
 }
-# Pictures on Wikimedia Commons that are no covers: an old symbol of the podcast, a notice about a showing in a village
-UNWANTED_PICTURES = {"DEA_Patch_-_Cocaine_Intelligence_Unit.png", "Poster_Cine_Felix.jpg"}
+# Pictures on Wikimedia Commons that are no covers: an old symbol of the podcast, a notice about a showing in a village,
+# a screenshot of "Victorious"
+UNWANTED_PICTURES = {
+    "DEA_Patch_-_Cocaine_Intelligence_Unit.png",
+    "Poster_Cine_Felix.jpg",
+    "מתוך_הערך_ויקטוריוס_באנגלית_2013-12-02_16-28.jpg",
+}
+# Names that are misspelled in Wikidata
+NAMES = {"Q29564107": "Billie Eilish"}
 # Where the dates in Wikidata are those of a later edition, or wrong, or the description is about another work too
 YEARS = {
     "Q703301": 1980,  # Doraemon: Nobita's Dinosaur

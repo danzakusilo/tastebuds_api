@@ -20,7 +20,7 @@ import urllib.parse
 from collections import Counter, defaultdict
 
 import covers
-from choices import KINDS, UNWANTED_CLASSES, UNWANTED_PICTURES, UNWANTED_TAGS, UNWANTED_WORKS, YEARS
+from choices import KINDS, NAMES, UNWANTED_CLASSES, UNWANTED_PICTURES, UNWANTED_TAGS, UNWANTED_WORKS, YEARS
 from wikidata import Wikidata
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -63,6 +63,12 @@ TAGS_OF_CREATOR = {
     "BOOK": ["P135", "P136"],
     "PODCAST": ["P136"],
 }
+# The genre of these is about one text: "Julius Caesar" is no comedy because its author wrote some, and a story has no plot of a
+# novel. So they borrow only the movement too, and give nobody their genres. Poems and comics had no such contradictions.
+FORMS_WITH_OWN_GENRE = {
+    *["Q25379", "Q116476516"],  # play, dramatic work
+    *["Q149537", "Q43334491", "Q49084", "Q1279564"],  # novella (twice), short story, short story collection
+}
 FEW_TAGS = 3
 TAGS_FROM_CREATOR = 3
 SEVERAL_WORKS = 2
@@ -83,8 +89,8 @@ PERFORMER, SONG_WRITERS = "P175", ("P86", "P676")
 # A song whose first performer recorded it this many years later is one that many people sing, like "Silent Night". Then the
 # writers count. In other songs, whoever recorded it more than a year after the first one sings a cover.
 YEARS_UNTIL_A_COVER = 10
-# "traditional" and twice "public domain", which stand where a writer should
-NOBODY = {"Q56260622", "Q19652", "Q59754537"}
+# "traditional", twice "public domain", "various authors", "group of authors" and "anonymous", which stand where a person should
+NOBODY = {"Q56260622", "Q19652", "Q59754537", "Q2818964", "Q1690980", "Q4233718"}
 # Ids of other sources, only those for this kind of work, as in Wikidata.kt.
 OTHER_IDS = {
     "ANIME": {"P8729": "ANILIST", "P4086": "MYANIMELIST"},
@@ -95,7 +101,7 @@ OTHER_IDS = {
 }
 POSTER, LOGO = "P3383", "P154"
 CLASS, PART_OF, TITLE = "P31", "P361", "P1476"
-GENRE = "P136"
+GENRE, MOVEMENT = "P136", "P135"
 RECORDED = "performers whose recording has a year"
 FIRST_SHOWN, WRITTEN = ("P577", "P580", "P1191"), "P571"
 
@@ -231,7 +237,7 @@ def names(wikidata: Wikidata, ids) -> dict[str, str]:
         )
         for row in sorted(rows, key=lambda row: row["l"] == "en"):
             result[row["i"]] = row["v"]
-    return result
+    return result | {i: name for i, name in NAMES.items() if i in result}
 
 
 def kind_of(work: dict[str, list[str]]) -> str | None:
@@ -256,23 +262,30 @@ def tag_ids(work: dict[str, list[str]]) -> list[str]:
     return found
 
 
-def tags_by_person(work, kinds: dict[str, str], creators: dict[str, list[str]]) -> dict[str, list[str]]:
-    """The genres and movements that several works of a person have, the most frequent first."""
+def shared_properties(kind: str, work: dict[str, list[str]]) -> list[str]:
+    """What a work has in common with the others of the same person."""
+    if FORMS_WITH_OWN_GENRE & {*work[CLASS], *work["P7937"]}:
+        return [MOVEMENT]
+    return TAGS_OF_CREATOR.get(kind, [])
+
+
+def tags_by_person(work, kinds: dict[str, str], creators: dict[str, list[str]]) -> dict[str, list[tuple[str, str]]]:
+    """The genres and movements that several works of a person have, each with its property, the most frequent first."""
     counted = defaultdict(Counter)
     for identifier, kind in kinds.items():
-        found = {v for p in TAGS_OF_CREATOR.get(kind, []) for v in work[identifier][p] if v not in UNWANTED_TAGS}
+        found = {(p, v) for p in shared_properties(kind, work[identifier]) for v in work[identifier][p] if v not in UNWANTED_TAGS}
         for person in creators[identifier]:
             counted[person].update(found)
     return {
-        person: sorted((v for v, works in tags.items() if works >= SEVERAL_WORKS), key=lambda v: (-tags[v], v))
+        person: sorted((tag for tag, works in tags.items() if works >= SEVERAL_WORKS), key=lambda tag: (-tags[tag], tag[1]))
         for person, tags in counted.items()
     }
 
 
-def with_tags_of_creator(kind: str, own: list[str], creators: list[str], known_tags: dict[str, list[str]]) -> list[str]:
-    if kind not in TAGS_OF_CREATOR or len(own) >= FEW_TAGS or not creators:
+def with_tags_of_creator(shared: list[str], own: list[str], creators: list[str], known_tags) -> list[str]:
+    if len(own) >= FEW_TAGS or not creators:
         return own
-    return own + [v for v in known_tags[creators[0]] if v not in own][:TAGS_FROM_CREATOR]
+    return own + [v for p, v in known_tags[creators[0]] if p in shared and v not in own][:TAGS_FROM_CREATOR]
 
 
 def creator_ids(kind: str, work: dict[str, list[str]], year: int | None) -> list[str]:
@@ -378,7 +391,8 @@ def main():
     year = {i: year_of(i, dates[i], description_of(text[i])) for i in kinds}
     creators = {i: creator_ids(kind, work[i], year[i]) for i, kind in kinds.items()}
     known_tags = tags_by_person(work, kinds, creators)
-    tags = {i: with_tags_of_creator(kind, tag_ids(work[i]), creators[i], known_tags) for i, kind in kinds.items()}
+    shared = {i: shared_properties(kind, work[i]) for i, kind in kinds.items()}
+    tags = {i: with_tags_of_creator(shared[i], tag_ids(work[i]), creators[i], known_tags) for i in kinds}
     known_names = names(wikidata, {i for w in kinds for i in tags[w] + creators[w]})
 
     lines = []
