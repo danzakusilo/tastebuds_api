@@ -1,12 +1,12 @@
 [versions]
 kotlin = "2.3.21"
-spring-boot = "4.1.2"
+spring-boot = "4.1.4"
 spring-modulith = "2.1.2"
 kover = "0.9.11"
 ktlint-gradle = "14.2.0"
 detekt = "2.0.0-alpha.6"
 archunit = "1.5.1"
-# Must track the OpenTelemetry SDK version managed by Spring Boot (1.62.0 for Boot 4.1.2).
+# Must track the OpenTelemetry SDK version managed by Spring Boot (1.62.0 for Boot 4.1.4).
 otel-instrumentation = "2.28.0-alpha"
 # Build-logic override: Kover 0.9.11 brings 2.3.32 (CVE-2026-84939). Drop once Kover ships >= 2.3.35.
 freemarker = "2.3.35"
