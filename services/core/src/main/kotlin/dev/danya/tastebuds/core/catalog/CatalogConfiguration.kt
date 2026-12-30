@@ -1,0 +1,44 @@
+package dev.danya.tastebuds.core.catalog
+
+import dev.danya.tastebuds.core.catalog.sources.AniList
+import dev.danya.tastebuds.core.catalog.sources.MusicBrainz
+import dev.danya.tastebuds.core.catalog.sources.MusicBrainzTurn
+import dev.danya.tastebuds.core.catalog.sources.OpenLibrary
+import dev.danya.tastebuds.core.catalog.sources.SourceClient
+import dev.danya.tastebuds.core.catalog.sources.Wikidata
+import dev.danya.tastebuds.core.platform.ConditionalOnRole
+import dev.danya.tastebuds.core.platform.Role
+import io.micrometer.observation.ObservationRegistry
+import org.jooq.DSLContext
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.data.redis.core.StringRedisTemplate
+
+@Configuration(proxyBeanMethods = false)
+@ConditionalOnRole(Role.API)
+internal class CatalogConfiguration {
+    @Bean
+    fun sourceClient(properties: CatalogProperties) = SourceClient(properties.userAgent)
+
+    @Bean
+    fun mediaStore(database: DSLContext) = MediaStore(database)
+
+    @Bean
+    fun mediaSearch(
+        client: SourceClient,
+        properties: CatalogProperties,
+        redis: StringRedisTemplate,
+        store: MediaStore,
+        observations: ObservationRegistry,
+    ): MediaSearch {
+        val addresses = properties.sources
+        val sources =
+            listOf(
+                Wikidata(client, addresses.wikidata),
+                AniList(client, addresses.aniList),
+                OpenLibrary(client, addresses.openLibrary),
+                MusicBrainz(client, addresses.musicBrainz, MusicBrainzTurn(redis)),
+            )
+        return MediaSearch(sources, store, properties.sourcesTimeout, observations)
+    }
+}

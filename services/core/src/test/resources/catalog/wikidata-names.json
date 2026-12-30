@@ -1,0 +1,325 @@
+{
+ "entities": {
+  "Q105012024": {
+   "type": "item",
+   "id": "Q105012024",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "true crime podcast"
+    }
+   }
+  },
+  "Q106704934": {
+   "type": "item",
+   "id": "Q106704934",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "news commentary podcast"
+    }
+   }
+  },
+  "Q1344": {
+   "type": "item",
+   "id": "Q1344",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "opera"
+    }
+   }
+  },
+  "Q15637301": {
+   "type": "item",
+   "id": "Q15637301",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "fantasy anime and manga"
+    }
+   }
+  },
+  "Q157394": {
+   "type": "item",
+   "id": "Q157394",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "fantasy film"
+    }
+   }
+  },
+  "Q15862": {
+   "type": "item",
+   "id": "Q15862",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Queen"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Queen"
+    }
+   }
+  },
+  "Q15869": {
+   "type": "item",
+   "id": "Q15869",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Freddie Mercury"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Freddie Mercury"
+    }
+   }
+  },
+  "Q18738656": {
+   "type": "item",
+   "id": "Q18738656",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Sarah Koenig"
+    }
+   }
+  },
+  "Q188473": {
+   "type": "item",
+   "id": "Q188473",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "action film"
+    }
+   }
+  },
+  "Q207773": {
+   "type": "item",
+   "id": "Q207773",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Howard Shore"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Howard Shore"
+    }
+   }
+  },
+  "Q2143665": {
+   "type": "item",
+   "id": "Q2143665",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "children's film"
+    }
+   }
+  },
+  "Q2630193": {
+   "type": "item",
+   "id": "Q2630193",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "planetary romance"
+    }
+   }
+  },
+  "Q275900": {
+   "type": "item",
+   "id": "Q275900",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Joe Hisaishi"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Joe Hisaishi"
+    }
+   }
+  },
+  "Q319221": {
+   "type": "item",
+   "id": "Q319221",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "adventure film"
+    }
+   }
+  },
+  "Q3397882": {
+   "type": "item",
+   "id": "Q3397882",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "progressive pop"
+    }
+   }
+  },
+  "Q4465": {
+   "type": "item",
+   "id": "Q4465",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Peter Jackson"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Peter Jackson"
+    }
+   }
+  },
+  "Q471839": {
+   "type": "item",
+   "id": "Q471839",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "science fiction film"
+    }
+   }
+  },
+  "Q49451": {
+   "type": "item",
+   "id": "Q49451",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "progressive rock"
+    }
+   }
+  },
+  "Q548823": {
+   "type": "item",
+   "id": "Q548823",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Denis Villeneuve"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Denis Villeneuve"
+    }
+   }
+  },
+  "Q55400": {
+   "type": "item",
+   "id": "Q55400",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Hayao Miyazaki"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Hayao Miyazaki"
+    }
+   }
+  },
+  "Q7317": {
+   "type": "item",
+   "id": "Q7317",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Giuseppe Verdi"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Giuseppe Verdi"
+    }
+   }
+  },
+  "Q74303978": {
+   "type": "item",
+   "id": "Q74303978",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "news and journalism podcast"
+    }
+   }
+  },
+  "Q76364": {
+   "type": "item",
+   "id": "Q76364",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "Hans Zimmer"
+    },
+    "mul": {
+     "language": "mul",
+     "value": "Hans Zimmer"
+    }
+   }
+  },
+  "Q7934": {
+   "type": "item",
+   "id": "Q7934",
+   "labels": {
+    "mul": {
+     "language": "mul",
+     "value": "Frank Herbert"
+    },
+    "en": {
+     "language": "en",
+     "value": "Frank Herbert"
+    }
+   }
+  },
+  "Q80930": {
+   "type": "item",
+   "id": "Q80930",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "tragedy"
+    }
+   }
+  },
+  "Q83270": {
+   "type": "item",
+   "id": "Q83270",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "hard rock"
+    }
+   }
+  },
+  "Q905770": {
+   "type": "item",
+   "id": "Q905770",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "soft science fiction"
+    }
+   }
+  },
+  "Q944250": {
+   "type": "item",
+   "id": "Q944250",
+   "labels": {
+    "en": {
+     "language": "en",
+     "value": "social science fiction"
+    }
+   }
+  }
+ },
+ "success": 1
+}

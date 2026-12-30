@@ -38,6 +38,7 @@ class SecurityConfiguration {
             authorizeHttpRequests {
                 authorize(HttpMethod.GET, "/v1/meta", permitAll)
                 authorize(HttpMethod.POST, "/v1/sessions/anonymous", permitAll)
+                authorize(HttpMethod.GET, "/v1/media/search", hasAuthority(ANON_SESSION_AUTHORITY))
                 // Probes and build info on the management port (never exposed through the ingress).
                 authorize(EndpointRequest.to("health", "info"), permitAll)
                 authorize("/error", permitAll)

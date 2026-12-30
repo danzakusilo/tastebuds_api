@@ -1,7 +1,8 @@
 # Tastebuds API — Master Plan
 
 > Living document. Changes to scope or architecture go through a PR that edits this file.
-> Last revised: 2026-12-26 (§6: what a media search answers; `spoiler` and `loggedOn` of a take are optional). 2026-11-21 (D21: Traefik ingress; Phase 1: tasks 008–011, jOOQ codegen before Phase 2, k3d smoke test in
+> Last revised: 2026-12-30 (§11 Phase 2: Wikidata is a catalog provider; jOOQ classes are generated and committed).
+> 2026-12-26 (§6: what a media search answers; `spoiler` and `loggedOn` of a take are optional). 2026-11-21 (D21: Traefik ingress; Phase 1: tasks 008–011, jOOQ codegen before Phase 2, k3d smoke test in
 > CI with the ZAP task). 2026-11-20: Phase 1 anon-session budgets move to Phase 3 with the cost meter. Earlier that day (client UX spec `tastebuds_spec`: D17–D20 added; §3.2 `library` module; §4 stars, library,
 > reactions, picks; §5.5 user links publish at once; §6 client contract, `GET /v1/explore` dropped (no client screen; Discover deals
 > user links only); Phases 3–5; risk register). Previous:
@@ -312,8 +313,8 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
 - k3d cluster + Helm chart for core (`api`/`worker` deployments, probes, resources, security context), CloudNativePG,
   Redis; `make`/script for one-command local cluster. CI renders and lints the chart (`helm lint`, kubeconform).
   Planned: chart (task 009), local k3d platform (task 010), deploy + exit-criterion smoke test (task 011).
-- DB roles (`app_rw`, `migrator`) with Flyway as a separate Job (task 008); jOOQ codegen pipeline (a separate spec before
-  Phase 2, planned with the first real tables; there are none yet).
+- DB roles (`app_rw`, `migrator`) with Flyway as a separate Job (task 008); ✅ jOOQ classes generated from the
+  migrations and committed (task 017, with the first real tables).
 - ✅ Anonymous sessions (signed tokens, 30-day TTL; task 006 done) + rate limiting (task 001 done, Bucket4j/Redis,
   cost-weighted; a bucket per anon session, task 007 done). Per-session LLM budgets (§5.6) arrive with their first
   consumer, the Phase 3 extraction worker and cost meter; until then the rate limiter bounds abuse.
@@ -323,7 +324,8 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
 - **Exit:** `helm install` on k3d serves `/v1/meta` with a wide event and trace in LGTM; anon session issued and rate-limited.
 
 ### Phase 2: Catalog and takes (vertical slice 1)
-- Providers: TMDB, IGDB, OpenLibrary, MusicBrainz, AniList; canonical media + dedup; search.
+- Providers: Wikidata (every kind; CC0, no key, and it lists the ids that join the others), OpenLibrary, MusicBrainz,
+  AniList (task 017), TMDB, IGDB (task 018); canonical media + dedup; search.
 - Takes CRUD for anonymous sessions (user-owned takes arrive with Phase 4).
 - **Parallel: vibe-axis validation (gate for Phase 3).** Offline notebook/script: ~150 media across ≥5 kinds, LLM-scored
   on the 16 axes with the draft rubric; measure inter-run stability (same model, repeated), agreement with a small
