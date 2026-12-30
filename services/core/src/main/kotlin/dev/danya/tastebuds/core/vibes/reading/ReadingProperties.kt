@@ -64,13 +64,18 @@ class ReadingProperties(
     val enabled: Boolean?,
     /** For everything together, in a calendar month (UTC). */
     val dollarsPerMonth: BigDecimal,
+    /** The same for a day, so that nobody can spend the whole month at once. */
+    val dollarsPerDay: BigDecimal,
     val notesPerSessionAndDay: Int,
     val notesPerAddressAndDay: Int,
-    /** For one call to the model, from the start to the last byte. */
+    /**
+     * For one call to the model, from the start to the last byte. A match doesn't wait that long. The call goes on without it, because
+     * a call that is slow is no failure, and the next match can use the answer.
+     */
     val callTimeout: Duration,
 ) {
     init {
-        require(dollarsPerMonth.signum() >= 0) { "tastebuds.reading.dollars-per-month must not be negative" }
+        require(minOf(dollarsPerMonth, dollarsPerDay).signum() >= 0) { "the dollars of tastebuds.reading must not be negative" }
         require(minOf(notesPerSessionAndDay, notesPerAddressAndDay) >= 0) { "the limits of tastebuds.reading must not be negative" }
     }
 }

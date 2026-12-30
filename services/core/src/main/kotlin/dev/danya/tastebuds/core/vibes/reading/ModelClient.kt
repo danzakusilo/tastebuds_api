@@ -8,7 +8,6 @@ import org.springframework.http.MediaType
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
-import java.io.IOException
 import java.net.ConnectException
 import java.net.http.HttpClient
 import java.net.http.HttpConnectTimeoutException
@@ -36,7 +35,7 @@ internal enum class CallOutcome {
     /** It takes no requests from us now: too many, a wrong key, no money left. */
     REFUSED,
 
-    /** No answer, or an error on its side. */
+    /** No answer, or an error on its side. Several of these pause the reading for everybody, so no text may be able to cause one. */
     FAILED,
 }
 
@@ -133,9 +132,12 @@ internal class ModelClient(
     }
 
     private fun read(answer: ByteArray): CallResult {
-        if (answer.size > MAX_ANSWER_BYTES) throw IOException("too long")
-        // Whoever sent this, it wasn't the model.
-        val message = parse(answer) ?: return CallResult(CallOutcome.FAILED, usage = null)
+        val isTooLong = answer.size > MAX_ANSWER_BYTES
+        val message = if (isTooLong) null else parse(answer)
+        if (message == null) {
+            // What a text can make the model write is long, or something odd inside of a JSON string. Without JSON, it wasn't the model.
+            return CallResult(if (isTooLong) CallOutcome.UNUSABLE else CallOutcome.FAILED, usage = null)
+        }
         val feel =
             if (message.path("stop_reason").stringValue("") == "end_turn") {
                 val text = message.path("content").filter { it.path("type").stringValue("") == "text" }
@@ -154,8 +156,9 @@ internal class ModelClient(
             name: String,
             range: ClosedFloatingPointRange<Double>,
         ) = VibeAxis.entries.mapNotNull { axis ->
-            val number = axes.path(axis.name.lowercase()).path(name).takeIf { it.isNumber }
-            number?.let { (it.doubleValue().coerceIn(range) / FULL).toFloat() }
+            // Empty for a number with hundreds of digits too. The other ways to read it throw an exception then.
+            val number = axes.path(axis.name.lowercase()).path(name).doubleValueOpt()
+            if (number.isPresent) (number.asDouble.coerceIn(range) / FULL).toFloat() else null
         }
 
         val values = numbers(VALUE, -FULL..FULL)
@@ -196,8 +199,8 @@ internal class ModelClient(
         val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(2)
         const val LONGEST_TITLE = 200
 
-        /** All axes together need about 300. */
-        const val MAX_ANSWER_TOKENS = 1_000
+        /** The answer needs about 300, or 500 when the model puts each number on a line of its own. */
+        const val MAX_ANSWER_TOKENS = 600
         const val MAX_ANSWER_BYTES = 64 * 1024
 
         /** No call has so many. Keeps a nonsense number from making a nonsense price. */
@@ -220,9 +223,9 @@ internal class ModelClient(
         private fun objectOf(properties: Map<String, Any>) =
             mapOf("type" to "object", "properties" to properties, "required" to properties.keys, "additionalProperties" to false)
 
-        private val NUMBER = mapOf("type" to "integer")
-
-        /** The form of the answer. A schema here can't say what range a number has to be in. */
-        val ANSWER = objectOf(VibeAxis.entries.associate { it.name.lowercase() to objectOf(mapOf(VALUE to NUMBER, SURE to NUMBER)) })
+        /** The form of the answer. The numbers are listed, because Anthropic's schemas have no `minimum` and `maximum`. */
+        val ANSWER =
+            objectOf(VibeAxis.entries.associate { it.name.lowercase() to mapOf("\$ref" to "#/\$defs/axis") }) +
+                ("\$defs" to mapOf("axis" to objectOf(mapOf(VALUE to mapOf("enum" to (-10..10)), SURE to mapOf("enum" to (0..10))))))
     }
 }

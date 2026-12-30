@@ -72,10 +72,12 @@ internal class NoteReaderTest(
     private fun newReader(
         key: String? = "made-up-key",
         dollars: String = "1",
+        dollarsOfDay: String = dollars,
+        callTimeout: Duration = CALL_TIMEOUT,
         connections: LettuceConnectionFactory = redis,
     ): NoteReader {
         val prices = AnthropicProperties.Prices(BigDecimal("0.10"), BigDecimal("0.125"), BigDecimal("0.01"), BigDecimal("0.50"))
-        val properties = ReadingProperties(null, BigDecimal(dollars), 3, 5, CALL_TIMEOUT)
+        val properties = ReadingProperties(null, BigDecimal(dollars), BigDecimal(dollarsOfDay), 3, 5, callTimeout)
         val anthropic = AnthropicProperties(key, model.url, "claude-haiku-5-5", prices)
         return NoteReader(anthropic, properties, readings, CallLedger(database, properties), StringRedisTemplate(connections))
     }
@@ -129,11 +131,6 @@ internal class NoteReaderTest(
         assertContentEquals(FloatArray(16) { 1f }, feel.sureness)
     }
 
-    private fun answerWith(
-        value: Any,
-        sure: Any,
-    ) = VibeAxis.entries.joinToString(",", "{", "}") { """"${it.name.lowercase()}":{"value":$value,"sure":$sure}""" }
-
     @Test
     fun `the call costs what its tokens cost, and the rest of the highest price is given back`() {
         reader.read(addNote("Tense"))
@@ -170,6 +167,52 @@ internal class NoteReaderTest(
     }
 
     @Test
+    fun `a day has a limit of its own, and the next one starts again`() {
+        model.answer = { Answer(500, "") }
+        val frugal = newReader(dollarsOfDay = "0.002")
+
+        repeat(2) { frugal.read(addNote("Note $it")) }
+        assertEquals(1, model.requests.size)
+        // As if that had been yesterday, also when that was in another month.
+        jdbc.sql("update llm_month set day = day - 1").update()
+        val yesterday = costOfMonth()
+        repeat(2) { frugal.read(addNote("Also $it")) }
+
+        frugal.close()
+        assertEquals(2, model.requests.size)
+        assertEquals(yesterday, jdbc.sql("select cost_of_day from llm_month").query(Long::class.java).single())
+        assertEquals(2 * yesterday, costOfMonth())
+    }
+
+    @Test
+    fun `a match doesn't wait for a slow answer, but the next one has it`() {
+        model.answer = {
+            Thread.sleep(4_500)
+            reading(VibeAxis.TENSION to 9)
+        }
+        val patient = newReader(callTimeout = Duration.ofSeconds(20))
+        val note = addNote("Tense")
+
+        assertEquals(null, patient.read(note, time = Duration.ofSeconds(4)))
+        assertEquals(0.9f, patient.read(note)?.values?.get(VibeAxis.TENSION.ordinal))
+
+        patient.close()
+        assertEquals(1, model.requests.size)
+        assertEquals(listOf("READ") to 180_000L, outcomes() to costOfMonth())
+    }
+
+    @Test
+    fun `no text can pause the reading, whatever it makes the model write`() {
+        val answers = listOf("9".repeat(400), "9".repeat(2_000), "[".repeat(5_000)).map { message(answerWith(value = it, sure = 5)) }
+        (answers + message("x".repeat(100_000)) + message("{}", stopReason = "max_tokens")).forEachIndexed { i, answer ->
+            model.answer = { answer }
+            reader.read(addNote("Note $i"))
+        }
+
+        assertEquals(List(5) { "UNUSABLE" }, outcomes())
+    }
+
+    @Test
     fun `the same text about the same work is sent once, also when many ask at the same moment`() {
         model.answer = {
             Thread.sleep(300)
@@ -198,11 +241,11 @@ internal class NoteReaderTest(
     ) {
         SERVER_ERROR({ Answer(500, "") }, "FAILED", isFree = false, isTriedAgain = true),
         SLOW({ reading().also { Thread.sleep(CALL_TIMEOUT.toMillis() + 1_000) } }, "FAILED", isFree = false, isTriedAgain = true),
-        ENDLESS({ Answer(200, "x".repeat(1_000_000)) }, "FAILED", isFree = false, isTriedAgain = true),
         NO_JSON({ Answer(200, "<html>") }, "FAILED", isFree = false, isTriedAgain = true),
         NOT_ACCEPTED({ Answer(400, "") }, "REJECTED", isFree = true, isTriedAgain = true),
         NONSENSE({ message("Sure, everything is a 1!") }, "UNUSABLE", isFree = false, isTriedAgain = false),
         WORDS_FOR_NUMBERS({ message("""{"energy":{"value":"high","sure":true}}""") }, "UNUSABLE", isFree = false, isTriedAgain = false),
+        HUGE_NUMBERS({ message(answerWith(value = "9".repeat(400), sure = 5)) }, "UNUSABLE", isFree = false, isTriedAgain = false),
         CUT_OFF({ message("""{"energy""", stopReason = "max_tokens") }, "UNUSABLE", isFree = false, isTriedAgain = false),
     }
 
@@ -326,12 +369,12 @@ internal class NoteReaderTest(
     fun `a text whose reader has died isn't sent again while somebody waits, but later`() {
         val note = addNote("Tense")
         reader.read(note)
-        jdbc.sql("update note_reading set is_done = false, started_at = now() - interval '50 seconds'").update()
+        jdbc.sql("update note_reading set is_done = false, started_at = now() - interval '110 seconds'").update()
 
         assertEquals(null, reader.read(note, time = Duration.ofSeconds(1)))
         assertEquals(1, model.requests.size)
 
-        jdbc.sql("update note_reading set started_at = now() - interval '61 seconds'").update()
+        jdbc.sql("update note_reading set started_at = now() - interval '121 seconds'").update()
         reader.read(note)
         assertEquals(2, model.requests.size)
     }
@@ -340,10 +383,10 @@ internal class NoteReaderTest(
     fun `without a key, or without the time for a call, nothing is sent`() {
         val withoutKey = newReader(key = " ")
 
-        assertFalse(withoutKey.accepts(listOf(UUID.randomUUID()), UUID.randomUUID(), emptyList()))
+        assertFalse(withoutKey.accepts(listOf(addNote("Tense")), UUID.randomUUID(), emptyList()))
         assertEquals(null, withoutKey.read(addNote("Tense")))
         withoutKey.close()
-        assertEquals(null, reader.read(addNote("Tense"), time = CALL_TIMEOUT.dividedBy(2)))
+        assertEquals(null, reader.read(addNote("Tense"), time = Duration.ofSeconds(1)))
 
         assertEquals(0 to 0, model.requests.size to count("llm_call"))
     }
@@ -353,12 +396,12 @@ internal class NoteReaderTest(
         val address = listOf(ClientAddress("${UUID.randomUUID()}", clients = 1))
         val session = UUID.randomUUID()
 
-        fun new(count: Int) = List(count) { UUID.randomUUID() }
+        fun new(count: Int) = List(count) { addNote("Note $it") }
         assertTrue(reader.accepts(new(2), session, address))
         assertFalse(reader.accepts(new(2), session, address), "a session can have 3")
         assertTrue(reader.accepts(new(1), session, address))
         val known = addNote("Tense").also { reader.read(it) }
-        assertTrue(reader.accepts(listOf(known.takeId), session, address), "what has been read costs nothing")
+        assertTrue(reader.accepts(listOf(known), session, address), "what has been read costs nothing")
         assertTrue(reader.accepts(new(2), UUID.randomUUID(), address))
         assertFalse(reader.accepts(new(1), UUID.randomUUID(), address), "an address can have 5")
     }
@@ -368,7 +411,7 @@ internal class NoteReaderTest(
         val nowhere = LettuceConnectionFactory(RedisStandaloneConfiguration("localhost", 1)).apply { afterPropertiesSet() }
         val withoutRedis = newReader(connections = nowhere)
 
-        assertFalse(withoutRedis.accepts(listOf(UUID.randomUUID()), UUID.randomUUID(), emptyList()))
+        assertFalse(withoutRedis.accepts(listOf(addNote("Tense")), UUID.randomUUID(), emptyList()))
 
         withoutRedis.close()
         nowhere.destroy()
@@ -376,5 +419,10 @@ internal class NoteReaderTest(
 
     private companion object {
         val CALL_TIMEOUT: Duration = Duration.ofMillis(1_500)
+
+        fun answerWith(
+            value: Any,
+            sure: Any,
+        ) = VibeAxis.entries.joinToString(",", "{", "}") { """"${it.name.lowercase()}":{"value":$value,"sure":$sure}""" }
     }
 }

@@ -1,11 +1,10 @@
 package dev.danya.tastebuds.core.matching
 
-import dev.danya.tastebuds.core.catalog.KnownWork
 import dev.danya.tastebuds.core.catalog.MediaCatalog
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
+import dev.danya.tastebuds.core.takes.OwnTake
 import dev.danya.tastebuds.core.takes.Tastes
-import dev.danya.tastebuds.core.vibes.Note
 import dev.danya.tastebuds.core.vibes.NoteReader
 import dev.danya.tastebuds.observability.WideEvent
 import org.springframework.stereotype.Component
@@ -24,7 +23,12 @@ internal class MatchRefinement(
 ) {
     /** Does nothing for a match that nobody waits for any more, so it can be called again. */
     fun refine(id: UUID) {
-        val result = matches.findUnrefined(id)?.let { refine(id, it) } ?: "nobody_waits"
+        val result =
+            matches.findUnrefined(id)?.let { match ->
+                val takes = tastes.takesOf(match.owner, match.question.favourites).filter { it.id in match.question.texts }
+                // Whoever replaced a text before it was loaded here has ended the match, and nobody has counted the new text.
+                matches.findUnrefined(id)?.let { refine(id, match, takes) }
+            } ?: "nobody_waits"
         WideEvent.current()?.put("matching.refinement", result)
     }
 
@@ -32,10 +36,11 @@ internal class MatchRefinement(
     private fun refine(
         id: UUID,
         match: UnrefinedMatch,
+        takes: List<OwnTake>,
     ): String {
         val favourites = match.question.favourites
         val works = catalog.works(favourites).sortedBy { favourites.indexOf(it.summary.id) }
-        val read = notes.read(notesOn(works, match), until = match.until - TIME_FOR_PICKS)
+        val read = notes.read(notesOn(works, takes), until = match.until - TIME_FOR_PICKS)
         val picks = if (read.isEmpty()) emptyList() else finder.find(works, match.owner, match.question.lot, read)
         if (picks.isEmpty()) {
             // Also when nothing feels like the texts say: then the first picks are still the best.
@@ -45,15 +50,6 @@ internal class MatchRefinement(
         val version = "${finder.version}/notes-${notes.version}"
         WideEvent.current()?.let { reportPicks(it, version, picks) }
         return if (matches.refine(id, version, picks)) "refined" else "too_late"
-    }
-
-    private fun notesOn(
-        works: List<KnownWork>,
-        match: UnrefinedMatch,
-    ): List<Note> {
-        val takes = tastes.takesOf(match.owner, match.question.favourites).filter { it.id in match.question.texts }
-        val workOf = works.associate { it.summary.id to it.summary }
-        return takes.mapNotNull { take -> take.text?.let { Note(take.id, workOf.getValue(take.mediaId), it) } }
     }
 
     private companion object {

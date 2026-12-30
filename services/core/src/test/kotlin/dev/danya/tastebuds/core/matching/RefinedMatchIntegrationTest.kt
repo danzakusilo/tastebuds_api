@@ -5,13 +5,15 @@ import dev.danya.tastebuds.core.RecordedSpans
 import dev.danya.tastebuds.core.RedisTestcontainersConfiguration
 import dev.danya.tastebuds.core.TestcontainersConfiguration
 import dev.danya.tastebuds.core.catalog.MediaKind.FILM
+import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
+import dev.danya.tastebuds.core.platform.BudgetAnswer
 import dev.danya.tastebuds.core.platform.DEAD_LETTERS
 import dev.danya.tastebuds.core.platform.RedisRequestBudget
 import dev.danya.tastebuds.core.platform.RequestLimit
+import dev.danya.tastebuds.core.takes.Tastes
 import dev.danya.tastebuds.core.takes.addMedia
 import dev.danya.tastebuds.core.vibes.FakeModel
 import dev.danya.tastebuds.core.vibes.FakeModel.Companion.reading
-import dev.danya.tastebuds.core.vibes.NoteReader
 import dev.danya.tastebuds.core.vibes.VibeAxis
 import dev.danya.tastebuds.core.vibes.VibesJob
 import org.apache.kafka.clients.consumer.ConsumerRecord
@@ -25,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyList
 import org.mockito.Mockito.doAnswer
+import org.mockito.Mockito.doCallRealMethod
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.system.CapturedOutput
@@ -47,6 +50,7 @@ import org.springframework.test.web.servlet.request
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -60,10 +64,10 @@ import kotlin.test.assertTrue
 @SpringBootTest(
     properties = [
         "tastebuds.anthropic.api-key=made-up-key-canary",
-        "tastebuds.reading.call-timeout=3s",
-        "spring.kafka.listener.auto-startup=true",
-        "spring.kafka.admin.auto-create=true",
         "spring.modulith.events.externalization.enabled=true",
+        // Kafka gives up on a message this soon, and then only UnsentEventsJob sends it again.
+        "spring.kafka.producer.properties.request.timeout.ms=500",
+        "spring.kafka.producer.properties.delivery.timeout.ms=1000",
     ],
 )
 @AutoConfigureMockMvc
@@ -86,7 +90,7 @@ internal class RefinedMatchIntegrationTest(
     @Autowired private val spans: RecordedSpans,
 ) {
     @MockitoSpyBean
-    private lateinit var notes: NoteReader
+    private lateinit var tastes: Tastes
 
     private val json = JsonMapper.builder().build()
     private lateinit var me: String
@@ -274,6 +278,8 @@ internal class RefinedMatchIntegrationTest(
         assertEquals(first.path("picks") to "SKIPPED", read(first).json().let { it.path("picks") to it.status() })
     }
 
+    private fun unsent() = jdbc.sql("select count(*) from event_publication").query(Int::class.java).single()
+
     @Test
     fun `while Kafka doesn't answer, takes are saved and matches found, and the text is read as soon as it does`() {
         val docker = KafkaTestcontainersConfiguration.kafka
@@ -286,12 +292,85 @@ internal class RefinedMatchIntegrationTest(
             val time = Duration.ofNanos(System.nanoTime() - start)
             assertTrue(time < Duration.ofSeconds(2), "$time")
             assertEquals("REFINING" to listOf("Bleak"), first.status() to first.titles())
+            // Longer than the client of Kafka tries by itself.
             Thread.sleep(4_000)
+            assertEquals(1, unsent())
         } finally {
             docker.dockerClient.unpauseContainerCmd(docker.containerId).exec()
         }
 
         assertEquals("REFINED", waitFor(first).status())
+        // A request that the paused Kafka had already received can do that alone. But the event is only gone when it was sent again.
+        val end = System.nanoTime() + Duration.ofSeconds(20).toNanos()
+        while (unsent() > 0 && System.nanoTime() < end) Thread.sleep(100)
+        assertEquals(0, unsent())
+    }
+
+    /** At the next match, before anything is counted. */
+    private fun afterLookingAtTheTakes(change: () -> Unit) {
+        doAnswer { look -> look.callRealMethod().also { change() } }
+            .doCallRealMethod()
+            .`when`(tastes)
+            .takesOf(any(AnonSessionPrincipal::class.java) ?: AnonSessionPrincipal(favourite, Instant.EPOCH), anyList())
+    }
+
+    @Test
+    fun `a text that is replaced just before the worker loads it is not read`() {
+        write("So warm and funny")
+        doCallRealMethod()
+            .doAnswer { look ->
+                write("Not counted")
+                look.callRealMethod()
+            }.doCallRealMethod()
+            .`when`(tastes)
+            .takesOf(any(AnonSessionPrincipal::class.java) ?: AnonSessionPrincipal(favourite, Instant.EPOCH), anyList())
+
+        val first = ask()
+
+        assertEquals("SKIPPED", waitFor(first).status())
+        Thread.sleep(500)
+        assertEquals(0, model.requests.size)
+    }
+
+    @Test
+    fun `a text that was read counts again when it was replaced and came back, because it has to be read again`() {
+        val address = "203.0.113.7"
+        val usedUp = mapOf("address:ip4:$address" to RequestLimit(60, Duration.ofDays(1)))
+        RedisRequestBudget(redis, "reading").take(59, usedUp)
+        write("So warm and funny")
+
+        val statuses = mutableListOf(waitFor(ask(address)).status(), waitFor(ask(address)).status())
+        afterLookingAtTheTakes {
+            write("Something else")
+            write("So warm and funny")
+        }
+        statuses += ask(address).status()
+
+        assertEquals(listOf("REFINED", "REFINED", "SKIPPED"), statuses)
+        assertEquals(1, model.requests.size)
+    }
+
+    /** Otherwise people would use up their texts of the day while nothing is read. */
+    @Test
+    fun `while reading pauses, or its money is used up, a match says so at once and nothing counts`() {
+        val address = "203.0.113.8"
+        write("So warm and funny")
+        assertEquals("REFINED", waitFor(ask(address)).status())
+        write("Dread from the first minute")
+        val left = mapOf("address:ip4:$address" to RequestLimit(60, Duration.ofDays(1)))
+
+        listOf(
+            "update llm_call set paused_until = now() + interval '1 minute'" to "update llm_call set paused_until = null",
+            "update llm_month set cost_of_day = 1999000000" to "update llm_month set cost_of_day = 0",
+            "update llm_month set cost = 19999000000" to "update llm_month set cost = 0",
+        ).forEach { (stop, goOn) ->
+            jdbc.sql(stop).update()
+            assertEquals("SKIPPED", ask(address).status(), stop)
+            jdbc.sql(goOn).update()
+        }
+
+        assertEquals(BudgetAnswer.Granted, RedisRequestBudget(redis, "reading").take(59, left))
+        assertEquals(1, model.requests.size)
     }
 
     /** Otherwise somebody could have as much read as they like, by changing texts at the right moment. */
@@ -303,12 +382,9 @@ internal class RefinedMatchIntegrationTest(
         fun writeOther(body: String) = assertEquals(200, send(HttpMethod.PUT, "/v1/me/takes/$other", body).status)
         write("So warm and funny")
         writeOther("""{"rating": 5}""")
-        doAnswer { count -> count.callRealMethod().also { writeOther("""{"rating": 5, "text": "Not counted"}""") } }
-            .doAnswer { count -> count.callRealMethod().also { write("Not counted either") } }
-            .`when`(notes)
-            .accepts(anyList(), any(UUID::class.java) ?: favourite, anyList())
-
+        afterLookingAtTheTakes { writeOther("""{"rating": 5, "text": "Not counted"}""") }
         val first = waitFor(send(HttpMethod.POST, "/v1/matches/quick", both).json())
+        afterLookingAtTheTakes { write("Not counted either") }
         val second = ask()
 
         assertEquals("REFINED" to "SKIPPED", first.status() to second.status())

@@ -5,16 +5,13 @@ import dev.danya.tastebuds.core.platform.BudgetAnswer
 import dev.danya.tastebuds.core.platform.ClientAddress
 import dev.danya.tastebuds.core.platform.RedisRequestBudget
 import dev.danya.tastebuds.core.platform.RequestLimit
+import dev.danya.tastebuds.core.vibes.reading.Answer
 import dev.danya.tastebuds.core.vibes.reading.AnthropicProperties
 import dev.danya.tastebuds.core.vibes.reading.CallLedger
-import dev.danya.tastebuds.core.vibes.reading.CallOutcome
-import dev.danya.tastebuds.core.vibes.reading.CallResult
 import dev.danya.tastebuds.core.vibes.reading.Claim
-import dev.danya.tastebuds.core.vibes.reading.ModelClient
+import dev.danya.tastebuds.core.vibes.reading.NoteCalls
 import dev.danya.tastebuds.core.vibes.reading.ReadingProperties
 import dev.danya.tastebuds.core.vibes.reading.ReadingStore
-import dev.danya.tastebuds.core.vibes.reading.Reservation
-import dev.danya.tastebuds.core.vibes.reading.Usage
 import dev.danya.tastebuds.observability.WideEvent
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Component
@@ -43,29 +40,34 @@ class NoteReader internal constructor(
     redis: StringRedisTemplate,
 ) : AutoCloseable {
     private val rubric = VersionedText.load("/vibes/rubric.md")
-    private val model = ModelClient(anthropic, rubric.text)
-
+    private val calls = NoteCalls(anthropic, properties, readings, ledger, rubric.text)
     private val budget = RedisRequestBudget(redis, "reading")
+
     private val isOn = properties.enabled ?: (anthropic.apiKey != null)
 
     /** Which rubric counts at the moment. */
     val version: TableVersion = rubric.version
 
     /**
-     * Whether somebody can wait for the reading of the texts of [takes]. Those that nobody has read yet count towards what this
-     * [session] and its [addresses] can have read in a day, because each can cost a call. When nobody can count, nothing is read.
+     * Whether somebody can wait for the reading of [notes]. Those that nobody has read yet count towards what this [session] and its
+     * [addresses] can have read in a day, because each can cost a call. When no call can be made now, or when nobody can count, nothing
+     * is read and nothing counts. The caller has to hold the texts, or one could be read that wasn't counted.
      */
     fun accepts(
-        takes: Collection<UUID>,
+        notes: List<Note>,
         session: UUID,
         addresses: List<ClientAddress>,
     ): Boolean {
-        val unread = if (isOn) takes.size - readings.countRead(takes, "$version") else 0
+        if (!isOn) return false
+        val read = readings.readOf(notes.map { it.takeId }, "$version")
+        val unread = notes.filter { it.takeId !in read }
         val perAddress = RequestLimit(properties.notesPerAddressAndDay, DAY)
         val limits =
             addresses.associate { "address:${it.key}" to perAddress * it.clients } +
                 ("session:$session" to RequestLimit(properties.notesPerSessionAndDay, DAY))
-        return isOn && (unread == 0 || budget.take(unread, limits) == BudgetAnswer.Granted)
+        return unread.isEmpty() ||
+            ledger.hasRoomFor(unread.sumOf { calls.highestPrice(it) }) &&
+            budget.take(unread.size, limits) == BudgetAnswer.Granted
     }
 
     /**
@@ -89,15 +91,6 @@ class NoteReader internal constructor(
 
     private fun saysSomething(feel: NoteFeel) = feel.sureness.any { it > 0 }
 
-    /** [how] is a fixed word for the wide event. The rest is null when no call was made. */
-    private class Answer(
-        val how: String,
-        val feel: NoteFeel? = null,
-        val usage: Usage? = null,
-        val cost: Long? = null,
-        val costOfMonth: Long? = null,
-    )
-
     private fun read(
         note: Note,
         until: Instant,
@@ -108,7 +101,7 @@ class NoteReader internal constructor(
         return when (readings.claim(hash, note.takeId, note.text, "$version", call)) {
             Claim.TEXT_IS_GONE -> Answer("deleted")
             Claim.TAKEN -> waitForOther(hash, until)
-            Claim.OURS -> ask(note, key, hash, call, until)
+            Claim.OURS -> calls.ask(note, key, hash, call, until)
         }
     }
 
@@ -128,45 +121,6 @@ class NoteReader internal constructor(
         }
     }
 
-    private fun ask(
-        note: Note,
-        key: String,
-        hash: ByteArray,
-        call: UUID,
-        until: Instant,
-    ): Answer {
-        val request = model.request(note.work.kind.name, note.work.title, note.text)
-        val highestPrice = model.highestPrice(request)
-        val refusal =
-            if (Instant.now() + properties.callTimeout > until) {
-                "too_late"
-            } else {
-                ledger.reserve(call, anthropic.model, highestPrice).takeIf { it != Reservation.GRANTED }?.name
-            }
-        if (refusal != null) {
-            readings.giveUp(hash, call)
-            return Answer(refusal.lowercase())
-        }
-        val result = model.send(request, key, properties.callTimeout)
-        val cost = result.usage?.let(anthropic.prices::of)
-        val costOfMonth = ledger.settle(call, result, cost)
-        val isStillThere = keep(hash, call, result)
-        val how = if (isStillThere) result.outcome.name.lowercase() else "deleted"
-        return Answer(how, result.feel.takeIf { isStillThere }, result.usage, cost ?: highestPrice, costOfMonth)
-    }
-
-    /** Also remembers that the model can't read a text, because it would cost money to find that out again. */
-    private fun keep(
-        hash: ByteArray,
-        call: UUID,
-        result: CallResult,
-    ): Boolean {
-        val isAnswered = result.outcome == CallOutcome.READ || result.outcome == CallOutcome.UNUSABLE
-        if (isAnswered) return readings.save(hash, call, result.feel)
-        readings.giveUp(hash, call)
-        return true
-    }
-
     private fun hashOf(note: Note): ByteArray =
         MessageDigest.getInstance("SHA-256").digest("$version ${note.work.id} ${note.text}".toByteArray())
 
@@ -175,19 +129,19 @@ class NoteReader internal constructor(
         answers: List<Answer>,
     ) {
         answers.forEach { event.increment("reading.${it.how}") }
-        val calls = answers.filter { it.cost != null }
-        if (calls.isEmpty()) return
+        val paid = answers.filter { it.cost != null }
+        if (paid.isEmpty()) return
         event.put("llm.model", anthropic.model)
-        event.put("llm.calls", calls.size)
-        event.put("llm.tokens_in", calls.sumOf { it.usage?.allInput ?: 0 })
-        event.put("llm.tokens_out", calls.sumOf { it.usage?.output ?: 0 })
-        event.put("llm.cost_usd", dollars(calls.sumOf { it.cost!! }))
-        event.put("llm.month_cost_usd", dollars(calls.maxOf { it.costOfMonth!! }))
+        event.put("llm.calls", paid.size)
+        event.put("llm.tokens_in", paid.sumOf { it.usage?.allInput ?: 0 })
+        event.put("llm.tokens_out", paid.sumOf { it.usage?.output ?: 0 })
+        event.put("llm.cost_usd", dollars(paid.sumOf { it.cost!! }))
+        paid.mapNotNull { it.costOfMonth }.maxOrNull()?.let { event.put("llm.month_cost_usd", dollars(it)) }
     }
 
     private fun dollars(billionths: Long): Double = BigDecimal.valueOf(billionths, CallLedger.DOLLAR_DIGITS).toDouble()
 
-    override fun close() = model.close()
+    override fun close() = calls.close()
 
     private companion object {
         val DAY: Duration = Duration.ofDays(1)

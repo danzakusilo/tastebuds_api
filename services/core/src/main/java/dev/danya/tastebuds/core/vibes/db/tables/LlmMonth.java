@@ -47,6 +47,10 @@ public class LlmMonth extends TableImpl<LlmMonthRecord> {
 
     public final TableField<LlmMonthRecord, Long> COST = createField(DSL.name("cost"), SQLDataType.BIGINT.nullable(false), this, "");
 
+    public final TableField<LlmMonthRecord, LocalDate> DAY = createField(DSL.name("day"), SQLDataType.LOCALDATE.nullable(false), this, "");
+
+    public final TableField<LlmMonthRecord, Long> COST_OF_DAY = createField(DSL.name("cost_of_day"), SQLDataType.BIGINT.nullable(false), this, "");
+
     private LlmMonth(Name alias, Table<LlmMonthRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

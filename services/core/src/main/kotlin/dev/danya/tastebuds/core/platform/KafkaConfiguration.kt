@@ -1,8 +1,11 @@
 package dev.danya.tastebuds.core.platform
 
 import org.apache.kafka.common.TopicPartition
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry
+import org.springframework.kafka.core.KafkaAdmin
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer.HeaderNames.HeadersToAdd
@@ -36,6 +39,28 @@ internal class KafkaConfiguration {
     private companion object {
         const val PAUSE_MS = 1_000L
         const val REPEATS = 2L
+    }
+}
+
+/**
+ * Creates the topics and then starts the listeners, as soon as Kafka is there. Spring would try both only once, and without an
+ * address for the name of Kafka the whole worker wouldn't start. But it has work that doesn't need Kafka, such as deleting takes.
+ */
+@Component
+@ConditionalOnRole(Role.WORKER)
+@ConditionalOnBooleanProperty("spring.modulith.events.externalization.enabled", matchIfMissing = true)
+internal class KafkaStart(
+    private val admin: KafkaAdmin,
+    private val listeners: KafkaListenerEndpointRegistry,
+) {
+    @Volatile
+    private var isDone = false
+
+    @Scheduled(fixedDelay = 10, timeUnit = TimeUnit.SECONDS)
+    fun start() {
+        if (isDone || !admin.initialize()) return
+        listeners.start()
+        isDone = true
     }
 }
 

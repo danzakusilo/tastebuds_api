@@ -54,6 +54,8 @@ public class LlmCall extends TableImpl<LlmCallRecord> {
 
     public final TableField<LlmCallRecord, LocalDate> MONTH = createField(DSL.name("month"), SQLDataType.LOCALDATE.nullable(false), this, "");
 
+    public final TableField<LlmCallRecord, LocalDate> DAY = createField(DSL.name("day"), SQLDataType.LOCALDATE.nullable(false), this, "");
+
     public final TableField<LlmCallRecord, OffsetDateTime> CALLED_AT = createField(DSL.name("called_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
     public final TableField<LlmCallRecord, String> MODEL = createField(DSL.name("model"), SQLDataType.CLOB.nullable(false), this, "");
