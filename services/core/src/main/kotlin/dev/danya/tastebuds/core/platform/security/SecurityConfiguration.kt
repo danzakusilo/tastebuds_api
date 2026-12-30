@@ -44,6 +44,8 @@ class SecurityConfiguration {
                 authorize(HttpMethod.GET, "/v1/me/takes/*", hasAuthority(ANON_SESSION_AUTHORITY))
                 authorize(HttpMethod.PUT, "/v1/me/takes/*", hasAuthority(ANON_SESSION_AUTHORITY))
                 authorize(HttpMethod.DELETE, "/v1/me/takes/*", hasAuthority(ANON_SESSION_AUTHORITY))
+                authorize(HttpMethod.POST, "/v1/matches/quick", hasAuthority(ANON_SESSION_AUTHORITY))
+                authorize(HttpMethod.GET, "/v1/matches/*", hasAuthority(ANON_SESSION_AUTHORITY))
                 // Probes and build info on the management port (never exposed through the ingress).
                 authorize(EndpointRequest.to("health", "info"), permitAll)
                 // The page for errors, but only when the server itself goes there. Called from outside it is like any unknown path.

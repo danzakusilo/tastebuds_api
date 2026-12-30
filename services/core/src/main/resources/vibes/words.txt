@@ -1,0 +1,345 @@
+version 1 30c789b3
+# What the words that describe a work say about its feel. Read by WordTable, explained in docs/matching/README.md.
+#
+#   phrase / another phrase: axis value, axis value
+#
+# After every change raise the number above, and put in the new checksum, which the tests tell you.
+#
+# The axes are those of VibeAxis, and a value goes from -10 to 10. The words come from AniList (ranked tags), Wikidata (genres,
+# topics, one-line descriptions), Open Library (subjects) and MusicBrainz (tags). They are compared without case, accents and
+# punctuation. Of two phrases that start at the same word the longer one counts, so "black comedy" isn't "comedy".
+#
+# A tag counts only when the table knows all of its words, because an unknown one can change the meaning: "cruelty to children"
+# must not count as "children". So the table also has the words that say nothing about the feel, under [nothing].
+#
+# What gets a feel is how a work is told: its genre, form and mood. A word that only names what it is about, when or where it
+# plays, or who the people in it are belongs under [nothing]: a film about childhood isn't warm for that, and one about the past
+# isn't nostalgic.
+
+# ----------------------------------------------------------------------------------------------------------------- Stories
+action: energy 8, pace 8, tension 6, melancholy -4, density -2, scale 4
+action thriller: energy 8, pace 8, tension 8, valence -2, density -1
+action comedy: energy 8, pace 8, humor 7, valence 4, melancholy -5
+adventure / pirate film / pirate fiction / treasure hunt film / ninja film / samurai film / samurai cinema / lost world: energy 6, pace 5, valence 3, scale 5, fantasy 3, melancholy -3
+swashbuckler: energy 7, pace 7, valence 5, scale 4
+superhero / super hero / superheroes / super heroes / superpowers / superpower / super power: energy 8, pace 7, scale 7, fantasy 7, tension 5, density -1
+spy / espionage / spies: tension 7, pace 5, density 3, warmth -4, strangeness 2
+heist / caper story: tension 6, pace 7, energy 6, humor 3, density 2
+martial arts / wuxia: energy 8, pace 7, tension 5, craft 2, scale 3
+disaster: tension 8, scale 8, energy 7, valence -4
+comedy / comic / humor / humour / humorous / humorous stories: humor 8, valence 6, energy 3, melancholy -4, tension -3
+romantic comedy / romcom / rom com: romance 9, humor 8, valence 7, warmth 7, melancholy -3, tension -3, fantasy -4
+black comedy / dark comedy / black humor / black humour: humor 7, valence -5, strangeness 4, tension 3, warmth -4
+comedy drama / dramedy / drama comedy: humor 5, melancholy 4, warmth 3, scale -4, fantasy -4
+tragicomedy: humor 3, melancholy 6, scale -3, strangeness 2
+comedy horror / horror comedy: humor 7, tension 5, strangeness 6, fantasy 5, energy 5
+science fiction comedy / fantasy comedy: humor 8, fantasy 7, valence 5, strangeness 4, energy 4
+animated sitcom: humor 9, strangeness 3, valence 4, energy 5, melancholy -5
+farce / screwball comedy / sex comedy / raunchy comedy / shakespearean comedy: humor 8, energy 6, valence 5, pace 4, melancholy -5
+slapstick: humor 9, energy 8, pace 7, valence 7, melancholy -6
+satire / satirical / political satire / menippean satire: humor 6, density 3, warmth -4, valence -2, strangeness 3
+parody / spoof: humor 9, energy 5, valence 4, craft 2, melancholy -6
+sitcom / situation comedy: humor 9, valence 6, warmth 6, scale -6, melancholy -5, fantasy -5
+surreal comedy / surreal humor / surreal humour / absurdist humor / absurdist humour: humor 8, strangeness 8, valence 3
+mockumentary: humor 8, fantasy -5, craft 3, scale -4
+sketch comedy / stand up comedy: humor 9, energy 5, valence 5, structure 3
+drama / dramas: melancholy 4, density 1, humor -4, fantasy -2, scale -1, tension 1
+melodrama: melancholy 8, romance 3, texture 4, valence -3, energy -2
+family drama / domestic fiction / family saga: melancholy 5, scale -4, fantasy -6, density 2, humor -2
+teen drama: energy 4, melancholy 2, fantasy -4, scale -3, tension 2
+legal drama / courtroom drama / legal fiction / legal thriller / trial: tension 5, density 3, fantasy -7, humor -4
+medical drama / medical fiction: tension 5, melancholy 4, fantasy -7, energy 3, humor -3
+political drama / political fiction / political thriller: tension 6, density 4, warmth -5, fantasy -5, valence -3
+social drama / social realism / social fiction / kitchen sink realism / social problem: fantasy -9, valence -4, melancholy 5, scale -5, texture -4
+costume drama: texture 6, scale 3, humor -3, fantasy -4
+epic: scale 10, texture 6, density 3, humor -4
+tragedy / tragedies / tragic: melancholy 9, valence -8, tension 4, humor -7, scale 3
+romance / romantic / romantic drama / love story / love stories: romance 9, warmth 6, melancholy 3, scale -5, tension -2
+love / romantic love / falling in love / courtship / dating / love triangle: romance 7, scale -4, melancholy 1
+tragic love / unrequited love / forbidden love / adultery / infidelity / extramarital relationship: romance 6, melancholy 8, valence -4, tension 3
+erotic / erotica / erotic thriller: tension 4, scale -5, energy 2, strangeness 1
+thriller / thrillers / suspense: tension 9, pace 6, valence -4, humor -5, warmth -4
+psychological thriller / psychological suspense: tension 9, strangeness 6, valence -6, warmth -6, density 3, scale -4, pace 1
+techno thriller: tension 8, pace 6, density 3, warmth -5
+psychological / psychological drama: density 4, strangeness 2, tension 5, scale -5, melancholy 4, valence -3
+crime / vigilante film / drug trafficking / drug related crime / gangster / mafia / organized crime: tension 6, valence -5, warmth -4, fantasy -6, density 1
+murder / murderers / homicide / assassination: tension 8, valence -7, warmth -5
+true crime: tension 7, valence -6, fantasy -9, warmth -3, density 3
+detective / detectives / detective and mystery / whodunit / murder mystery: tension 5, density 4, strangeness 4, valence -1, pace 2, warmth -1
+police procedural / police: tension 6, density 3, fantasy -7, warmth -4, valence -4
+mystery / mysteries: tension 6, strangeness 5, density 3, warmth -2
+noir / neo noir / hardboiled: tension 6, valence -7, melancholy 5, warmth -5, texture 3, strangeness 3, pace -1
+prison / prisons: tension 5, valence -6, scale -4, fantasy -6
+revenge / vengeance: tension 7, valence -6, energy 4, warmth -5
+horror / scary: tension 9, valence -7, strangeness 6, warmth -6, fantasy 3, humor -5
+psychological horror: tension 9, valence -8, strangeness 8, scale -5, density 3, warmth -7
+survival horror: tension 10, valence -7, energy 3, warmth -7, strangeness 5
+body horror / cosmic horror / lovecraftian horror / weird: strangeness 9, tension 8, valence -7, warmth -7, fantasy 7
+slasher / splatter / gore: tension 8, energy 6, valence -7, warmth -7, density -3
+gothic / dark romanticism / gothic horror / southern gothic: melancholy 6, tension 6, valence -6, texture 6, strangeness 5
+ghost / ghosts / haunted house / haunted houses: tension 5, strangeness 6, melancholy 4, fantasy 6, scale -4
+vampire / vampires / werewolf / werewolves / zombie / zombies: tension 6, valence -4, fantasy 7, strangeness 4, energy 3
+monster / monsters / kaiju: scale 6, tension 7, fantasy 8, energy 6
+supernatural / paranormal / occult: fantasy 7, strangeness 7, tension 5
+science fiction / sci fi / scifi / speculative / scientific romance: fantasy 7, scale 5, strangeness 4, density 3, nostalgia -5, warmth -2
+hard science fiction: density 5, scale 6, fantasy 3, warmth -5, nostalgia -6
+soft science fiction / social science fiction: density 4, fantasy 5, strangeness 5, scale 3, nostalgia -4
+space opera / space western / planetary romance: scale 9, fantasy 8, energy 6, pace 4, nostalgia -2, texture 5
+cyberpunk / biopunk: fantasy 6, valence -5, strangeness 5, energy 5, texture 6, warmth -7, nostalgia -7, tension 5, density 3
+steampunk / dieselpunk: fantasy 7, texture 7, energy 4, strangeness 4
+dystopia / dystopian / dystopias / totalitarianism: valence -8, tension 6, warmth -6, scale 5, density 3, fantasy 4, melancholy 3
+utopia / utopian: density 3, fantasy 5, valence 2, scale 4
+apocalyptic / post apocalyptic / end of the world: valence -7, scale 7, tension 6, melancholy 5, fantasy 5, warmth -4
+time travel / time loop / time manipulation / causal loop / alternate history / alternate universe / parallel universe: structure 5, strangeness 6, density 4, fantasy 6
+first contact / predestination: strangeness 6, melancholy 5, density 4, scale 3, pace -4
+extraterrestrial life / extraterrestrial beings / alien / aliens / alien invasion: fantasy 6, strangeness 5, scale 5
+artificial intelligence / robot / robots / android / androids / cyborg / cyborgs: density 3, fantasy 5, strangeness 4, warmth -4, nostalgia -6
+ai takeover / artificial intelligence takeover / virtual reality / virtual world / simulated reality: strangeness 6, density 4, fantasy 5, tension 4, nostalgia -5, warmth -4
+fantasy / fantastic / imaginary places: fantasy 10, scale 5, texture 5, strangeness 3, valence 1
+high fantasy / epic fantasy / heroic fantasy / sword and sorcery / middle earth: fantasy 10, scale 9, texture 7, energy 4, density 3
+dark fantasy / grimdark: fantasy 9, valence -7, tension 6, scale 5, warmth -4, texture 5, strangeness 4
+urban fantasy / contemporary fantasy / low fantasy: fantasy 6, strangeness 5, scale -1, energy 2
+magic realism / magical realism / magic realist: strangeness 6, texture 7, melancholy 3, fantasy 4, density 3, structure 2
+magic / magical / wizards / witches / witchcraft: fantasy 9, texture 4, strangeness 3
+fairy tale / fairy tales / folklore / folk tale / fable / fables / legend / legends: fantasy 8, density -4, texture 3, strangeness 2
+mythology / myth / greek mythology / norse mythology / japanese mythology / chinese mythology: fantasy 7, scale 8, texture 4, density 2, humor -3
+chivalric romance: fantasy 5, scale 5, texture 4, energy 3
+dragon / dragons: fantasy 9, scale 6, energy 4
+fictional planet / fictional moon / fictional universe: fantasy 6, scale 5
+war / anti war / world war / first world war / second world war / world war i / world war ii / civil war / vietnam war / korean war / pacific war / american civil war / spanish civil war / western front / eastern front / trench warfare: scale 5, tension 7, valence -8, melancholy 6, fantasy -7, humor -6
+military science fiction: tension 6, scale 7, energy 6, fantasy 6, warmth -3
+western / westerns / spaghetti western / revisionist western: scale 5, tension 5, texture -4, warmth -3, fantasy -4, pace -1
+docudrama / biographical / biopic / biography / biographies: fantasy -8, density 1, scale -1, humor -3, melancholy 1
+autobiography / autobiographies / memoir / memoirs / autobiographical / autofiction / diary / diaries / personal narratives / graphic memoir: fantasy -9, scale -6, density 1, humor -2
+documentary / non fiction / nonfiction / reportage: fantasy -9, density 3, humor -3
+nature documentary: scale 7, tension -4, fantasy -8, texture 6, valence 3
+coming of age / coming of age story / bildungsroman / developmental novel / kunstlerroman: melancholy 3, scale -4, fantasy -4, nostalgia 3, warmth 2
+friendship / found family / human bonding: warmth 6, scale -4, valence 2
+buddy / buddy cop: energy 4, humor 4, pace 3, warmth 4
+soap opera / telenovela: romance 5, melancholy 4, tension 3, pace -3, scale -4
+sword and sandal: scale 8, energy 5, texture 4
+adult animated / adult animation: humor 7, strangeness 5, valence -1, fantasy 3
+professional wrestling: energy 9, humor 3, scale 3, tension 3, fantasy -2
+variety show / late night: humor 6, energy 5, valence 5, fantasy -7
+talent show / singing talent show / reality / game show / quiz show: energy 6, valence 4, fantasy -8, density -3
+childrens film / family film / childrens television / preschool / preschool television / christmas film: density -4, valence 4, warmth 4, tension -3
+heartwarming / feel good / uplifting: valence 9, warmth 9, tension -6
+road movie / road trip: scale 2, pace -2, melancholy 2, structure 1
+survival / wilderness survival / castaways: tension 7, valence -3, scale 4, density -2, fantasy -4
+sports / sport / spokon: energy 8, pace 6, valence 3, fantasy -6
+musical / musicals / musical theatre / musical theater / jukebox musical / rock musical / stage musical: energy 6, texture 5, craft 3, scale 2
+musical comedy: energy 7, humor 7, valence 7, texture 4
+independent / indie film: scale -4, fantasy -3, craft 2, strangeness 2
+art film / arthouse / art house / experimental film / slow cinema: craft 5, pace -7, strangeness 5, energy -5, density 3, melancholy 4
+surrealism / surreal / surrealist / absurdist / absurdism / absurd / theatre of the absurd: strangeness 10, structure 4, craft 3, density 3
+silent film: craft 3, texture -4, energy 2, humor 1
+anthology / short story / short stories / short story collection / hyperlink: structure 4, scale -4, density -1
+flashback film: structure 4, melancholy 1
+nonlinear narrative / frame story / stream of consciousness: structure 6, craft 4, density 3
+existential / existentialism / existentialist / philosophical: density 6, melancholy 4, strangeness 4, pace -4, energy -4, humor -4
+gospel / gospels / religious text / religious literature / wisdom literature / scripture / hadith: density 5, scale 5, humor -6, pace -4
+death / grief / bereavement / loss / dying / funeral / parental death / death of ones child / death of a close person: melancholy 9, valence -7, pace -4, energy -5, scale -4
+loneliness / solitude / alienation / isolation: melancholy 8, energy -6, pace -5, scale -6, warmth -3, valence -4
+amnesia / memory manipulation: strangeness 5, structure 4, density 3, tension 3
+conspiracy / conspiracies: tension 6, density 4, strangeness 3, warmth -4
+modernist / modernist literature / modernism: craft 5, structure 5, density 5, strangeness 4, melancholy 3
+postmodern / postmodern literature / postmodernism / metafiction: craft 5, structure 5, strangeness 7, density 5, humor 3
+realism / literary realism / naturalism / realist: fantasy -9, density 3, texture 3, scale -2
+literary fiction / classic literature: density 3, craft 3, pace -3
+poetry / poem / poems / poetry collection / narrative poetry / lyric poetry: craft 5, texture 5, density 4, pace -3
+epistolary: scale -6, structure 3, craft 2
+allegory / parable / platonic dialogue / socratic dialogue / philosophy / ethics / metaphysics: density 6, strangeness 3, pace -3, energy -4, humor -3
+narnia / tolkiens legendarium / westeros: fantasy 10, scale 8, texture 6
+picaresque: humor 5, energy 5, structure 3
+novel of manners / comedy of manners: humor 5, romance 3, scale -5, tension -3, fantasy -5
+popularisation of science / encyclopedia / reference work / historiography / popular science / essay / essays / treatise / textbook / scientific literature / self help: density 6, fantasy -9, melancholy -2, humor -4
+# --------------------------------------------------------------------------------------------------------- Anime and manga
+slice of life: energy -5, pace -6, warmth 5, scale -8, tension -6, fantasy -6
+iyashikei: tension -9, warmth 9, energy -7, pace -7, valence 6, scale -6
+cute girls doing cute things: valence 8, warmth 7, tension -7, density -3, humor 4
+shounen / shonen: energy 8, pace 6, scale 5, valence 2, density -1
+shoujo / shojo: romance 6, warmth 4, texture 4, melancholy 2
+seinen: density 3, valence -3, tension 3
+josei: melancholy 4, fantasy -6, density 2, romance 3
+battle royale / death game: tension 9, valence -7, energy 7, warmth -6
+mecha / real robot / super robot: scale 8, energy 7, fantasy 7, tension 5, nostalgia -3
+isekai: fantasy 9, energy 4, scale 4, valence 2
+mahou shoujo / magical girl: fantasy 8, valence 4, warmth 3, energy 5
+harem / ecchi: humor 5, valence 4, energy 4, density -3
+swordplay: energy 7, pace 6, tension 6
+youkai / demon / demons: fantasy 7, strangeness 5, tension 3
+denpa / avant garde: strangeness 9, craft 5, structure 4, tension 2
+idol: energy 6, valence 5, warmth 3
+# ------------------------------------------------------------------------------------------------------------------- Games
+action adventure: energy 7, pace 5, tension 5, scale 5, fantasy 3
+action role playing / action rpg: energy 7, scale 7, fantasy 7, density 3, tension 4
+role playing / rpg / jrpg / tactical role playing: scale 7, fantasy 7, density 4, pace -2, texture 4
+soulslike / souls like / hack and slash / metroidvania: tension 7, energy 6, fantasy 6, valence -4, strangeness 4, scale 4
+massively multiplayer online role playing / mmorpg / massively multiplayer online: scale 9, fantasy 7, density 3, energy 3
+first person shooter / third person shooter / hero shooter / shooter / tactical shooter / shoot em up / run and gun / light gun shooter: energy 9, pace 9, tension 7, warmth -6, valence -2, melancholy -4, density -1
+stealth: tension 8, energy -1, pace -2, density 2, warmth -4
+fighting / platform fighter / beat em up / brawler: energy 9, pace 8, tension 5, melancholy -5, density -1, valence 1
+platform game / platform video game / platformer / puzzle platformer / 3d platform game / 2d platform game: energy 7, pace 6, valence 5, melancholy -4, density -1, fantasy 5
+racing game / racing video game / sports game / sports video game / kart racing: energy 9, pace 9, valence 4, melancholy -6, fantasy -4, density -3
+immersive sim: tension 4, density 5, structure 3, scale 4
+strategy / real time strategy / turn based strategy / turn based tactics / real time tactics / tactics / 4x / wargame / grand strategy: density 5, scale 7, tension 4, warmth -5, pace -3, melancholy -3
+tower defense / multiplayer online battle arena / battle royale game / auto battler: energy 7, tension 6, pace 6, warmth -4, density 2
+simulation / construction and management simulation / city building / business simulation / life simulation / social simulation / farming simulator / god game: tension -5, pace -4, density 3, valence 3, fantasy -3
+flight simulator / vehicle simulation / space flight simulation / driving simulation: fantasy -6, density 3, tension 1, energy 2
+sandbox / open world: scale 8, energy 2, tension -1, density 3, structure 2
+survival game / survival video game: tension 7, scale 4, warmth -3, density 2, valence -2
+puzzle: density 3, energy -3, tension -1, humor 1, pace -3, craft 3
+point and click / graphic adventure / adventure game / interactive fiction / text adventure / visual novel / interactive film / interactive movie: pace -4, density 3, energy -3, strangeness 3, scale -2
+walking simulator / art game / art video game: pace -7, energy -6, melancholy 5, craft 4, scale -3
+party game / party video game / rhythm game / music video game / music game: energy 8, valence 8, humor 5, warmth 3, melancholy -7, density -3
+arcade / maze / pinball / casual: energy 6, pace 7, density -5, melancholy -5, valence 4
+roguelike / roguelite / dungeon crawl / dungeon crawler: tension 6, structure 3, fantasy 6, energy 4, density 3, warmth -3
+card game / board game / collectible card game / digital collectible card game / chess: density 3, tension 1, energy -2, fantasy 2
+side scrolling / endless runner / vehicular combat: energy 7, pace 7, density -3, melancholy -5
+# ---------------------------------------------------------------------------------------------------------------- Podcasts
+news / news and journalism / news commentary / journalism / current affairs / daily news / politics podcast: fantasy -9, density 4, tension 3, nostalgia -5, humor -2
+investigative journalism / investigative: tension 6, density 5, fantasy -9, pace -1, valence -4
+interview / talk show / talk radio / chat: fantasy -8, scale -5, density 2, warmth 3
+audio drama / radio drama: texture 4, scale -2, strangeness 2, melancholy 2
+entertainment podcast / film and television podcast / pop culture podcast: humor 4, fantasy -5, energy 3, valence 4
+skeptical podcast: density 5, fantasy -8, humor 2
+comedy podcast: humor 9, valence 6, warmth 5, energy 4, fantasy -4
+science podcast / educational / technology podcast / popular science podcast: density 5, fantasy -8, melancholy -3, nostalgia -3
+history podcast / society and culture podcast: density 4, fantasy -8, humor -2
+sports podcast: energy 6, fantasy -7, valence 3
+actual play: fantasy 8, humor 7, warmth 5, scale 4
+business podcast / health and fitness podcast: density 3, fantasy -8, valence 2, nostalgia -4
+
+[heavy]
+# Violence against people and animals, persecution, slavery, suicide and illness. These count wherever they stand in a tag or
+# description. A work with one of them is never called warm, funny, nostalgic or romantic, nor joyful, light, calm or lush,
+# whatever its other tags say.
+holocaust / shoah / genocide / genocides / concentration camp / concentration camps / extermination camp / extermination camps / death camp / death camps / internment / auschwitz / treblinka / dachau / buchenwald / warsaw ghetto / ghetto / ghettos / ethnic cleansing / pogrom / pogroms / massacre / massacres / mass murder / war crime / war crimes / crimes against humanity / nazism / nazi / nazis / national socialism / adolf hitler / apartheid / lynching / atomic bombing / atomic bombings / nuclear warfare / bombing of / nuclear bomb / nuclear disaster / chernobyl disaster / deportation / famine / holodomor / gulag: valence -10, melancholy 9, tension 6, energy -4, fantasy -8, scale 3
+slavery / slaves / slave / enslaved / slave trade / human trafficking / forced labor / forced labour / forced prostitution / child labor / child labour / child soldier / child soldiers: valence -10, melancholy 8, tension 6, energy -3, fantasy -8
+racism / racial segregation / segregation / race relations / discrimination / antisemitism / anti semitism / homophobia / transphobia / sexism / misogyny / xenophobia / ku klux klan / persecution of / persecutions / oppression / hate crime / hate crimes: valence -8, melancholy 6, tension 6, fantasy -8, density 2
+abuse / abuses / abused / child abuse / sexual abuse / child sexual abuse / domestic violence / sexual violence / rape / incest / pedophilia / paedophilia / violence / cruelty / torture / bullying / cyberbullying / sexual assault / human sacrifice / infanticide / femicide / victims / crimes against / violence against: valence -9, melancholy 7, tension 7, fantasy -5, scale -3
+serial killer / serial killers / serial murder / serial murders / terrorism / bioterrorism / terrorist / terrorists / capital punishment / death penalty / executions / human experimentation / human subject research / cannibalism: valence -9, tension 9, melancholy 4, fantasy -5
+suicide / suicidal / self harm / self injury: valence -9, melancholy 10, tension 5, energy -6, scale -6
+mental illness / mental disorder / mental disorders / depression / major depressive disorder / schizophrenia / bipolar disorder / borderline personality disorder / psychological trauma / post traumatic stress disorder / trauma / dementia / alzheimers disease / eating disorder / eating disorders / anorexia / psychiatric hospital / psychiatric hospitals / drug addiction / substance dependence / substance abuse / drug abuse / toxicomania / alcoholism / addiction / heroin: valence -7, melancholy 8, tension 5, strangeness 3, scale -5, energy -3
+terminal illness / euthanasia / tumor / cancer / leukemia / tuberculosis / aids / hiv aids / hiv / disease / diseases / illness / sick / chronically ill / epidemic / epidemics / pandemic / plague: valence -7, melancholy 8, tension 5, energy -4, fantasy -4
+
+[nothing]
+# ------------------------------------------------------------------------------------------- What a work is, and small words
+film / films / movie / movies / motion picture / motion pictures / short film / feature film / theatrical film / television film / television / tv / series / miniseries / limited series / serial / serials / season / episode / web series / television series / television program / television programme / program / programme / show / broadcast
+fiction / novel / novels / novella / novellas / light novel / graphic novel / graphic novels / story / stories / tale / tales / literature / literary / literary work / book / books / prose / trilogy / tetralogy / saga / series of books / book series / novel series / comics / comic book / comic strip / play / plays / theatre / theater / serialized fiction / debut novel / bestseller / bestsellers / libretto / chronicle / epistle / nautical fiction / adventure novel
+video game / video games / game / games / computer game / mobile game / single player / single player video game / multiplayer / multiplayer video game / co op / co op mode / cooperative / online / online game / video game series / indie game / indie / remake / reboot / sequel / prequel / spin off / remaster / expansion pack / first person / third person / player versus player / cross platform
+anime / manga / manhwa / donghua / anime and manga / manga series / anime film / anime television series / original anime / ova / original video animation / animation / animated / animated film / animated series / computer animated / computer animation / stop motion / live action / hand drawn / rotoscoping / cgi / full cgi / 3d / 2d
+podcast / podcasts / radio / radio program / radio show / explicit podcast / non explicit podcast / audiobook
+album / albums / studio album / debut album / live album / compilation album / double album / single / debut single / song / songs / music / musical work / musical composition / composition / soundtrack album / extended play / ep / cover version / track / instrumental / recording / instrumental music
+the / a / an / and / with / based on / collection / collection of / roman a clef / c / d / e / f / g / b / flat / sharp / debut / solo / eponymously titled / eponymous / posthumous / remix / covers / greatest hits / keyboard / wind / instrument / crossover / factual / free / open source / streaming / browser / us / uk / usa / bbc / in / for / general / genre / original / new / modern / contemporary / classic / popular / award winning / cult / short / long / theme / themes / based / themed / related / adaptation / adaptations / adapted / full length / major / minor / large / small / other / miscellaneous / etc / live / best / young / old / early / late
+# ------------------------------------------------------------------------------------------------------------ Where and when
+american / british / english / scottish / irish / welsh / canadian / australian / french / german / italian / spanish / portuguese / brazilian / mexican / russian / soviet / polish / czech / hungarian / swedish / danish / norwegian / finnish / icelandic / dutch / belgian / austrian / swiss / greek / turkish / iranian / israeli / jewish / indian / pakistani / chinese / hong kong / taiwanese / japanese / korean / south korean / argentine / colombian / chilean / african / european / asian / latin american / north korean / ukrainian / romanian / serbian / ancient greek / roman / african american
+washington d c / san francisco / california / chicago / texas / berlin / tokyo / rome / boston / united states / america / united kingdom / england / great britain / scotland / ireland / france / germany / italy / spain / russia / soviet union / poland / japan / china / india / london / paris / new york / new york city / los angeles / city / europe / africa / asia / space / outer space / earth / mars / desert / jungle / island / fictional island / fictional country / castle / country house / prison camp / hotel / train / ship / sea / ocean / forest / mountain / mountains / village / countryside / rural / urban / school / high school / middle school / college / university / hospital
+history / historical / historical fiction / historical novel / historical film / historical drama / period / period drama / period piece / ancient / medieval / middle ages / renaissance / regency / victorian / victorian era / edo period / meiji / roaring twenties / great depression / cold war / interwar period / antiquity / century / future / past / present day / summer / winter / christmas / black and white / colour / color / new hollywood / pre code hollywood / golden age
+# --------------------------------------------------------------------------------------------------- Who and what it is about
+child / children / childhood / youth / youth series / teen / teens / teenagers / teenager / adolescence / adolescent / young adult / juvenile / juvenile fiction / juvenile literature / childrens fiction / childrens literature / childrens stories / childrens book / childrens books / childrens / kids / girls / boys / women / woman / men / man / people / adults / adult / growing up / orphan / orphans / student / students / teacher / teachers / soldiers / soldier / military / politicians / musicians / musician / band / actors / artists / writers / authors / kings and rulers / queens / princess / princesses / aristocracy / nobility / royalty / knights / samurai / pirates / vikings / gladiators / cowboys / mercenaries / assassin / assassins / female protagonist / male protagonist / female / male / ensemble cast / primarily adult cast / primarily child cast / primarily teen cast / primarily male cast / primarily female cast / anti hero
+character / characters / lgbt character / lgbt character s / autism / kidnapping / kidnappings / hostage taking / fascism / hiroshima / nagasaki / cinematic
+disability / disabilities / disabled / deaf / blind / prostitution / prostitutes / colonialism / white savior / mental health
+lgbt / lgbtq / lgbtqia / lgbt related / lgbtq related / lgbt themes / gay / gay men / lesbian / lesbians / queer / bisexual / transgender / yaoi / boys love / yuri / homosexuality / feminism / feminist / masculinity / ethnicity / immigrants / refugees / refugee / jews / muslims / christians / black people / african americans / indigenous peoples
+family / families / family life / family relationships / brother / brothers / sister / sisters / siblings / brothers and sisters / mother / mothers / father / fathers / parents / parent and child / parent child relationship / fathers and sons / mothers and daughters / fathers and daughters / mothers and sons / dysfunctional family / marriage / divorce / jealousy / desire / man woman relationships / interpersonal relations / social class / social classes / class struggle / poverty / society / individual and society / culture / manners and customs / social life and customs / civilization
+politics / political / government / revolution / revolutions / corruption / law / justice / economics / capitalism / marxism / communism / socialism / business / industry / technology / science / mathematics / medicine / psychology / astronomy / education / religion / religious / christianity / christian / islam / judaism / buddhism / bible / faith / spirituality / priests / jesuits / morality / guilt / destiny / fate / happiness / hope / kindness / memory / memories / dreams / dream / escape / treasure / quest / quests / voyages and travels / travel / journey / journeys / walking / exploration / space travel / space exploration / space flight / aviation / sailors / shipwrecks / hunting / fishing / nature / environment / ecology / animals / animal / dog / dogs / cat / cats / horse / horses / cooking / food / fashion / dance / art / arts / painting / football / association football / baseball / basketball / boxing / racing / swimming / music industry / entertainment / film industry / suicide squad / non violence
+
+[music]
+# What counts only for music, before the same phrase above.
+# -------------------------------------------------------------------------------------------------------- Songs and albums
+rock / rock and roll / surf / classic rock: energy 7, pace 4, tension 3, texture 2
+rockabilly / surf rock / beat / doo wop: energy 8, valence 5, nostalgia 5, pace 6, density -3
+pop rock / power pop / arena rock / heartland rock / soft rock: energy 5, valence 4, warmth 3, density -2
+pop / sunshine pop: valence 5, density -4, warmth 3, energy 3
+dance pop / teen pop / europop / k pop / synthpop / synth pop / electropop / bubblegum pop / bubblegum: energy 7, valence 6, pace 5, density -3, texture 2, melancholy -3
+synthwave / new wave / new romantic: energy 5, nostalgia 4, texture 5, melancholy 2, pace 3, strangeness 2
+disco / funk / post disco / boogie / nu disco: energy 9, valence 8, warmth 4, pace 6, melancholy -6, texture 4
+soul / blue eyed soul / neo soul / motown / rhythm and blues / r b / rnb / contemporary r b / new jack swing: warmth 6, romance 3, texture 5, melancholy 2, scale -3
+quiet storm: romance 7, warmth 7, energy -4, pace -4, texture 5
+gospel / spiritual / spirituals: scale 4, energy 4, melancholy 2, humor -4, warmth 3
+blues / blues rock / delta blues / electric blues: melancholy 7, nostalgia 2, texture -3, scale -4, valence -3
+jazz / jazz standard / bebop / hard bop / swing / big band / cool jazz / vocal jazz / smooth jazz: craft 5, warmth 3, texture 5, structure 3, density 3
+modal jazz: craft 5, energy -4, pace -5, melancholy 4, texture 2, structure 3
+free jazz / avant garde jazz / jazz fusion / fusion: craft 6, structure 5, energy 6, density 5, strangeness 6
+folk / folk rock / indie folk / singer songwriter / acoustic / americana / contemporary folk: warmth 4, scale -7, energy -4, texture -5, melancholy 4, pace -3
+country / country pop / alternative country / bluegrass: warmth 4, nostalgia 4, scale -4, melancholy 3, texture -2, fantasy -4
+psychedelic / psychedelic rock / psychedelic pop / psychedelia / acid rock / space rock / neo psychedelia: strangeness 8, texture 7, fantasy 5, craft 3, structure 3, energy 3
+progressive rock / progressive / art rock / krautrock / symphonic rock / concept album / rock opera: craft 5, density 5, structure 4, scale 7, texture 6, strangeness 4
+progressive pop / art pop / baroque pop / chamber pop / experimental pop / avant pop: craft 5, texture 7, strangeness 4, density 3, melancholy 2
+alternative rock / alternative / indie rock / indie / indie pop / britpop / post britpop / college rock: energy 4, melancholy 3, strangeness 2, scale -2, nostalgia 1
+grunge / seattle sound / noise rock / post grunge / post hardcore: energy 7, valence -6, melancholy 5, tension 6, texture 2, warmth -3
+emo / pop punk / skate punk / emo pop: energy 8, pace 7, melancholy 6, nostalgia 2, valence -1
+punk / punk rock / proto punk / hardcore punk / garage rock / garage punk: energy 10, pace 9, tension 6, texture -6, density -4, melancholy -2
+post punk / gothic rock / darkwave / coldwave / dark wave: melancholy 7, tension 5, valence -6, energy 3, warmth -5, strangeness 4, texture 3
+industrial / industrial rock / industrial metal / noise / ebm / neue deutsche harte: energy 7, tension 8, valence -7, warmth -9, strangeness 6, texture 4
+hard rock / glam rock / glam metal / southern rock / album oriented rock / shock rock / stoner rock: energy 9, pace 5, valence 2, tension 3, melancholy -3, texture 3
+heavy metal / metal / traditional heavy metal / speed metal / thrash metal / bay area thrash metal / new wave of british heavy metal / nu metal / alternative metal / groove metal / power metal / metalcore: energy 10, tension 7, scale 6, valence -4, pace 7, density 3, warmth -5
+black metal / death metal / doom metal / extreme metal: tension 9, valence -9, energy 7, scale 6, warmth -8, texture 5, strangeness 5, density 3
+progressive metal / symphonic metal / gothic metal: craft 3, density 5, scale 8, energy 7, tension 6, structure 3, texture 6
+shoegaze / dream pop / shoegazing / ethereal wave / slowcore / sadcore: texture 9, melancholy 7, pace -5, strangeness 4, energy -3, nostalgia 3
+post rock / math rock: texture 7, scale 7, melancholy 5, structure 4, craft 4, pace -4, humor -4
+ambient / drone / new age / meditation: energy -9, pace -9, tension -7, texture 6, scale 3, strangeness 4, craft 3
+downtempo / trip hop / chillout / chill out / lo fi / chillwave / illbient: pace -6, energy -5, texture 6, melancholy 5, strangeness 3
+electronic / electronica / intelligent dance music / idm / glitch / folktronica: texture 6, craft 3, strangeness 4, energy 3, warmth -2, nostalgia -4
+house / techno / trance / electronic dance / edm / electro / drum and bass / dubstep / uk garage / breakbeat / eurodance / big beat / rave / french house / electro house / dance rock: energy 10, pace 9, valence 4, density -2, melancholy -5, warmth -1
+hip hop / rap / east coast hip hop / west coast hip hop / boom bap / pop rap: energy 7, pace 5, density 3, fantasy -5, craft 2
+conscious hip hop / jazz rap / alternative hip hop / political hip hop / experimental hip hop: density 5, craft 4, energy 4, fantasy -6, tension 3
+gangsta rap / g funk / trap / drill / hardcore hip hop / horrorcore: energy 7, tension 7, valence -5, warmth -5, fantasy -5
+rap metal / rap rock / funk rock: energy 9, pace 6, tension 5, warmth -1, melancholy -3
+reggae / dub / roots reggae / ska / dancehall / reggae fusion: warmth 5, valence 5, energy 3, pace -2, tension -4
+reggaeton / latin / latin pop / salsa / cumbia / merengue / afrobeats / afrobeat / soca: energy 9, valence 7, warmth 4, pace 6
+bossa nova / samba / musica popular brasileira / mpb / tango / fado / flamenco: warmth 5, romance 4, texture 4, melancholy 3, scale -4
+world / traditional folk song / traditional / traditional folk / folk song / canzone napoletana / shanty / sea shanty: nostalgia 5, scale -2, texture -3, density -3, warmth 3
+sentimental ballad / power ballad / pop ballad / torch song: melancholy 6, romance 7, pace -6, warmth 5, energy -3
+ballad / ballads: melancholy 6, pace -6, romance 3, energy -3
+easy listening / lounge / traditional pop / crooner / schlager / chanson: warmth 6, nostalgia 5, romance 4, tension -5, density -2
+christmas music / christmas song / christmas themed song / christmas carol / carol: warmth 8, nostalgia 7, valence 7, tension -6
+peace song / anti war song: melancholy 5, energy -3, pace -4, humor -4, valence 1, warmth 3
+protest song: tension 5, melancholy 4, valence -4, humor -5, density 2
+anthem / national anthem / march / patriotic song / battle hymn / revolutionary song / soldier song: scale 8, energy 5, humor -5, tension 2
+hymn / christian hymn / hymn tune: scale 5, humor -5, pace -3, texture 3
+lullaby / childrens song / nursery rhyme: warmth 8, energy -7, pace -5, tension -8, density -5
+novelty song / comedy song / comedy rock / comedy hip hop: humor 9, valence 6, energy 6
+soundtrack / film score / film soundtrack / score / film song: scale 6, texture 6, melancholy 1
+experimental / experimental rock / art music / musique concrete / plunderphonics / sound collage: strangeness 9, craft 6, structure 5, density 3, warmth -3
+minimalism / minimalist / minimal: pace -4, density -3, texture -5, craft 5, strangeness 3, energy -3
+melancholic / melancholy / sad / bittersweet / wistful / sombre / depressive: melancholy 10, valence -5, energy -4
+energetic / upbeat / party / anthemic: energy 9, valence 6, pace 6
+aggressive / angry / rebellious: energy 9, tension 8, warmth -6, valence -4
+atmospheric / ethereal / hypnotic / lush / dreamy: texture 8, strangeness 4, pace -4, energy -4
+introspective / intimate / mellow / calm / peaceful / soothing: energy -6, scale -7, warmth 4, tension -5, pace -4
+dark / nocturnal / ominous / anxious: valence -7, tension 7, melancholy 4
+playful / quirky / whimsical: humor 6, valence 6, strangeness 4
+
+[compositions]
+# Counts only for music too, and these are the only words that also count in the title of a composition ("Nocturne in C minor").
+classical / classical music: craft 5, texture 5, density 3, humor -3
+baroque music / baroque / fugue / toccata / concerto grosso / counterpoint / passacaglia / canon: craft 6, density 5, texture 5, energy 2, warmth -1
+romantic music: texture 8, melancholy 4, scale 4
+impressionism / impressionist / impressionism in music: texture 8, energy -4, strangeness 4, pace -4, craft 4, melancholy 2
+symphony / symphonies / symphonic: scale 9, texture 8, density 5, craft 4, energy 3
+symphonic poem / tone poem / overture / incidental music: scale 7, texture 8, fantasy 4, craft 3, energy 3
+concerto / piano concerto / violin concerto / cello concerto: texture 7, scale 5, craft 5, energy 4, density 3
+nocturne / nocturnes: energy -8, pace -8, melancholy 7, scale -8, texture 4, tension -3, warmth 2
+sonata / piano sonata / violin sonata / cello sonata: craft 5, scale -5, density 3, melancholy 3, texture 1
+string quartet / chamber music / quintet / trio / piano trio: scale -7, craft 5, density 4, melancholy 3
+prelude / preludes / etude / etudes / impromptu / bagatelle / ballade / solo piano / suite bergamasque: scale -7, craft 5, texture 2, energy -2, melancholy 3
+suite / variations / rhapsody / fantasia / divertimento / serenade: craft 4, texture 5, structure 3, energy 2, valence 2
+requiem / lament / elegy / funeral march / stabat mater / lamentation: melancholy 10, valence -7, scale 6, energy -5, pace -6, texture 5
+mass / oratorio / cantata / choral / te deum / psalm / motet / magnificat / sacred music / gregorian chant / plainchant: scale 8, texture 6, craft 3, humor -6, density 3
+opera / grand opera / music drama / opera seria: scale 8, texture 8, melancholy 4, tension 5, craft 3
+opera buffa / operetta / singspiel / comic opera / opera comique / zarzuela: humor 7, valence 7, energy 6, texture 6
+dramma giocoso / show tune / musical number: humor 5, valence 4, energy 5, texture 5
+musikdrama / drame lyrique / verismo / tragedie en musique: scale 8, texture 8, melancholy 7, tension 6, valence -4
+orchestra / symphony orchestra: scale 6, texture 6
+piano / harp / guitar / lute / harpsichord: scale -5, energy -2
+organ / church music: scale 7, texture 5, humor -5, energy 1
+violin / cello / viola / string orchestra: melancholy 4, texture 3, scale -2
+aria / art song / lied / lieder / song cycle / song cycles: melancholy 5, scale -4, texture 3, craft 3, romance 2
+ballet / ballets: texture 8, craft 4, energy 4, fantasy 4, scale 4
+waltz / mazurka / polonaise / minuet / polka / gavotte: energy 5, valence 6, warmth 2, nostalgia 4, pace 3
+adagio / largo / lento / berceuse / reverie: pace -8, energy -7, melancholy 6, tension -3
+allegro / presto / scherzo / vivace: energy 7, pace 8, valence 4
+minor: melancholy 5, valence -4
+major: valence 3, warmth 1
+atonal / serialism / twelve tone technique / contemporary classical / neoclassicism / expressionism: strangeness 7, craft 6, density 4, tension 3, warmth -4

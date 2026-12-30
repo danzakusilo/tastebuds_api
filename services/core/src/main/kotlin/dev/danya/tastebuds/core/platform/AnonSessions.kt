@@ -22,6 +22,15 @@ class IssuedAnonSession(
     override fun toString(): String = "IssuedAnonSession(expiresAt=${principal.expiresAt}, token=[REDACTED])"
 }
 
+/** Hashes that nobody outside can compute or predict. A bean only in the `api` role. */
+fun interface SecretHash {
+    /** The same [data] gives another hash for each [purpose]. Don't show the result to a client: it changes with the signing key. */
+    fun hash(
+        purpose: String,
+        data: ByteArray,
+    ): ByteArray
+}
+
 /** Creates anonymous sessions. A bean only in the `api` role. */
 fun interface AnonSessionIssuer {
     fun issue(): IssuedAnonSession

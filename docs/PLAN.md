@@ -89,8 +89,8 @@ docs/                        plan, ADRs, tasks, backlog, threat model, runbooks
 | `takes` | User opinions: star rating (sentiment derived), liked/disliked aspects, free text, spoiler flag, logged-on date |
 | `library` | Saved media with a status (want to, in progress, done, not for me) and where it was saved from; private |
 | `vibes` | Aspect extraction (LLM), vibe vectors (media + user), cross-media links |
-| `matching` | Candidate generation (ANN), scoring, explanations, Discover ranking of user links |
-| `recs` | Media recommendations from matches (the quick-match picks) |
+| `matching` | Candidate generation (ANN), scoring, explanations, the quick match with its picks ([how it works](matching/README.md)), Discover ranking of user links |
+| `recs` | Media recommendations beyond the quick match, when something needs them |
 | `social` | Profiles and visibility, follows, feed, comments, likes on takes, reactions on user links, blocks, reports |
 | `imports` | CSV/API imports (Letterboxd, Goodreads, StoryGraph, Trakt, MAL, Steam, ListenBrainz) |
 | `sessions` | Anonymous sessions, merge-on-signup |
@@ -337,7 +337,11 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
 - **Exit:** an anonymous user searches across kinds and records takes, fully traced; vibe-axis report committed under `docs/research/`.
 
 ### Phase 3: Vibe engine and matching (vertical slice 2, the core value)
-- **Entry gate:** the vibe-axis report recommends a rubric with acceptable stability and agreement.
+- **Entry gate:** the vibe-axis report recommends a rubric with acceptable stability and agreement. **This check is
+  still open.** The quick match (task 021) was built before it, on 2026-12-30, with the 16 axes of §5.1 as a draft and a table
+  of words instead of the model. The main agent decided that during its session, not the user, because the check needs a key for
+  the model and ratings by a person. Every stored vibe and match has the version of the table, so other axes mean computing
+  again, not migrating data.
 - Rubric v1 + anchors, catalog prior annotation (batch), take extraction worker, embeddings, pgvector HNSW.
 - Quick match (overlap-IDF) → deep match → explanations → partial reveal for anon. The quick match returns picks
   with a refinement status (§6 client contract, spec F01).

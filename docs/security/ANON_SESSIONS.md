@@ -12,6 +12,12 @@ bearer token, not server state. The API verifies it without I/O, so authenticati
 - Any `401` on a request that carried the token means the token is dead. Drop it and create a new session. The data of
   the old session is not reachable any more.
 - A live token on an endpoint without an `ANON_SESSION` rule gets `403`, never `401`.
+- **An address can start 200 sessions a day** (`per-address-and-day` of the rule under `tastebuds.rate-limit.rules`), because
+  every session counts as a person when we look for what people love. After that the answer is a `429` with `Retry-After`, up to
+  86400 seconds. A device needs a new session only every 30 days, so a home or an office doesn't get there. **But a mobile
+  network, a university or a big company can have thousands of people behind one IPv4 address, and then the 201st new one
+  can't start until the next day.** People who have a session aren't affected. Watch how often this route answers `429` once
+  the app is public, and raise the number if real people are refused. An IPv6 address stands for its /64 network.
 
 ## Takes of a session
 A take is what someone thinks of one work. `/v1/me/takes/{mediaId}` reads (`GET`), saves (`PUT`) and deletes (`DELETE`) the
@@ -43,6 +49,25 @@ take of the session that sends the request. A session has at most one take on ea
   they are. The `worker` role deletes them within about an hour. While no worker runs, they stay in the database.
 - **The text is private.** It appears in no log, wide event, span or error answer.
 
+## Matches of a session
+`POST /v1/matches/quick` with `{"mediaIds": ["…"]}` finds picks for 1 to 3 different works, and `GET /v1/matches/{id}` reads the
+same match again. Both answer `200` with the shape in `tastebuds_spec` F01 §6. How picks are found is in
+[docs/matching](../matching/README.md).
+
+- **The session needs a take on each work.** Otherwise the answer is a `400`, also when the work doesn't exist. After a new
+  session, save the takes again first.
+- **`status`** is `QUICK`, or `SKIPPED` when one of the takes has a text, because texts are not read yet. Both are final.
+- **`GET` sends an `ETag`** and answers `304` to a matching `If-None-Match`. The picks stay the same, but what is known about a
+  work, such as its cover, can change.
+- **Whose match it is** comes only from the token. A match of another session gets the same `404` as one that doesn't exist.
+- **A session keeps its latest 20 matches.** They end with it, like its takes.
+- **An address can ask for 1000 matches a day**, because each one is stored and new sessions cost almost nothing.
+- **One match at a time.** A second request of the session at the same moment gets a `429` with `Retry-After: 1`, and so does
+  everybody while an instance already works on 3 matches.
+- **Takes count for the matches of others**, but only as numbers, and only when at least 3 people behind the answer love the same
+  work. The number is rounded down (3, 5, 10, 20, 50 and so on). Nobody sees whose takes they are, when they were saved or what
+  they say. After the session has ended they don't count any more.
+
 ## Format v1
 `tba1.<kid>.<payload>.<mac>`
 
@@ -67,6 +92,10 @@ Verification order: length at most 128; the whole token matches the format; the 
   `tastebuds.anon-session.signing-keys[<n>].secret must be Base64 of at least 32 bytes`. A Secret created with
   `kubectl create secret generic --from-file` keeps the newline at the end of the file.
 - Every `api` replica needs the same keys. The `worker` role needs none.
+- Other parts of the service that need a secret hash get one from `SecretHash`. It uses a key of its own for each purpose,
+  derived from the key at index 0, so its results never help to forge a token. They change when the key at index 0 changes, so
+  nothing may be stored that has to be compared later. Today it decides whose takes count when a match finds too many
+  people.
 - `tastebuds.anon-session.ephemeral-signing-key=true` gives a random key per start. Use it for local development and
   tests only: tokens stop working on restart and are not shared between replicas.
 

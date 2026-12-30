@@ -1,6 +1,6 @@
 # 021: "Find my people" gives real picks
 
-- **Status:** BUILDING
+- **Status:** HANDOFF
 - **Serves:** Phase 3, "Quick match (overlap-IDF) … partial reveal for anon" and "Computed cross-media vibe links" (docs/PLAN.md §11)
 
 ## Why
@@ -26,6 +26,12 @@ already, but only with made-up answers.
   than the favourites with a close feel, also without people. Well-known works don't win just because everybody loves them.
 - **Reasons are sentences of ours**, built from the axes that the pick shares with the favourites. Nothing that a person wrote is
   ever shown to someone else, and nothing says who they are: no ids, dates or handles.
+- **Nobody can read off what one person loves.** A work counts as loved by people only when at least 3 of them love it, and
+  below that it changes nothing in the answer: no pick, no order, no count, no `fallback`. The count that we send is rounded
+  down to 3, 5, 10, 20, 50 and so on. With few people, most picks therefore come from the feel. What remains: someone with
+  several sessions can confirm a guess about a work that hardly anyone knows, but can't list unknown ones.
+- **A few people with many free sessions can't steer the picks cheaply.** A nearly empty session never counts more than a
+  real person, who counts when there are too many can't be chosen from outside, and an address can start only 200 sessions a day.
 - **A match belongs to its session**, is stored with it and is deleted with it. Favourites are never among the picks, nor is
   what the session has rated 2.5 or less.
 - **When a favourite has a text**, the status is `SKIPPED` until the reading of texts exists (022). The app then says that it couldn't read the note.

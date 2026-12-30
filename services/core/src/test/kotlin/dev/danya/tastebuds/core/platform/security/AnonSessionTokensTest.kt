@@ -13,6 +13,7 @@ import java.util.Base64
 import java.util.Random
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -252,6 +253,21 @@ class AnonSessionTokensTest {
         assertFailsWith<IllegalArgumentException> { AnonSessionTokens(listOf(key, key), ttl) }
         assertFailsWith<IllegalArgumentException> { AnonSessionTokens.Key("K1", secret) }
         assertFailsWith<IllegalArgumentException> { AnonSessionTokens.Key("k1", ByteArray(31)) }
+    }
+
+    @Test
+    fun `a secret hash depends on the key, the purpose and the data`() {
+        val data = byteArrayOf(1, 2, 3)
+        val hash = tokens().hash("draw lots", data)
+
+        assertContentEquals(hash, tokens().hash("draw lots", data))
+        val others =
+            listOf(
+                tokens().hash("something else", data),
+                tokens().hash("draw lots", byteArrayOf(1, 2)),
+                tokens(secret = AnonSessionTestKeys.randomSecret()).hash("draw lots", data),
+            )
+        others.forEach { assertFalse(hash.contentEquals(it)) }
     }
 
     @Test

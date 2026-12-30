@@ -82,14 +82,27 @@ tell what somebody likes. `ObservabilityAutoConfiguration` removes `http.url` fo
 receive. The media sources are asked without Spring's HTTP clients, so these requests have no such span. Whoever uses one
 of those clients has to check its spans first: when a call fails, the message of the error quotes its address.
 
+### Matching (`POST /v1/matches/quick`)
+| Field | Type | Description |
+|---|---|---|
+| `matching.algo_version` | string | The version of the rules and that of the word table that made the picks, e.g. `quick-1/1`. Also stored with the match |
+| `matching.favourites` | int | How many works the request names, 1 to 3 |
+| `matching.candidates` | int | Works that could have become a pick |
+| `matching.fallback` | boolean | `true` when no pick has people behind it |
+| `matching.picks.<tier>` | int | Picks in the tier `safe`, `likely` or `possible` |
+
+Absent when the request was refused. Never which works they are.
+
 ### Jobs (`work.kind = job`)
 | Field | Type | Description |
 |---|---|---|
-| `job.name` | string | `migrate`: the Flyway migration command (docs/deploy/DATABASE.md). `delete_ended_takes`: the worker deletes the takes of ended sessions, every hour |
+| `job.name` | string | `migrate`: the Flyway migration command (docs/deploy/DATABASE.md). `delete_ended_takes`: the worker deletes the takes of ended sessions, every hour. `delete_ended_matches`: the same for their matches. `compute_vibes`: the worker computes how new and changed works feel; there is no event when it finds nothing to do |
 | `flyway.migrations_executed` | int | Migrations applied by this run (0 when the schema was current); absent when the run failed |
 | `flyway.schema_version` | string | Schema version after the run, e.g. `2`; absent when the run failed or no migration was ever applied |
 | `takes.deleted` | long | Only with `delete_ended_takes`: how many takes this run deleted, 0 when no session had ended. When the run failed, those that it deleted before the failure; absent when it failed before it could delete any |
 | `catalog.starter.works` | int | Works of the starter catalogue that this run added or updated (0 when it is the file that was loaded last); absent when the run failed |
+| `matching.deleted` | long | The same for the matches, only with `delete_ended_matches` |
+| `vibes.computed` | long | Only with `compute_vibes`: how many works this run computed |
 
 The `migrate` command writes its event to the console only (no OTLP export); read it with `kubectl logs job/<release>-migrate`.
 `<release>` is the chart fullname, as defined in the [chart README](../../deploy/helm/tastebuds-core/README.md).
@@ -97,4 +110,4 @@ The `migrate` command writes its event to the console only (no OTLP export); rea
 ### Reserved namespaces (to be filled by their modules)
 `auth.*`, `principal.*`, `db.*`
 (`db.query_count`), `llm.*` (`llm.model`, `llm.tokens_in`, `llm.tokens_out`, `llm.cost_usd`, `llm.cache_hit`),
-`matching.*` (`matching.algo_version`, `matching.candidates`), `kafka.*`, `import.*`.
+`kafka.*`, `import.*`.

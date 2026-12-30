@@ -33,6 +33,9 @@ curl localhost:8080/v1/meta
 token=$(curl -s -X POST localhost:8080/v1/sessions/anonymous | jq -r .token)
 curl -H "Authorization: Bearer $token" 'localhost:8080/v1/media/search?q=dune'
 ```
+Add `--args='--tastebuds.made-up-people=true'` to `bootTestRun` to try matches with made-up people
+([how matching works](docs/matching/README.md)).
+
 The database starts with a few thousand well-known works ([starter catalogue](services/core/src/main/resources/catalog/starter/README.md)).
 For more, the search asks Wikidata, Open Library, MusicBrainz and AniList. Wikimedia allows only 10 requests a minute (about three
 new searches) until the name we send has contact details. Then set both

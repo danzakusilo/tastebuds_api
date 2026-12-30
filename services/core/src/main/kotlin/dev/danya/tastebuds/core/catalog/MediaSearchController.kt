@@ -10,20 +10,6 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import java.util.UUID
-
-/** One work in a list of results. The shape is fixed by `tastebuds_spec` F01 §6. */
-internal data class MediaSummary(
-    val id: UUID,
-    val kind: MediaKind,
-    val title: String,
-    val year: Int?,
-    val creators: List<String>,
-    val coverUrl: String?,
-) {
-    /** Width divided by height. No source tells it, and the contract allows null. */
-    val coverAspect: Double? = null
-}
 
 internal data class MediaPage(
     val items: List<MediaSummary>,

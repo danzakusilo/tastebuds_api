@@ -6,7 +6,7 @@ pre-install/pre-upgrade Job.
 | Resource | Purpose |
 |---|---|
 | Deployment `<release>-api` | HTTP API (role `api`), port 8080, actuator on 8081 |
-| Deployment `<release>-worker` | Background work (role `worker`): deletes the takes of ended sessions every hour. Rendered when `worker.enabled`; without it, what people wrote stays in the database |
+| Deployment `<release>-worker` | Background work (role `worker`): deletes the takes and matches of ended sessions every hour, and computes how works feel. Rendered when `worker.enabled`; without it, what people wrote stays in the database, and matches never find works by their feel |
 | Service `<release>-api` | ClusterIP in front of the api pods only (actuator port is never exposed) |
 | Job `<release>-migrate` | Runs Flyway as the schema owner before pods roll (hook, last run is kept until the next upgrade) |
 | ServiceAccount `<release>` | Used by api and worker; no token is mounted, no RBAC objects |
