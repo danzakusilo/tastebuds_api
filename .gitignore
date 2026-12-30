@@ -55,3 +55,6 @@ out/
 *.log
 hs_err_pid*
 replay_pid*
+
+### Local Kubernetes tools, Helm cache and kubeconfig (scripts/k8s) ###
+/.tools/

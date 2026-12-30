@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Creates the local cluster with Postgres and Redis, or resumes it, and checks the database roles.
+# Safe to run again at any time. See docs/deploy/LOCAL_CLUSTER.md.
+set -euo pipefail
+
+# shellcheck source=scripts/k8s/env.sh
+source "$(dirname "$0")/env.sh"
+require_docker
+
+manifests="$root/deploy/k8s/local"
+step() { echo "==> $*" >&2; }
+
+# not_ready <what> <seconds that the wait took>
+not_ready() {
+  echo "error: $1 was not ready in $2 s. Image pulls and start-up continue in the cluster; run scripts/k8s/cluster-up.sh again to keep waiting." >&2
+  exit 1
+}
+
+# create_login_secret <secret> <database user>: a random password, once. The value goes through a pipe of the builtin
+# printf, so it is never an argument of a process or a file (bash 3.2 writes heredocs to one). `create` and not
+# `apply`, because `apply` keeps a readable copy of its input in an annotation.
+create_login_secret() {
+  if kube -n "$NAMESPACE" get secret "$1" >/dev/null 2>&1; then return; fi
+  local password
+  password="$(openssl rand -hex 32)"
+  printf '%s\n' \
+    'apiVersion: v1' \
+    'kind: Secret' \
+    'metadata:' \
+    "  name: $1" \
+    '  labels:' \
+    '    app.kubernetes.io/part-of: tastebuds' \
+    '    cnpg.io/reload: "true"' \
+    'type: kubernetes.io/basic-auth' \
+    'stringData:' \
+    "  username: \"$2\"" \
+    "  password: \"$password\"" \
+    | kube -n "$NAMESPACE" create -f - >&2
+}
+
+# Sets `primary` to the pod to query. After a hard stop (power loss) the Cluster still says Ready from before, for the few
+# seconds until its pod runs again, so only an answer from Postgres counts.
+postgres_answers() {
+  primary="$(kube -n "$NAMESPACE" get pod -l cnpg.io/cluster=tastebuds-db,cnpg.io/instanceRole=primary -o name)" \
+    && [[ -n "$primary" ]] \
+    && kube -n "$NAMESPACE" exec "$primary" -c postgres -- psql -d tastebuds -tAc 'select 1' >/dev/null
+}
+
+# check_database <name> <query> <expected output>
+check_database() {
+  local actual
+  actual="$(kube -n "$NAMESPACE" exec "$primary" -c postgres -- psql -d tastebuds -tAc "$2")"
+  if [[ "$actual" != "$3" ]]; then
+    echo "error: database check '$1' failed: expected '$3', got '$actual'" >&2
+    exit 1
+  fi
+  echo "    $1: $actual" >&2
+}
+
+step "k3d cluster $CLUSTER_NAME"
+if k3d cluster get "$CLUSTER_NAME" >/dev/null 2>&1; then
+  k3d cluster start "$CLUSTER_NAME" >&2
+else
+  k3d cluster create --config "$root/deploy/k3d/cluster.yaml" >&2
+fi
+
+step "Kubeconfig .tools/kubeconfig"
+(umask 077 && k3d kubeconfig get "$CLUSTER_NAME" > "$KUBECONFIG.tmp")
+mv "$KUBECONFIG.tmp" "$KUBECONFIG"
+kube wait --for=condition=Ready node --all --timeout=180s >&2
+
+step "CloudNativePG operator"
+helm_local upgrade --install cnpg cloudnative-pg --repo https://cloudnative-pg.github.io/charts --version 0.29.2 \
+  --namespace cnpg-system --create-namespace --hide-notes --wait --timeout 5m >&2
+
+step "Namespace $NAMESPACE"
+kube apply -f "$manifests/namespaces.yaml" >&2
+
+step "Database passwords"
+create_login_secret tastebuds-db-migrator migrator
+create_login_secret tastebuds-db-app tastebuds_app
+
+step "Postgres"
+retry 12 5 kube apply -f "$manifests/postgres.yaml" >&2   # the operator's webhook answers a little after the operator is ready
+
+step "Redis"
+kube apply -f "$manifests/redis.yaml" >&2
+
+step "Waiting for Postgres, its roles and Redis (the first image pull can take minutes)"
+if ! kube -n "$NAMESPACE" wait --for=condition=Ready cluster/tastebuds-db --timeout=600s >&2; then
+  show_state "$NAMESPACE"
+  kube -n "$NAMESPACE" get cluster tastebuds-db >&2 || true
+  not_ready "Postgres cluster tastebuds-db" 600
+fi
+if ! kube -n "$NAMESPACE" wait --for=jsonpath='{.status.applied}'=true \
+  databaserole/app-rw databaserole/tastebuds-app --timeout=300s >&2; then
+  show_state "$NAMESPACE"
+  kube -n "$NAMESPACE" get databaserole app-rw tastebuds-app -o yaml >&2 || true
+  not_ready "database roles" 300
+fi
+if ! kube -n "$NAMESPACE" rollout status deployment/redis --timeout=180s >&2; then
+  show_state "$NAMESPACE"
+  not_ready "Redis" 180
+fi
+
+step "Checking the database roles (docs/deploy/DATABASE.md)"
+if ! retry 12 5 postgres_answers; then
+  show_state "$NAMESPACE"
+  not_ready "Postgres in tastebuds-db" 60
+fi
+check_database "database owner" \
+  "select pg_get_userbyid(datdba) from pg_database where datname = 'tastebuds'" "migrator"
+check_database "migrator (superuser, login)" \
+  "select concat(rolsuper::text, ',', rolcanlogin::text) from pg_roles where rolname = 'migrator'" "false,true"
+check_database "app_rw (login)" \
+  "select rolcanlogin::text from pg_roles where rolname = 'app_rw'" "false"
+check_database "tastebuds_app (superuser, login, member of app_rw)" \
+  "select concat(rolsuper::text, ',', rolcanlogin::text, ',', pg_has_role('tastebuds_app', 'app_rw', 'member')::text) from pg_roles where rolname = 'tastebuds_app'" \
+  "false,true,true"
+check_database "pgvector extensions" \
+  "select count(*) from pg_extension where extname = 'vector'" "1"
+
+echo "Platform ready: Postgres tastebuds-db and Redis in namespace $NAMESPACE."
+echo "Use the cluster from bash: source $root/scripts/k8s/env.sh, then kube ... and helm_local ... (docs/deploy/LOCAL_CLUSTER.md)."

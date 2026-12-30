@@ -1,6 +1,6 @@
 # 010 — Local k3d cluster with CloudNativePG (database roles, pgvector) and Redis
 
-- **Status:** READY
+- **Status:** HANDOFF
 - **Phase:** 1
 - **Planned by:** claude-opus-5-5 on 2026-11-21; amended by claude-opus-5-5 on 2026-11-21 after the spec audit
 - **Depends on:** 008, 009
@@ -258,6 +258,9 @@ Deployment `redis` (1 replica) and Service `redis` (ClusterIP, port 6379 → `re
    attributes go: not superuser, can log in, member of `app_rw`. A missing role gives empty output, which is a
    mismatch.
 
+   Before the first query, wait until Postgres answers `select 1` (12 attempts, 5 s apart). After a hard stop of the
+   cluster the `Ready` condition from before the stop is still there for a few seconds, while the pod isn't up yet.
+
 10. Print: "Platform ready: Postgres tastebuds-db and Redis in namespace tastebuds." and
     "Use the cluster from bash: source <root>/scripts/k8s/env.sh, then kube ... and helm_local ... (docs/deploy/LOCAL_CLUSTER.md)."
     Sourcing `env.sh` sets `KUBECONFIG`, `KUBECACHEDIR`, the three `HELM_*_HOME` variables and `PATH`, and defines the
@@ -334,15 +337,15 @@ and runs Flyway as a separate process with `migrator`; this task provisions the 
 | Redis | `apply` | `apply`, no change | wait timeout: diagnostics | with the cluster; `emptyDir` data is lost on every pod restart (rate-limit buckets reset; the limiter fails open while Redis is down) |
 
 ## Assumptions verified
-"Audit" means the spec audit of 2026-11-21, which ran or read each item. No k3d cluster was created while planning, so
-every acceptance criterion that runs `kube` is UNVERIFIED until the implementer runs it.
+"Audit" means the spec audit of 2026-11-21, which ran or read each item. "Build" means that the builder saw it in a real
+cluster on 2026-12-30 (Linux, amd64).
 
 | Claim | How checked |
 |---|---|
 | The 12 checksums in §1 match the projects' checksum files | Audit (downloaded and hashed all 12). This amendment downloaded kubectl and Helm for linux-amd64 again: `sha256sum` equals the table |
 | Chart `cloudnative-pg` 0.29.2 ships operator 1.30.2; the `DatabaseRole` CRD has every field used, including `status.applied` | Audit |
 | The pinned CRDs-catalog commit has the Cluster and DatabaseRole schemas; `kubeconform -strict` passes `postgres.yaml` | Audit |
-| `postgresql:17.12-standard-trixie` exists for amd64 and arm64 and has pgvector 0.8.7, which is not trusted | Audit |
+| `postgresql:17.12-standard-trixie` exists for amd64 and arm64 and has pgvector, which is not trusted. The tag moves: it had pgvector 0.8.7 on 2026-11-21 and has 1.0.0 since its rebuild of 2026-12-28 | Audit, Build |
 | `postInitApplicationSQL` runs as superuser; with `initdb.secret` set, CNPG creates no `<cluster>-app` Secret | Audit |
 | The superuser owns `vector`; `ALTER EXTENSION vector UPDATE` as `migrator` fails with "must be owner of extension vector" | Audit (C8, pgvector 0.8.7 container) |
 | `rancher/k3s:v1.35.10-k3s1` exists; `k3d cluster get` exits 1 for a missing cluster | Audit |
@@ -353,12 +356,12 @@ every acceptance criterion that runs `kube` is UNVERIFIED until the implementer 
 | bash 3.2 writes a heredoc to a temporary file; a pipe from the builtin `printf` stays a pipe | Ran `bash:3.2.57` and `bash:5.2.37`: heredoc stdin is `/tmp/sh-thd-… (deleted)` in 3.2 and a pipe in 5.2; `printf … \|` gives a pipe in both |
 | curl `--retry` retries timeouts (exit 28) with a 1 s, 2 s, 4 s backoff; `--speed-time` alone uses a 1 byte/s floor | curl 7.81 manual |
 | `kubectl create` without `--save-config` writes no `last-applied-configuration`; client-side `apply` writes its input there | Audit A6 (`create secret --save-config --dry-run=client -o yaml` shows the mechanism). Apply with `stringData` against a server: inferred. AC 4 checks that the annotation is absent |
-| UNVERIFIED: CNPG instance and initdb pods are admitted under `enforce: restricted` | Implementer checks first; pre-decided fallback in §4 |
-| UNVERIFIED: `k3d cluster start` on a running cluster changes nothing and exits 0 | Implementer checks first (AC 1, second run) |
+| CNPG instance and initdb pods are admitted under `enforce: restricted` | Build; the fallback in §4 was not needed |
+| `k3d cluster start` on a running cluster changes nothing and exits 0 | Build |
 | UNVERIFIED: k3d's `timeout` also covers the first image pulls | Not relied on: a re-run starts with the images in host Docker (Limits) |
-| UNVERIFIED: `kube exec <pod> -c postgres -- psql` connects as superuser `postgres` over the local socket although `enableSuperuserAccess: false` | Implementer checks first; step 9 and the extension-upgrade command fail visibly if not |
+| `kube exec <pod> -c postgres -- psql` connects as superuser `postgres` over the local socket although `enableSuperuserAccess: false` | Build |
 | UNVERIFIED: the operator's `DatabaseRole` retry interval | Not relied on: the role wait has its own timeout and prints the roles' status |
-| UNVERIFIED: kubectl v1.35.10 and Helm 4.3.2 put their discovery cache in `$KUBECACHEDIR` when it is set (both use the client library's default cache directory, `$HOME/.kube/cache` otherwise) | Implementer checks first with AC 3b. Pre-decided fallback if `.kube/cache` still appears: run `kube version` and `helm_local list -A` separately with a scratch home to find the writer; if only the cache is written, record it in a backlog item and narrow AC 3b to `find "$h" \( -path '*/.kube/config' -o -name helm \)` |
+| kubectl v1.35.10 and Helm 4.3.2 put their discovery cache in `$KUBECACHEDIR` when it is set (both use the client library's default cache directory, `$HOME/.kube/cache` otherwise) | Build: nothing appears in the scratch home of AC 3b |
 | `find "$h" \( -name .kube -o -name helm \)` prints nothing for a clean home and finds `.kube` and `.cache/helm` | Ran on a scratch directory before and after creating those two directories |
 | UNVERIFIED: Helm 4.3.2 leaves a release `pending-install` or `pending-upgrade` when it is killed during `upgrade --install --wait`; `rollback` recovers `pending-upgrade`; `upgrade --install` upgrades a `failed` release | Docs and §13 only, no acceptance criterion depends on it |
 
@@ -375,7 +378,7 @@ every acceptance criterion that runs `kube` is UNVERIFIED until the implementer 
 | Redis rollout | 180 s | None. The Deployment's `progressDeadlineSeconds` (600 s default) is larger, so the wait fires first and `show_state` shows the cause (pull, crash loop, unready) |
 | Redis probes | readiness `redis-cli ping` every 5 s; liveness TCP every 10 s, restart after 3 failures | Redis rollout wait (first readiness) |
 | Redis memory | `--maxmemory 64mb` (`allkeys-lru`) | Container memory limit 128Mi (room for Redis overhead) |
-| `tastebuds_app` `connectionLimit` | 40 | Postgres `max_connections` (100 is the Postgres default; UNVERIFIED that CNPG keeps it) minus `migrator` and superuser sessions. Task 011's Limits check that the app's pools fit into 40 |
+| `tastebuds_app` `connectionLimit` | 40 | Postgres `max_connections` (100, also with CNPG) minus `migrator` and superuser sessions. Task 011's Limits check that the app's pools fit into 40 |
 
 ## Acceptance criteria
 1. On a machine with only Docker, git, curl and openssl, `scripts/k8s/cluster-up.sh` exits 0 and its verification

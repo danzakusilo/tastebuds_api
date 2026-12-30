@@ -1,0 +1,23 @@
+# Local development cluster (docs/deploy/LOCAL_CLUSTER.md), created by scripts/k8s/cluster-up.sh.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: tastebuds
+servers: 1
+agents: 0
+image: rancher/k3s:v1.35.10-k3s1
+kubeAPI:
+  hostIP: "127.0.0.1"   # never on all interfaces
+  hostPort: "6550"
+options:
+  k3d:
+    wait: true
+    timeout: "180s"
+  k3s:
+    extraArgs:
+      - arg: --disable=traefik   # no ingress in Phase 1; services are reached with kubectl port-forward
+        nodeFilters:
+          - server:*
+  kubeconfig:
+    updateDefaultKubeconfig: false   # the scripts use .tools/kubeconfig only
+    switchCurrentContext: false

@@ -8,6 +8,8 @@ HELM_IMAGE=helmunittest/helm-unittest:4.3.0-1.2.1   # Helm 4.3.0 + helm-unittest
 KUBECONFORM_IMAGE=ghcr.io/yannh/kubeconform:v0.8.0
 TRIVY_IMAGE=aquasec/trivy:0.76.2
 KUBERNETES_VERSION=1.34.12                          # newest schemas published for kubeconform
+# CRD schemas (CloudNativePG Cluster, DatabaseRole), pinned to a CRDs-catalog commit of 2026-11-01.
+CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/61bcda00d70c1f40e6f4a5e51b5c159aac932860/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 CHART=deploy/helm/tastebuds-core
 CI_VALUES=$CHART/ci/ci-values.yaml
 
@@ -39,6 +41,8 @@ fi
 echo "==> kubeconform (Kubernetes $KUBERNETES_VERSION)"
 helm template tastebuds-core "$CHART" -f "$CI_VALUES" \
   | docker run --rm -i "$KUBECONFORM_IMAGE" -strict -summary -kubernetes-version "$KUBERNETES_VERSION" -
+docker run --rm "${mount[@]}" "$KUBECONFORM_IMAGE" -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+  -schema-location default -schema-location "$CRD_SCHEMAS" deploy/k8s/local
 
 echo "==> helm unittest"
 # helm-unittest creates a snapshot directory next to the tests, so it runs on a writable copy of the chart.
