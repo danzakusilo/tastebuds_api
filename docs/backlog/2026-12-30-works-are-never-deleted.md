@@ -7,4 +7,6 @@
 - **Why it matters:** The database only grows, also without an attacker, and every search looks through all of it.
 - **Suggested fix:** A job of the worker that deletes works that no take is about and that no search has found for some months. We
   don't store when a work was last found, so it needs a column for that. The ids of deleted works stop working, so whatever
-  else keeps one by then (matches, vibes) has to count as a use too.
+  else keeps one by then (matches, vibes) has to count as a use too. `take` then needs an index that begins with `media_id`:
+  without one, Postgres looks through all takes for each work that is deleted, which took up to 14 seconds for 10,000
+  works and 100,000 takes.

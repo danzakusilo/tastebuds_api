@@ -31,7 +31,7 @@ What to do about it is [to be decided](../backlog/2026-12-30-matching-reveals-lo
 open to the public.
 
 **A few people with many sessions can't steer the picks cheaply.** Somebody who loves fewer than 10 works counts like somebody
-who loves 10, so an empty session is never worth more than a real person. When people are few or share only what everybody
+who loves 10, so a nearly empty session is worth no more than somebody with ten. When people are few or share only what everybody
 loves, they can't outweigh a close feel, however well they agree. And an address can start only 200 sessions a day
 ([what that means](../security/ANON_SESSIONS.md)).
 

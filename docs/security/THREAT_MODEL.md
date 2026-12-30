@@ -117,7 +117,8 @@ This matters most while there are few people, because then every trace points to
   sources only for texts that are new, so a remembered one is answered faster. And a session that has used up its 20 new
   searches of the minute gets 429 for a new text without results, but 200 for a remembered one. It doesn't tell who
   searched, and one has to guess the whole text. **Open.**
-- **Takes** appear in no answer to anybody else today: no text, no rating, no count (`EndpointAccessTest`).
+- **Takes** of others appear in no answer (`EndpointAccessTest`), except as numbers in a match: about how many people love a pick
+  ([Matching](#matching)).
 - **The id of a work** contains the time when we stored it, which is when somebody's search found it first. For
   someone who knows a person with rare taste, that is a hint. **Open.**
 - **Covers** come directly from the sources (we send only the address), so they see the internet address of whoever looks at the
@@ -131,12 +132,12 @@ Matching is the first feature where the takes of one person change what another 
 | read off what one or two people love | A work counts as loved only when at least 3 people love it. Below that it is no pick and changes no count, though it can move the order a little ([why](../matching/README.md#people)). The count is rounded down to 3, 5, 10, 20, 50 and so on. **Not enough against invented sessions, see below** | `Tastes`, `QuickMatchIntegrationTest` |
 | learn who is behind a pick | Reasons are sentences of ours. Nothing that a person wrote is shown, and no id, date or name | `VibeWording`, `VibeWordingTest` |
 | read the match of somebody else | A match belongs to its session, like a take, and ends with it | `QuickMatchStore`, `EndpointAccessTest` |
-| steer the picks with many sessions | A nearly empty session never counts more than a real person, a secret of the server decides who counts when there are too many, and an address can start only 200 sessions a day | `Tastes`, `QuickMatchIntegrationTest`, [sessions](ANON_SESSIONS.md) |
-| tie us up with expensive matches | A match costs more points than other requests, and only a few run at the same time | `application.yaml`, `QuickMatchIntegrationTest` |
+| steer the picks with many sessions | A session with fewer than ten loved works counts like one with ten, a few people can't outweigh a close feel, a secret of the server decides who counts when there are too many, and an address can start only 200 sessions a day | `Tastes`, `QuickMatchIntegrationTest`, [sessions](ANON_SESSIONS.md) |
+| tie us up with expensive matches | A match costs 5 points, an address can ask for 1000 a day, and one runs at a time for each session and 3 in each instance | `MatchPlaces`, `application.yaml`, `QuickMatchIntegrationTest` |
 
 **Open, and to be decided before the service is open to the public:** the 3 people can be invented. Who knows that somebody is almost
-the only fan of a rare work can add two sessions of their own, and find out in a few days which works of the catalogue that person
-loves, also ones that they didn't suspect ([backlog](../backlog/2026-12-30-matching-reveals-loves-by-bulk-guessing.md)).
+the only fan of a rare work can add two sessions of their own and ask with a third. In a few days that shows which works of the
+catalogue that person loves, also ones that nobody suspected ([backlog](../backlog/2026-12-30-matching-reveals-loves-by-bulk-guessing.md)).
 
 ## Too many requests
 | Someone tries to | What stops them | Where |

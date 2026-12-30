@@ -38,8 +38,9 @@ already, but only with made-up answers.
   sessions of their own to fill up the three.** Who knows that a person is almost the only fan of a work can find out in a few
   days which works of the catalogue that person loves, also ones that they didn't suspect. Only time and the need to know such
   a work first stand in the way. What to do about it is decided before the service is open to the public (`docs/backlog/`).
-- **A few people with many free sessions can't steer the picks cheaply.** A nearly empty session never counts more than a
-  real person, who counts when there are too many can't be chosen from outside, and an address can start only 200 sessions a day.
+- **A few people with many free sessions can't steer the picks cheaply.** A nearly empty session counts no more than
+  somebody who loves ten works, who counts when there are too many can't be chosen from outside, and an address can start only
+  200 sessions a day.
 - **A match belongs to its session**, is stored with it and is deleted with it. Favourites are never among the picks, nor is
   what the session has rated 2.5 or less.
 - **When a favourite has a text**, the status is `SKIPPED` until the reading of texts exists (022). The app then says that it couldn't read the note.
