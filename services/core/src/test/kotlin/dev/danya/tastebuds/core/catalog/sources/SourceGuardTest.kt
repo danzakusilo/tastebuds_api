@@ -10,7 +10,10 @@ import kotlin.test.assertEquals
 class SourceGuardTest {
     private var now = 0L
 
-    private fun guard(mayStart: () -> Boolean = { true }) = SourceGuard(parallelRequests = 1, nanoTime = { now }, mayStart = mayStart)
+    private fun guard(
+        parallelRequests: Int = 1,
+        mayStart: () -> Boolean = { true },
+    ) = SourceGuard(parallelRequests, nanoTime = { now }, mayStart = mayStart)
 
     private fun SourceGuard.answers() = ask { emptyList() }.outcome
 
@@ -59,6 +62,35 @@ class SourceGuardTest {
         assertEquals(SourceOutcome.PAUSED, guard.answers())
         now += 1
         assertEquals(SourceOutcome.ANSWERED, guard.answers())
+    }
+
+    @Test
+    fun `the longer of two pauses counts`() {
+        val guard = guard(parallelRequests = 2)
+
+        guard.ask {
+            guard.fails(SourceRefusal(Duration.ofSeconds(60)))
+            throw SourceRefusal(Duration.ofSeconds(1))
+        }
+
+        now += Duration.ofSeconds(59).toNanos()
+        assertEquals(SourceOutcome.PAUSED, guard.answers())
+    }
+
+    @Test
+    fun `texts that a source doesn't accept are no reason for a pause`() {
+        val guard = guard()
+
+        repeat(5) { assertEquals(SourceOutcome.FAILED, guard.fails(QueryRefusal(422))) }
+
+        assertEquals(SourceOutcome.ANSWERED, guard.answers())
+    }
+
+    @Test
+    fun `a patient search tries again until the source is free`() {
+        val permissions = ArrayDeque(listOf(false, false, true))
+
+        assertEquals(SourceOutcome.ANSWERED, guard(mayStart = permissions::removeFirst).askWhenFree { emptyList() }.outcome)
     }
 
     @Test

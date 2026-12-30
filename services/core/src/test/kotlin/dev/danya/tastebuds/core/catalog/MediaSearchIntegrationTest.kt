@@ -8,11 +8,12 @@ import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.aniLi
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.anime
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.recorded
 import dev.danya.tastebuds.core.platform.ratelimit.RateLimitProperties
-import io.opentelemetry.sdk.common.CompletableResultCode
+import io.opentelemetry.context.Context
+import io.opentelemetry.sdk.trace.ReadWriteSpan
+import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.data.SpanData
-import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
-import io.opentelemetry.sdk.trace.export.SpanExporter
+import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -21,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
+import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
@@ -36,8 +38,11 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.net.InetAddress
+import java.net.Socket
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,7 +51,7 @@ import kotlin.test.assertTrue
 import kotlin.time.measureTimedValue
 import kotlin.time.toJavaDuration
 
-@SpringBootTest(properties = ["tastebuds.catalog.sources-timeout=1500ms"])
+@SpringBootTest(properties = ["tastebuds.catalog.sources-timeout=2s"], webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestcontainersConfiguration::class, RedisTestcontainersConfiguration::class, MediaSearchIntegrationTest.Spans::class)
@@ -54,8 +59,10 @@ import kotlin.time.toJavaDuration
 class MediaSearchIntegrationTest(
     @Autowired private val mockMvc: MockMvc,
     @Autowired private val jdbc: JdbcClient,
+    @Autowired private val flyway: Flyway,
     @Autowired private val redis: StringRedisTemplate,
     @Autowired private val rateLimit: RateLimitProperties,
+    @param:LocalServerPort private val port: Int,
 ) {
     private val json = JsonMapper.builder().build()
 
@@ -63,18 +70,23 @@ class MediaSearchIntegrationTest(
     class Spans {
         @Bean
         fun recordingSpanProcessor(): SpanProcessor =
-            SimpleSpanProcessor.create(
-                object : SpanExporter {
-                    override fun export(finished: Collection<SpanData>): CompletableResultCode {
-                        spans += finished
-                        return CompletableResultCode.ofSuccess()
-                    }
+            object : SpanProcessor {
+                override fun onStart(
+                    parent: Context,
+                    span: ReadWriteSpan,
+                ) {
+                    running.incrementAndGet()
+                }
 
-                    override fun flush(): CompletableResultCode = CompletableResultCode.ofSuccess()
+                override fun isStartRequired() = true
 
-                    override fun shutdown(): CompletableResultCode = CompletableResultCode.ofSuccess()
-                },
-            )
+                override fun onEnd(span: ReadableSpan) {
+                    spans += span.toSpanData()
+                    running.decrementAndGet()
+                }
+
+                override fun isEndRequired() = true
+            }
     }
 
     private data class Result(
@@ -91,7 +103,9 @@ class MediaSearchIntegrationTest(
     fun reset() {
         fake.reset()
         // A search that works, so that the failures of the test before don't add up to a pause.
-        search("q" to "warming up")
+        redis.delete(redis.keys("catalog:*"))
+        search("q" to "warming up", "kind" to "ANIME", "kind" to "BOOK", "kind" to "MUSIC_ALBUM")
+        waitUntilQuiet()
         redis.delete(redis.keys("catalog:*"))
         fake.reset()
         spans.clear()
@@ -100,7 +114,9 @@ class MediaSearchIntegrationTest(
         jdbc.sql("delete from answered_search").update()
     }
 
-    private val token: String by lazy {
+    private val token: String by lazy { newSession() }
+
+    private fun newSession(): String =
         json
             .readTree(
                 mockMvc
@@ -109,13 +125,15 @@ class MediaSearchIntegrationTest(
                     .response.contentAsString,
             ).path("token")
             .asString()
-    }
 
-    private fun search(vararg parameters: Pair<String, String>): Result {
+    private fun search(
+        vararg parameters: Pair<String, String>,
+        session: String = token,
+    ): Result {
         val response =
             mockMvc
                 .get("/v1/media/search") {
-                    header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+                    header(HttpHeaders.AUTHORIZATION, "Bearer $session")
                     parameters.forEach { (name, value) -> param(name, value) }
                 }.andReturn()
                 .response
@@ -130,6 +148,15 @@ class MediaSearchIntegrationTest(
         assertEquals(400, result.status, "$detail: ${result.body}")
         assertContains(result.contentType, MediaType.APPLICATION_PROBLEM_JSON_VALUE)
         assertContains(result.body.path("detail").asString(), detail)
+    }
+
+    /** Some requests go on after the search that sent them. */
+    private fun waitUntilQuiet() {
+        var quiet = 0
+        waitUntil("no source is being asked") {
+            quiet = if (running.get() == 0) quiet + 1 else 0
+            quiet > 10
+        }
     }
 
     private fun askedSources() = fake.received.map { it.source }.toSet()
@@ -213,8 +240,8 @@ class MediaSearchIntegrationTest(
         fake.received.clear()
 
         assertRefused("Required parameter 'q'")
-        assertRefused("q must have 2 to 100 characters.", "q" to " a ")
-        assertRefused("q must have 2 to 100 characters.", "q" to "a".repeat(101))
+        assertRefused("q must have 2 to 200 characters.", "q" to " a ")
+        assertRefused("q must have 2 to 200 characters.", "q" to "a".repeat(201))
         assertRefused("kind must be one of FILM, TV,", "q" to "refused", "kind" to "ANIME", "kind" to "VINYL")
         assertRefused("kind must be one of", "q" to "refused", "kind" to "")
         val foreign = "The cursor doesn't belong to this search."
@@ -235,12 +262,14 @@ class MediaSearchIntegrationTest(
         fake.answer("musicbrainz", "<html>not json</html>")
         fake.answer(
             "openlibrary",
-        ) { Answer("""{"docs": [{"key": "/works/OL1W", "title": "Resilient too"}]}""", delay = Duration.ofMillis(2_500)) }
+        ) { Answer("""{"docs": [{"key": "/works/OL1W", "title": "Resilient too"}]}""", delay = Duration.ofMillis(3_000)) }
 
-        val (result, time) = measureTimedValue { search("q" to "resilient") }
+        // Not songs, because MusicBrainz would get a second request for them.
+        val search = arrayOf("q" to "resilient", "kind" to "ANIME", "kind" to "BOOK", "kind" to "MUSIC_ALBUM")
+        val (result, time) = measureTimedValue { search(*search) }
 
         assertEquals(listOf("Resilient"), result.titles)
-        assertTrue(time.toJavaDuration() < Duration.ofMillis(2_300), "took $time")
+        assertTrue(time.toJavaDuration() < Duration.ofMillis(2_800), "took $time")
         val catalog = wideEvents(output).last { it.at("/http/route").asString() == "/v1/media/search" }.at("/catalog")
         assertEquals(
             mapOf("wikidata" to "failed", "anilist" to "answered", "open_library" to "too_late", "musicbrainz" to "failed"),
@@ -251,7 +280,7 @@ class MediaSearchIntegrationTest(
         // The late answer is kept, and only the sources that failed are asked again.
         waitUntil("the late answer is stored") { countAnswered() == 2 }
         fake.received.clear()
-        assertEquals(setOf("Resilient", "Resilient too"), search("q" to "resilient").titles.toSet())
+        assertEquals(setOf("Resilient", "Resilient too"), search(*search).titles.toSet())
         assertFalse("openlibrary" in askedSources() || "anilist" in askedSources())
     }
 
@@ -270,6 +299,113 @@ class MediaSearchIntegrationTest(
         assertEquals(listOf("Unreachable"), search("q" to "unreachable", "kind" to "ANIME").titles)
         fake.answer("anilist") { Answer("", status = 500) }
         assertEquals(listOf("Unreachable"), search("q" to "unreach", "kind" to "ANIME").titles, "what is stored is better than nothing")
+    }
+
+    @Test
+    fun `songs that had no turn at MusicBrainz are asked for right after the albums`() {
+        fake.answer("musicbrainz") { Answer(if ("/work?" in it) recorded("musicbrainz-works") else recorded("musicbrainz-albums")) }
+        val music = arrayOf("kind" to "MUSIC_ALBUM", "kind" to "MUSIC_TRACK")
+
+        assertEquals(listOf("Nevermind"), search("q" to "nevermind", *music).titles.take(1))
+        waitUntil("the songs are stored") { countAnswered() == 3 }
+
+        redis.delete(redis.keys("catalog:*"))
+        fake.received.clear()
+        search("q" to "nevermind", *music)
+        assertEquals(emptyList(), fake.received)
+    }
+
+    @Test
+    fun `a search with only a song waits for it, also when the albums were asked for before`() {
+        fake.answer("musicbrainz") {
+            Answer(if ("/work?" in it) recorded("musicbrainz-works") else """{"release-groups": []}""")
+        }
+        val both = arrayOf("q" to "bohemian rhapsody", "kind" to "MUSIC_ALBUM", "kind" to "MUSIC_TRACK")
+
+        assertEquals(listOf("Bohemian Rhapsody"), search(*both).titles)
+
+        fake.received.clear()
+        search("q" to "moonlight sonata", "kind" to "MUSIC_ALBUM")
+        assertEquals(listOf("Moonlight Sonata"), search("q" to "moonlight sonata", "kind" to "MUSIC_ALBUM", "kind" to "MUSIC_WORK").titles)
+        assertEquals(1, fake.received.count { "/release-group?" in it.text })
+    }
+
+    @Test
+    fun `a search for fewer kinds is answered by what is remembered for more`() {
+        search("q" to "remembered", "kind" to "FILM", "kind" to "GAME")
+        fake.received.clear()
+
+        search("q" to "remembered", "kind" to "GAME")
+
+        assertEquals(emptyList(), fake.received)
+    }
+
+    @Test
+    fun `one session can send only some searches on, and still finds what is stored`(output: CapturedOutput) {
+        fake.answer("anilist", aniListPage(anime(1, "Limited")))
+        repeat(MediaSources.PER_SESSION.requests) { search("q" to "limited $it", "kind" to "ANIME") }
+        fake.received.clear()
+
+        assertEquals(listOf("Limited"), search("q" to "limited", "kind" to "ANIME").titles)
+        assertEquals(503, search("q" to "unlimited", "kind" to "ANIME").status)
+
+        assertEquals(emptyList(), fake.received)
+        assertEquals("over_limit", wideEvents(output).last { it.has("catalog") }.at("/catalog/source/anilist").asString())
+        assertEquals(200, search("q" to "unlimited", "kind" to "ANIME", session = newSession()).status)
+    }
+
+    @Test
+    fun `all sessions together stay within the limit of Wikidata`(output: CapturedOutput) {
+        repeat(3) { assertEquals(200, search("q" to "podcast $it", "kind" to "PODCAST", session = newSession()).status) }
+        fake.received.clear()
+
+        search("q" to "podcast 4", "kind" to "PODCAST", session = newSession())
+
+        assertEquals("busy", wideEvents(output).last { it.has("catalog") }.at("/catalog/source/wikidata").asString())
+        assertEquals(emptyList(), fake.received)
+    }
+
+    @Test
+    fun `a text with too little in it finds nothing and asks nobody`() {
+        fake.answer("anilist", aniListPage(anime(1, "A")))
+
+        val result = search("q" to "a!")
+
+        assertEquals(200 to emptyList(), result.status to result.ids)
+        assertEquals(emptyList(), fake.received)
+    }
+
+    @Test
+    fun `when an answer can't be stored the log says so without the answer`(output: CapturedOutput) {
+        fake.answer("anilist", aniListPage(anime(1, "Unstorable canary")))
+        val owner = JdbcClient.create(flyway.configuration.dataSource)
+        owner.sql("alter table core.media add constraint no_canary check (title not like '%canary%')").update()
+        try {
+            assertEquals(emptyList(), search("q" to "unstorable", "kind" to "ANIME").titles)
+        } finally {
+            owner.sql("alter table core.media drop constraint no_canary").update()
+        }
+
+        assertContains(output.all, "SQL state 23514")
+        assertFalse("canary" in output.all)
+    }
+
+    @Test
+    fun `badly encoded text is refused and appears nowhere`(output: CapturedOutput) {
+        val word = "encodedcanary"
+        // MockMvc doesn't decode an address like Tomcat does.
+        val statuses =
+            listOf("$word%", "$word%C3%28", "$word\"{").map { text ->
+                Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
+                    val request = "GET /v1/media/search?q=$text HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer $token\r\n"
+                    socket.getOutputStream().write("${request}Connection: close\r\n\r\n".toByteArray())
+                    socket.getInputStream().readAllBytes().decodeToString()
+                }
+            }
+
+        statuses.forEach { assertTrue(it.startsWith("HTTP/1.1 400 "), it) }
+        assertContains(statuses.first(), "A parameter of the request is not properly encoded.")
+        assertFalse(word in output.all || word in spans.toString() || statuses.any { word in it })
     }
 
     @Test
@@ -323,6 +459,9 @@ class MediaSearchIntegrationTest(
     companion object {
         private val fake = FakeMediaSources()
         private val spans = CopyOnWriteArrayList<SpanData>()
+
+        /** Spans that have started and not ended. */
+        private val running = AtomicInteger()
 
         @JvmStatic
         @DynamicPropertySource

@@ -1,6 +1,7 @@
 package dev.danya.tastebuds.core.platform.web
 
 import dev.danya.tastebuds.observability.WideEvent
+import org.apache.tomcat.util.http.InvalidParameterException
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 import org.springframework.http.HttpHeaders
@@ -37,6 +38,13 @@ class ProblemDetailsAdvice : ResponseEntityExceptionHandler() {
             title = "Internal Server Error"
             MDC.get(TRACE_ID_MDC_KEY)?.let { setProperty("traceId", it) }
         }
+    }
+
+    /** Text in the address that isn't properly encoded, like `q=100%`. The message quotes it, so it is not logged. */
+    @ExceptionHandler(InvalidParameterException::class)
+    fun handleInvalidParameter(error: InvalidParameterException): ProblemDetail {
+        WideEvent.current()?.put(WideEvent.ERROR_CLASS, error.javaClass.name)
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A parameter of the request is not properly encoded.")
     }
 
     override fun handleHttpMessageNotReadable(

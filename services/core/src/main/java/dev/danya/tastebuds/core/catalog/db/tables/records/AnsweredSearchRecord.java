@@ -9,7 +9,7 @@ import dev.danya.tastebuds.core.catalog.db.tables.AnsweredSearch;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-import org.jooq.Record2;
+import org.jooq.Record3;
 import org.jooq.impl.UpdatableRecordImpl;
 
 
@@ -34,12 +34,20 @@ public class AnsweredSearchRecord extends UpdatableRecordImpl<AnsweredSearchReco
         return (String) get(1);
     }
 
-    public void setAnsweredAt(OffsetDateTime value) {
+    public void setKinds(String[] value) {
         set(2, value);
     }
 
+    public String[] getKinds() {
+        return (String[]) get(2);
+    }
+
+    public void setAnsweredAt(OffsetDateTime value) {
+        set(3, value);
+    }
+
     public OffsetDateTime getAnsweredAt() {
-        return (OffsetDateTime) get(2);
+        return (OffsetDateTime) get(3);
     }
 
     // -------------------------------------------------------------------------
@@ -47,8 +55,8 @@ public class AnsweredSearchRecord extends UpdatableRecordImpl<AnsweredSearchReco
     // -------------------------------------------------------------------------
 
     @Override
-    public Record2<UUID, String> key() {
-        return (Record2) super.key();
+    public Record3<UUID, String, String[]> key() {
+        return (Record3) super.key();
     }
 
     // -------------------------------------------------------------------------
@@ -59,11 +67,12 @@ public class AnsweredSearchRecord extends UpdatableRecordImpl<AnsweredSearchReco
         super(AnsweredSearch.ANSWERED_SEARCH);
     }
 
-    public AnsweredSearchRecord(UUID searchHash, String source, OffsetDateTime answeredAt) {
+    public AnsweredSearchRecord(UUID searchHash, String source, String[] kinds, OffsetDateTime answeredAt) {
         super(AnsweredSearch.ANSWERED_SEARCH);
 
         setSearchHash(searchHash);
         setSource(source);
+        setKinds(kinds);
         setAnsweredAt(answeredAt);
         resetTouchedOnNotNull();
     }

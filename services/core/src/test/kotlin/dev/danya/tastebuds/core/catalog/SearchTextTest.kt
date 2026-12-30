@@ -48,6 +48,13 @@ class SearchTextTest {
     }
 
     @Test
+    fun `what is left after the punctuation has to be long enough to compare titles with`() {
+        val texts = mapOf("a!" to true, "a b" to false, "up" to false, "進撃" to false, "!!" to false, "||" to true)
+
+        assertEquals(texts, texts.mapValues { (text, _) -> SearchText(text).saysTooLittle })
+    }
+
+    @Test
     fun `the text never shows in toString`() {
         assertFalse("dune" in SearchText("dune").toString())
     }

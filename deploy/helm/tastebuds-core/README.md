@@ -18,11 +18,13 @@ when it contains `tastebuds-core`; otherwise `<release name>-tastebuds-core`.
 
 - Kubernetes 1.30 or newer (`lifecycle.preStop.sleep`).
 - Postgres prepared as described in [docs/deploy/DATABASE.md](../../../docs/deploy/DATABASE.md).
-- Redis (used by the api for rate limiting and for the shared request limit of MusicBrainz).
+- Redis (used by the api for rate limiting and for the request limits of the media sources; without it a search only finds
+  what is stored).
 - Outgoing HTTPS from the api pods to `www.wikidata.org`, `openlibrary.org`, `musicbrainz.org` and `graphql.anilist.co`
   (media search). Set `TASTEBUDS_CATALOG_USERAGENT` through `extraEnv` to a name with contact details, for example
-  `media-catalog/1.0 (https://example.org; admin@example.org)`. Without them Wikimedia allows 10 requests a minute
-  instead of 200, and one search takes three.
+  `media-catalog/1.0 (https://example.org; admin@example.org)`. Then also set
+  `TASTEBUDS_CATALOG_WIKIDATAREQUESTSPERMINUTE` to `200`. Without contact details Wikimedia allows 10 requests a minute,
+  and one search takes three.
 - An OTLP/HTTP endpoint.
 - Ingress is not part of the chart.
 

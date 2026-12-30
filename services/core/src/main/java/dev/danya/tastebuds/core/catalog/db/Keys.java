@@ -26,14 +26,13 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
-    public static final UniqueKey<AnsweredSearchRecord> ANSWERED_SEARCH_PKEY = Internal.createUniqueKey(AnsweredSearch.ANSWERED_SEARCH, DSL.name("answered_search_pkey"), new TableField[] { AnsweredSearch.ANSWERED_SEARCH.SEARCH_HASH, AnsweredSearch.ANSWERED_SEARCH.SOURCE }, true);
+    public static final UniqueKey<AnsweredSearchRecord> ANSWERED_SEARCH_PKEY = Internal.createUniqueKey(AnsweredSearch.ANSWERED_SEARCH, DSL.name("answered_search_pkey"), new TableField[] { AnsweredSearch.ANSWERED_SEARCH.SEARCH_HASH, AnsweredSearch.ANSWERED_SEARCH.SOURCE, AnsweredSearch.ANSWERED_SEARCH.KINDS }, true);
     public static final UniqueKey<MediaRecord> MEDIA_PKEY = Internal.createUniqueKey(Media.MEDIA, DSL.name("media_pkey"), new TableField[] { Media.MEDIA.ID }, true);
-    public static final UniqueKey<MediaExternalIdRecord> MEDIA_EXTERNAL_ID_PKEY = Internal.createUniqueKey(MediaExternalId.MEDIA_EXTERNAL_ID, DSL.name("media_external_id_pkey"), new TableField[] { MediaExternalId.MEDIA_EXTERNAL_ID.SOURCE, MediaExternalId.MEDIA_EXTERNAL_ID.EXTERNAL_ID }, true);
+    public static final UniqueKey<MediaExternalIdRecord> MEDIA_EXTERNAL_ID_PKEY = Internal.createUniqueKey(MediaExternalId.MEDIA_EXTERNAL_ID, DSL.name("media_external_id_pkey"), new TableField[] { MediaExternalId.MEDIA_EXTERNAL_ID.SOURCE, MediaExternalId.MEDIA_EXTERNAL_ID.EXTERNAL_ID, MediaExternalId.MEDIA_EXTERNAL_ID.MEDIA_ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
-    public static final ForeignKey<MediaRecord, MediaRecord> MEDIA__MEDIA_MERGED_INTO_FKEY = Internal.createForeignKey(Media.MEDIA, DSL.name("media_merged_into_fkey"), new TableField[] { Media.MEDIA.MERGED_INTO }, Keys.MEDIA_PKEY, new TableField[] { Media.MEDIA.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<MediaExternalIdRecord, MediaRecord> MEDIA_EXTERNAL_ID__MEDIA_EXTERNAL_ID_MEDIA_ID_FKEY = Internal.createForeignKey(MediaExternalId.MEDIA_EXTERNAL_ID, DSL.name("media_external_id_media_id_fkey"), new TableField[] { MediaExternalId.MEDIA_EXTERNAL_ID.MEDIA_ID }, Keys.MEDIA_PKEY, new TableField[] { Media.MEDIA.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

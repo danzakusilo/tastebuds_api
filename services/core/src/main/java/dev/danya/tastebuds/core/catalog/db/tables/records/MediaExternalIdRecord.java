@@ -8,7 +8,7 @@ import dev.danya.tastebuds.core.catalog.db.tables.MediaExternalId;
 
 import java.util.UUID;
 
-import org.jooq.Record2;
+import org.jooq.Record3;
 import org.jooq.impl.UpdatableRecordImpl;
 
 
@@ -41,13 +41,21 @@ public class MediaExternalIdRecord extends UpdatableRecordImpl<MediaExternalIdRe
         return (UUID) get(2);
     }
 
+    public void setIsMention(Boolean value) {
+        set(3, value);
+    }
+
+    public Boolean getIsMention() {
+        return (Boolean) get(3);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
 
     @Override
-    public Record2<String, String> key() {
-        return (Record2) super.key();
+    public Record3<String, String, UUID> key() {
+        return (Record3) super.key();
     }
 
     // -------------------------------------------------------------------------
@@ -58,12 +66,13 @@ public class MediaExternalIdRecord extends UpdatableRecordImpl<MediaExternalIdRe
         super(MediaExternalId.MEDIA_EXTERNAL_ID);
     }
 
-    public MediaExternalIdRecord(String source, String externalId, UUID mediaId) {
+    public MediaExternalIdRecord(String source, String externalId, UUID mediaId, Boolean isMention) {
         super(MediaExternalId.MEDIA_EXTERNAL_ID);
 
         setSource(source);
         setExternalId(externalId);
         setMediaId(mediaId);
+        setIsMention(isMention);
         resetTouchedOnNotNull();
     }
 }

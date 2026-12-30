@@ -2,7 +2,6 @@ package dev.danya.tastebuds.core.catalog
 
 import dev.danya.tastebuds.core.catalog.sources.AniList
 import dev.danya.tastebuds.core.catalog.sources.MusicBrainz
-import dev.danya.tastebuds.core.catalog.sources.MusicBrainzTurn
 import dev.danya.tastebuds.core.catalog.sources.OpenLibrary
 import dev.danya.tastebuds.core.catalog.sources.SourceClient
 import dev.danya.tastebuds.core.catalog.sources.Wikidata
@@ -24,21 +23,28 @@ internal class CatalogConfiguration {
     fun mediaStore(database: DSLContext) = MediaStore(database)
 
     @Bean
-    fun mediaSearch(
+    fun mediaSources(
         client: SourceClient,
         properties: CatalogProperties,
         redis: StringRedisTemplate,
         store: MediaStore,
         observations: ObservationRegistry,
-    ): MediaSearch {
+    ): MediaSources {
         val addresses = properties.sources
+        val budget = RedisRequestBudget(redis)
         val sources =
             listOf(
-                Wikidata(client, addresses.wikidata),
-                AniList(client, addresses.aniList),
-                OpenLibrary(client, addresses.openLibrary),
-                MusicBrainz(client, addresses.musicBrainz, MusicBrainzTurn(redis)),
+                Wikidata(client, addresses.wikidata, budget, properties.wikidataRequestsPerMinute),
+                AniList(client, addresses.aniList, budget),
+                OpenLibrary(client, addresses.openLibrary, budget),
+                MusicBrainz(client, addresses.musicBrainz, budget),
             )
-        return MediaSearch(sources, store, properties.sourcesTimeout, observations)
+        return MediaSources(sources, store, budget, properties.sourcesTimeout, observations)
     }
+
+    @Bean
+    fun mediaSearch(
+        sources: MediaSources,
+        store: MediaStore,
+    ) = MediaSearch(sources, store)
 }

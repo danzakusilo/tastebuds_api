@@ -1,9 +1,9 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
+import dev.danya.tastebuds.core.catalog.RequestBudget
+import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
-import org.springframework.dao.DataAccessException
-import org.springframework.data.redis.core.StringRedisTemplate
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.time.Duration
@@ -15,18 +15,20 @@ import java.time.Duration
 internal class MusicBrainz(
     private val client: SourceClient,
     private val address: URI,
-    mayStart: () -> Boolean,
+    budget: RequestBudget,
 ) : MediaSource {
     override val name = "musicbrainz"
-    override val guard = SourceGuard(parallelRequests = 1, mayStart = mayStart)
+    override val guard = SourceGuard(parallelRequests = 1) { budget.take(name, 1, LIMIT) }
 
-    override fun requests(kinds: Set<MediaKind>) = listOf(kinds intersect ALBUMS, kinds intersect WORKS).filter { it.isNotEmpty() }
+    override fun requests(
+        text: SearchText,
+        kinds: Set<MediaKind>,
+    ) = if (text.words.isEmpty()) emptyList() else listOf(kinds intersect ALBUMS, kinds intersect WORKS).filter { it.isNotEmpty() }
 
     override fun search(
         text: SearchText,
         kinds: Set<MediaKind>,
     ): List<FoundMedia> {
-        if (text.words.isEmpty()) return emptyList()
         val last = text.words.last()
         val words = text.words.dropLast(1) + if (text.lastWordMayContinue) "($last OR $last*)" else last
         val query = "(" + words.joinToString(" AND ") + ")"
@@ -54,12 +56,12 @@ internal class MusicBrainz(
         val title = album.text("title")
         if (id == null || title == null) return null
         return FoundMedia(
+            id = ExternalId(ExternalIdType.MUSICBRAINZ_RELEASE_GROUP, id),
             kind = MediaKind.MUSIC_ALBUM,
             title = title,
             year = album.text("first-release-date")?.take(YEAR_DIGITS)?.toIntOrNull(),
             creators = album.path("artist-credit").mapNotNull { it.text("name") },
             popularity = popularity(album.int("count") ?: 0, FAMOUS),
-            ids = setOf(ExternalId(ExternalIdType.MUSICBRAINZ_RELEASE_GROUP, id)),
             tags = agreedTags(album.path("tags")),
             coverUrl = albumCover(id),
         )
@@ -78,6 +80,7 @@ internal class MusicBrainz(
         if (id == null || title == null) return null
         val relations = work.path("relations")
         return FoundMedia(
+            id = ExternalId(ExternalIdType.MUSICBRAINZ_WORK, id),
             kind = if (work.text("type") == "Song") MediaKind.MUSIC_TRACK else MediaKind.MUSIC_WORK,
             title = title,
             year = null,
@@ -86,12 +89,13 @@ internal class MusicBrainz(
                     .flatMap { type -> relations.filter { it.text("type") == type }.mapNotNull { it.path("artist").text("name") } }
                     .distinct(),
             popularity = popularity(relations.count { it.text("type") == "performance" }, FAMOUS),
-            ids = setOf(ExternalId(ExternalIdType.MUSICBRAINZ_WORK, id)),
             otherTitles = work.path("aliases").mapNotNull { it.text("name") },
         )
     }
 
     private companion object {
+        /** They allow one request a second. It is a little more here, because requests don't all take the same time to arrive. */
+        val LIMIT = RequestLimit(1, Duration.ofMillis(1_100))
         val ALBUMS = setOf(MediaKind.MUSIC_ALBUM)
         val WORKS = setOf(MediaKind.MUSIC_TRACK, MediaKind.MUSIC_WORK)
         val AUTHOR_RELATIONS = listOf("composer", "writer", "lyricist")
@@ -104,25 +108,3 @@ internal class MusicBrainz(
 
 /** The Cover Art Archive has covers under the ids of MusicBrainz. Whether it has this one shows only when a client loads it. */
 internal fun albumCover(releaseGroupId: String) = "https://coverartarchive.org/release-group/$releaseGroupId/front-250"
-
-/**
- * MusicBrainz allows one request per second for the whole deployment, so all instances share this one turn in Redis.
- * Without Redis nobody gets a turn: a search can do without MusicBrainz, and their limit is not ours to break.
- */
-internal class MusicBrainzTurn(
-    private val redis: StringRedisTemplate,
-) : () -> Boolean {
-    override fun invoke(): Boolean =
-        try {
-            redis.opsForValue().setIfAbsent(KEY, "", INTERVAL) == true
-        } catch (_: DataAccessException) {
-            false
-        }
-
-    private companion object {
-        const val KEY = "catalog:musicbrainz:turn"
-
-        /** A little over a second, because the requests don't all take the same time to get there. */
-        val INTERVAL: Duration = Duration.ofMillis(1_100)
-    }
-}

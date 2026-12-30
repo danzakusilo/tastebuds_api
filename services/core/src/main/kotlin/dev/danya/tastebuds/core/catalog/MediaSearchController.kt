@@ -1,7 +1,11 @@
 package dev.danya.tastebuds.core.catalog
 
+import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
+import dev.danya.tastebuds.core.platform.clientAddressKey
+import jakarta.servlet.http.HttpServletRequest
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -39,12 +43,14 @@ internal class MediaSearchController(
         @RequestParam q: String,
         @RequestParam(required = false) kind: List<String>?,
         @RequestParam(required = false) cursor: String?,
+        @AuthenticationPrincipal session: AnonSessionPrincipal,
+        request: HttpServletRequest,
     ): MediaPage {
         val text = SearchText(q)
         if (text.typed.codePointCount(0, text.typed.length) !in SHORTEST_TEXT..LONGEST_TEXT) {
             throw SearchRefused("q must have $SHORTEST_TEXT to $LONGEST_TEXT characters.")
         }
-        return mediaSearch.search(text, kindsOf(kind), cursor)
+        return mediaSearch.search(text, kindsOf(kind), cursor, SearchCaller(session.sessionId, clientAddressKey(request)))
     }
 
     private fun kindsOf(names: List<String>?): Set<MediaKind> {
@@ -57,7 +63,7 @@ internal class MediaSearchController(
 
     private companion object {
         const val SHORTEST_TEXT = 2
-        const val LONGEST_TEXT = 100
+        const val LONGEST_TEXT = 200
         val UNKNOWN_KIND = "kind must be one of ${MediaKind.entries.joinToString()}."
     }
 }

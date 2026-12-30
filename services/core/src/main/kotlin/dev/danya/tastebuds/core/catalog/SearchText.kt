@@ -29,8 +29,11 @@ internal class SearchText(
     val lastWordMayContinue: Boolean =
         words.lastOrNull()?.let { it.length >= SHORTEST_PREFIX && !isWrittenWithoutSpaces(it) } ?: false
 
-    /** Stands for this search among [kinds] wherever the search is remembered: a hash, so the text can't be read back. */
-    fun hash(kinds: Set<MediaKind>): UUID {
+    /** True when what is left to compare titles with is too short: "a!" is just "a". */
+    val saysTooLittle: Boolean = normalized.codePointCount(0, normalized.length) < SHORTEST
+
+    /** Stands for this text, among [kinds] if they matter, wherever it is remembered: a hash, so it can't be read back. */
+    fun hash(kinds: Set<MediaKind> = emptySet()): UUID {
         val search = kinds.sorted().joinToString(",") + "\n" + normalized
         val digest = ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(search.toByteArray()))
         return UUID(digest.getLong(), digest.getLong())
@@ -39,6 +42,7 @@ internal class SearchText(
     override fun toString(): String = "SearchText(<${typed.length} chars>)"
 
     private companion object {
+        const val SHORTEST = 2
         const val SHORTEST_PREFIX = 3
         val NOT_IN_WORD = Regex("[^\\p{L}\\p{M}\\p{N}']+")
     }
