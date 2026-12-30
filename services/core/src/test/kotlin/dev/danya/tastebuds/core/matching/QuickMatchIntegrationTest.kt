@@ -89,7 +89,7 @@ internal class QuickMatchIntegrationTest(
 
     @BeforeEach
     fun startWithNothing() {
-        listOf("quick_match", "take", "media").forEach { jdbc.sql("delete from $it").update() }
+        listOf("quick_match", "take", "media_entry", "media_mention", "media").forEach { jdbc.sql("delete from $it").update() }
         me = newSession()
     }
 

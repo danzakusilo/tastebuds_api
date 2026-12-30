@@ -47,7 +47,7 @@ internal class VibesJobTest(
 
     @BeforeEach
     fun clear() {
-        jdbc.sql("delete from media").update()
+        listOf("media_entry", "media_mention", "media").forEach { jdbc.sql("delete from $it").update() }
         events.clear()
     }
 
