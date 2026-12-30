@@ -246,7 +246,7 @@ Target baseline: **OWASP ASVS 5.0 Level 2** (D15) with selected L3 controls for 
 - Distroless/Chainguard JRE base images, non-root, read-only root FS, seccomp `RuntimeDefault`, Pod Security `restricted`.
 - cosign-signed images; Kyverno admission policy verifies signatures.
 - Secrets: External Secrets / SOPS; nothing secret in git (public repo).
-- DAST: OWASP ZAP baseline against an ephemeral environment in CI.
+- DAST: OWASP ZAP attacks every endpoint in an ephemeral k3d cluster in CI (task 026, `docs/security/SCAN.md`).
 
 ## 9. Agentic development workflow
 
@@ -321,8 +321,7 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
 - Kafka (Strimzi on k3d) + Spring Modulith event externalization (D12).
 - ✅ Threat model v1 and a test that asks every endpoint who may use it (task 024); limits also count IPv6 /48 networks,
   and spans hold no ids (task 025).
-- ZAP baseline in CI. The ZAP task first boots k3d in CI and runs the
-  task 011 smoke test there (one ephemeral cluster for both).
+- ✅ k3d in CI with the task 011 smoke test and a ZAP scan (task 026).
 - **Exit:** `helm install` on k3d serves `/v1/meta` with a wide event and trace in LGTM; anon session issued and rate-limited.
 
 ### Phase 2: Catalog and takes (vertical slice 1)

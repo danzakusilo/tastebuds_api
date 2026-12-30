@@ -1,0 +1,86 @@
+# OWASP ZAP, the scanner that scripts/security/scan.sh runs against the api. It reaches the api and the DNS of the cluster only.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: security-scan
+  labels:
+    app.kubernetes.io/part-of: tastebuds
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: zap
+  namespace: security-scan
+  labels:
+    app.kubernetes.io/part-of: tastebuds
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tastebuds
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: tastebuds-core
+              app.kubernetes.io/component: api
+      ports:
+        - {protocol: TCP, port: 8080}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: zap
+  namespace: security-scan
+  labels:
+    app.kubernetes.io/name: zap
+    app.kubernetes.io/part-of: tastebuds
+spec:
+  restartPolicy: Never
+  terminationGracePeriodSeconds: 1   # sleep doesn't react to the signal to stop
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000   # the zap user of the image
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: zap
+      image: zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+      command: ["sleep", "infinity"]   # scan.sh starts ZAP with kubectl exec, to see its output and exit code
+      resources:
+        requests: {cpu: 250m, memory: 1Gi}
+        limits: {memory: 2Gi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: work
+          mountPath: /zap/wrk
+        - name: home
+          mountPath: /home/zap
+        - name: tmp
+          mountPath: /tmp
+  volumes:
+    - name: work
+      emptyDir: {sizeLimit: 256Mi}
+    - name: home
+      emptyDir: {sizeLimit: 1Gi}
+    - name: tmp
+      emptyDir: {sizeLimit: 256Mi}

@@ -41,6 +41,7 @@ Highlights already in place:
   the database, a session can have 500 takes, and an address can send 2,000 requests a day that save one (an IPv6 /48 8,000). The second
   limit is counted in Redis, whose key contains the address in plain form for up to a day (that of the other rate limits
   for a few minutes), and it fails open like them
+- A scan of the running service from outside: OWASP ZAP attacks every endpoint in a throwaway cluster in CI, see [docs/security/SCAN.md](docs/security/SCAN.md)
 - Distroless non-root container image; Trivy, CodeQL, gitleaks and Renovate in CI
 - Helm chart: every pod runs with the restricted Pod Security profile (non-root, read-only root filesystem, all
   capabilities dropped, `RuntimeDefault` seccomp, no service-account token, no service links); only the migration Job

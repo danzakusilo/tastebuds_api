@@ -1,0 +1,69 @@
+# Starts the real service in a cluster on the runner, checks it with the smoke test and attacks it with OWASP ZAP.
+# The same on a developer's machine: scripts/k8s/up.sh && scripts/security/scan.sh. See docs/security/SCAN.md.
+name: scan
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "scripts/k8s/**"
+      - "scripts/security/**"
+      - "services/core/Dockerfile"
+      - ".github/workflows/scan.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changed:
+    name: has main changed since the last good scan?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # lists the earlier runs of this workflow
+    outputs:
+      scan: ${{ steps.decide.outputs.scan }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scan=true
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            runs="repos/$GITHUB_REPOSITORY/actions/workflows/scan.yml/runs"
+            scanned="$(gh api "$runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""')"
+            if [[ "$scanned" == "$GITHUB_SHA" ]]; then scan=false; fi
+          fi
+          echo "scan=$scan" | tee -a "$GITHUB_OUTPUT"
+
+  scan:
+    name: smoke test + ZAP
+    needs: changed
+    if: needs.changed.outputs.scan == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: scripts/k8s/up.sh
+      - run: scripts/k8s/smoke.sh
+      - run: scripts/security/scan.sh
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan
+          path: build/scan/
+          if-no-files-found: ignore # when the cluster didn't start
+          retention-days: 14

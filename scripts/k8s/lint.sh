@@ -27,7 +27,7 @@ trivy_out="$(mktemp)"
 trap 'rm -f "$trivy_out"' EXIT
 
 echo "==> shellcheck"
-docker run --rm "${mount[@]}" "$SHELLCHECK_IMAGE" scripts/k8s/*.sh
+docker run --rm "${mount[@]}" "$SHELLCHECK_IMAGE" -x scripts/k8s/*.sh scripts/security/*.sh
 
 echo "==> helm lint"
 helm lint --strict "$CHART" -f "$CI_VALUES"
