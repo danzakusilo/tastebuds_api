@@ -1,0 +1,22 @@
+# On top of tastebuds-core-values.yaml while scripts/security/scan.sh runs. It replaces the whole extraEnv of that file.
+extraEnv:
+  - name: SPRING_APPLICATION_JSON
+    # - The limits would stop a scanner within a second. They stay switched on, only much higher.
+    # - Nothing listens on port 9, so a search never leaves the pod.
+    # - Spring logs its endpoints under this name at start-up; scan.sh compares them with endpoints.json.
+    value: |
+      {
+        "tastebuds.rate-limit": {
+          "capacity": 1000000,
+          "refill-tokens": 1000000,
+          "session": {"capacity": 1000000, "refill-tokens": 1000000},
+          "rules": []
+        },
+        "tastebuds.catalog.sources": {
+          "open-library": "http://127.0.0.1:9",
+          "music-brainz": "http://127.0.0.1:9",
+          "ani-list": "http://127.0.0.1:9",
+          "wikidata": "http://127.0.0.1:9"
+        },
+        "logging.level": {"_org.springframework.web.servlet.HandlerMapping.Mappings": "debug"}
+      }

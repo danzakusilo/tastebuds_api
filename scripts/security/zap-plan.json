@@ -1,0 +1,22 @@
+{
+  "env": {
+    "contexts": [{"name": "api", "urls": ["http://tastebuds-core-api.tastebuds.svc"]}],
+    "parameters": {"failOnError": true, "progressToStdout": false}
+  },
+  "jobs": [
+    {"type": "requestor", "requests": []},
+    {"type": "passiveScan-wait"},
+    {
+      "type": "activeScan-config",
+      "parameters": {"threadPerHost": 4},
+      "inputVectors": {"urlPath": true, "httpHeaders": {"enabled": true}}
+    },
+    {
+      "type": "activeScan",
+      "parameters": {"context": "api"},
+      "policyDefinition": {"rules": [{"id": 40026, "name": "DOM XSS, starts a browser and we serve no pages", "threshold": "Off"}]}
+    },
+    {"type": "report", "parameters": {"template": "traditional-json", "reportDir": "/zap/wrk", "reportFile": "report.json"}},
+    {"type": "report", "parameters": {"template": "traditional-html", "reportDir": "/zap/wrk", "reportFile": "report.html"}}
+  ]
+}

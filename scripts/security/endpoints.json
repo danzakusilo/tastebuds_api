@@ -1,0 +1,12 @@
+[
+  {"endpoint": "GET /v1/meta", "url": "/v1/meta", "expect": 200},
+  {"endpoint": "GET /v1/meta", "url": "/v1/meta;x", "expect": 400},
+  {"endpoint": "POST /v1/sessions/anonymous", "url": "/v1/sessions/anonymous", "expect": 201},
+  {"endpoint": "GET /v1/media/search", "url": "/v1/media/search", "expect": 401},
+  {"endpoint": "GET /v1/media/search", "url": "/v1/media/search?q=scan&kind=BOOK", "session": true, "expect": 200},
+  {"endpoint": "PUT /v1/me/takes/{mediaId}", "url": "/v1/me/takes/00000000-0000-4000-8000-000000000001", "session": true, "headers": ["Idempotency-Key: scan"], "body": {"rating": 4.5, "text": "scan", "spoiler": false, "loggedOn": "2026-11-18"}, "expect": 200},
+  {"endpoint": "GET /v1/me/takes/{mediaId}", "url": "/v1/me/takes/00000000-0000-4000-8000-000000000001", "session": true, "expect": 200},
+  {"endpoint": "PUT /v1/me/takes/{mediaId}", "url": "/v1/me/takes/00000000-0000-4000-8000-000000000002", "session": true, "body": {"text": "scan"}, "expect": 200},
+  {"endpoint": "DELETE /v1/me/takes/{mediaId}", "url": "/v1/me/takes/00000000-0000-4000-8000-000000000002", "session": true, "expect": 204},
+  {"endpoint": "ANY /error", "url": "/error", "expect": 500}
+]

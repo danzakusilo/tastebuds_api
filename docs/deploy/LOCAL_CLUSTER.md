@@ -7,6 +7,7 @@ code, `bootTestRun` is enough.
 ```bash
 scripts/k8s/up.sh             # create everything, or resume and update it; safe to run again at any time
 scripts/k8s/smoke.sh          # check that it works
+scripts/security/scan.sh      # attack it with a security scanner; empties the catalog and the takes
 scripts/k8s/port-forward.sh   # open the API and Grafana on this machine
 scripts/k8s/cluster-down.sh   # delete it with all its data
 ```
@@ -72,6 +73,8 @@ choose Loki or Tempo, and search for the service `tastebuds-core`.
 
 It doesn't depend on the internet: its search is one that asks no outside source. It also doesn't cover the worker's
 clean-up job for takes, which first runs 5 minutes after the start.
+
+`scan.sh` is described in [SCAN.md](../security/SCAN.md). CI runs `up.sh`, `smoke.sh` and `scan.sh` in the workflow `scan`.
 
 The rate limits differ from production. Every request comes from the same address here, so the limit per address is high
 (600 a minute) and the limit per session low (20 a minute). With the usual values you couldn't tell which of the two
