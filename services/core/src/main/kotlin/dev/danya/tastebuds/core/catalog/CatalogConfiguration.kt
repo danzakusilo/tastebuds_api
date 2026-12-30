@@ -20,6 +20,9 @@ internal class CatalogConfiguration {
     fun sourceClient(properties: CatalogProperties) = SourceClient(properties.userAgent)
 
     @Bean
+    fun starterCatalog() = StarterCatalog()
+
+    @Bean
     fun mediaStore(database: DSLContext) = MediaStore(database)
 
     @Bean
@@ -38,8 +41,15 @@ internal class CatalogConfiguration {
                 OpenLibrary(client, addresses.openLibrary),
                 MusicBrainz(client, addresses.musicBrainz),
             )
-        val perDay = properties.newSearchesPerAddressAndDay
-        return MediaSources(sources, store, RedisRequestBudget(redis), perDay, properties.sourcesTimeout, observations)
+        return MediaSources(
+            sources,
+            store,
+            RedisRequestBudget(redis),
+            RedisSearchesUnderWay(redis),
+            properties.newSearchesPerAddressAndDay,
+            properties.sourcesTimeout,
+            observations,
+        )
     }
 
     @Bean

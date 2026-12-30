@@ -33,7 +33,8 @@ curl localhost:8080/v1/meta
 token=$(curl -s -X POST localhost:8080/v1/sessions/anonymous | jq -r .token)
 curl -H "Authorization: Bearer $token" 'localhost:8080/v1/media/search?q=dune'
 ```
-The search asks Wikidata, Open Library, MusicBrainz and AniList. Wikimedia allows only 10 requests a minute (about three
+The database starts with a few thousand well-known works ([starter catalogue](services/core/src/main/resources/catalog/starter/README.md)).
+For more, the search asks Wikidata, Open Library, MusicBrainz and AniList. Wikimedia allows only 10 requests a minute (about three
 new searches) until the name we send has contact details. Then set both
 `TASTEBUDS_CATALOG_USERAGENT="media-catalog/1.0 (you@example.org)"` and `TASTEBUDS_CATALOG_WIKIDATAREQUESTSPERMINUTE=200`.
 
@@ -57,8 +58,10 @@ scripts/k8s/cluster-down.sh    # delete everything
 | `libs/observability` | Wide events, error fingerprints, OTLP log bridge |
 | `build-logic` | Gradle convention plugins and quality gates |
 | `deploy` | Helm chart (`deploy/helm`), local k3d cluster (`deploy/k3d`, `deploy/k8s/local`), compose for local observability |
+| `scripts/catalog` | Makes the starter catalogue from Wikidata |
 | `docs` | [Plan](docs/PLAN.md), [tasks](docs/tasks), [backlog](docs/backlog), [wide event schema](docs/observability/WIDE_EVENT_SCHEMA.md), [database roles](docs/deploy/DATABASE.md) |
 | `.claude` | Agent roles, the `/task` workflow, scope-guard hook ([how agents work here](docs/agentic/WORKFLOW.md)) |
 
 ## License
-Apache License 2.0, see [LICENSE](LICENSE).
+Apache License 2.0, see [LICENSE](LICENSE). The data of the starter catalogue comes from Wikidata and is
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/).

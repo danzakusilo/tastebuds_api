@@ -33,7 +33,7 @@ class MigrationCommandIntegrationTest {
         JdbcClient.create(DriverManagerDataSource(container.jdbcUrl, container.username, container.password))
 
     @Test
-    fun `migrate applies every migration as the schema owner and a second run applies nothing`() {
+    fun `migrate applies every migration and loads the starter works as the schema owner, and a second run does nothing`() {
         PostgreSQLContainer(TestcontainersConfiguration.POSTGRES_IMAGE)
             .withInitScript("testcontainers/postgres-init.sql")
             .use { container ->
@@ -81,12 +81,19 @@ class MigrationCommandIntegrationTest {
                 assertCommon(events[0], "success")
                 assertEquals(applied.toInt(), events[0]["flyway.migrations_executed"])
                 assertEquals(highest, events[0]["flyway.schema_version"])
+                val works =
+                    db
+                        .sql("select count(*) from core.media_entry")
+                        .query(Long::class.javaObjectType)
+                        .single()
+                assertEquals(works.toInt(), events[0]["catalog.starter.works"])
 
                 assertEquals(0, MigrationCommand.run(args, sink))
 
                 assertEquals(2, events.size)
                 assertCommon(events[1], "success")
                 assertEquals(0, events[1]["flyway.migrations_executed"])
+                assertEquals(0, events[1]["catalog.starter.works"])
                 assertEquals(highest, events[1]["flyway.schema_version"])
             }
     }

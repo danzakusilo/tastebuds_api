@@ -162,7 +162,7 @@ internal class Wikidata(
                 title = title,
                 year = year(),
                 creators = creators.mapNotNull(names::get),
-                popularity = popularity(links, FAMOUS),
+                popularity = popularityOf(links),
                 otherIds = idsOfOtherSources().toSet(),
                 otherTitles =
                     entity.values(TITLE) + entity.path("labels").mapNotNull { it.text("value") } +
@@ -190,7 +190,7 @@ internal class Wikidata(
 
         private fun earliest(property: String): Int? =
             entity
-                .values(property)
+                .allValues(property)
                 .mapNotNull {
                     YEAR
                         .find(it)
@@ -222,6 +222,10 @@ internal class Wikidata(
 
     companion object {
         const val REQUESTS_PER_SEARCH = 3
+
+        /** [links] is the number of Wikipedia languages and sister projects that cover a work. */
+        fun popularityOf(links: Int) = popularity(links, FAMOUS)
+
         private val JSON = arrayOf("format" to "json", "formatversion" to "2")
 
         /** The details of a famous work are 10 to 30 KB, and Wikidata sends them slowly at times. */
@@ -298,9 +302,15 @@ private fun JsonNode.label(): String? {
     return labels.path("en").text("value") ?: labels.path("mul").text("value") ?: labels.firstNotNullOfOrNull { it.text("value") }
 }
 
-/** The values of a property as text: the id of another entity, a date, a title or an id. */
-private fun JsonNode.values(property: String): List<String> =
-    path("claims").path(property).filter { it.text("rank") != "deprecated" }.mapNotNull { claim ->
+/** The values of a property as text (the id of another entity, a title or an id): the preferred ones if there are any, or all. */
+private fun JsonNode.values(property: String): List<String> = allValues(property) { it == "preferred" }.ifEmpty { allValues(property) }
+
+/** Also those that are not preferred, but not the wrong ones that Wikidata keeps as "deprecated". */
+private fun JsonNode.allValues(
+    property: String,
+    hasRank: (String?) -> Boolean = { it != "deprecated" },
+): List<String> =
+    path("claims").path(property).filter { hasRank(it.text("rank")) }.mapNotNull { claim ->
         val value = claim.path("mainsnak").path("datavalue").path("value")
         value.stringValue(null) ?: value.text("id") ?: value.text("time") ?: value.text("text")
     }

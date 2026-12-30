@@ -1,5 +1,6 @@
 package dev.danya.tastebuds.core
 
+import dev.danya.tastebuds.core.catalog.StarterCatalog
 import dev.danya.tastebuds.observability.Outcome
 import dev.danya.tastebuds.observability.Slf4jWideEventSink
 import dev.danya.tastebuds.observability.WideEvent
@@ -17,10 +18,10 @@ import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 
 /**
- * `migrate`: applies the Flyway migrations as the schema owner, emits one wide event and returns the exit code
- * (docs/deploy/DATABASE.md). The Helm chart runs it as a pre-install/pre-upgrade Job from the same image; api and
- * worker pods never migrate (SPRING_FLYWAY_ENABLED=false). The context holds only a DataSource and Flyway: no web
- * server, no security, no Redis, no application modules.
+ * `migrate`: applies the Flyway migrations as the schema owner, loads the starter catalogue, emits one wide event and
+ * returns the exit code (docs/deploy/DATABASE.md). The Helm chart runs it as a pre-install/pre-upgrade Job from the same
+ * image; api and worker pods never migrate (SPRING_FLYWAY_ENABLED=false). The context holds only a DataSource, Flyway and
+ * the starter catalogue: no web server, no security, no Redis, no application modules.
  */
 internal object MigrationCommand {
     const val NAME = "migrate"
@@ -42,7 +43,8 @@ internal object MigrationCommand {
         try {
             context = start(args)
             val flyway = context.getBean(Flyway::class.java)
-            val result = flyway.migrate()
+            // The starter catalogue is loaded after the migrations and adds its own field.
+            val result = WideEvent.within(event) { flyway.migrate() }
             event.put("flyway.migrations_executed", result.migrationsExecuted)
             flyway
                 .info()
@@ -81,4 +83,8 @@ internal class MigrationContext {
     /** Boot must not migrate during startup: [MigrationCommand] calls `migrate()` itself to report the result. */
     @Bean
     fun migrateExplicitly(): FlywayMigrationStrategy = FlywayMigrationStrategy { _ -> }
+
+    /** Flyway calls it after the migrations. */
+    @Bean
+    fun starterCatalog() = StarterCatalog()
 }

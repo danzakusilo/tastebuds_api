@@ -1,6 +1,6 @@
 # 020: Well-known works are there before anyone searches
 
-- **Status:** BUILDING
+- **Status:** HANDOFF
 - **Serves:** Phase 2 exit, "an anonymous user searches across kinds", and Phase 3: matching needs media that it can suggest.
 
 ## Why
@@ -21,9 +21,21 @@ client without contact details only about three new searches a minute. Matching 
   only from addresses that the app accepts (books: Open Library; albums: Cover Art Archive; anime: AniList; else a poster on Wikimedia).
 - **Loaded by the `migrate` command after the migrations**, and in local runs at start. Loading twice changes nothing, and
   a newer file adds and updates works but never removes one, because takes may point to it.
-- **Search waits for the sources only when it has to:** when our own results contain no well-known work whose title fits
-  the search. Otherwise it answers from the database, and the sources' answers are stored for next time, with the same
-  limits as today. The pages of one search stay consistent: later pages never ask the sources.
+- **The starter file decides about its works.** A newer file replaces everything it says about a work, also with nothing, and
+  the database remembers only the version it loaded last, so an earlier one can come back. A live answer adds what the file
+  leaves out, except from Wikidata, where the file comes from. A work that only searches have found is corrected by the
+  source that described it.
+- **Search waits for the sources only when it has to:** when we know no well-known work with exactly this title, in any of its
+  languages, compared as search compares. "Well-known" means 14 Wikipedia languages, and 8 for podcasts. Otherwise it answers
+  from the database, and the sources' answers are stored for next time, with the same limits as today. The pages of one search
+  stay consistent: later pages never ask the sources.
+- **The first page says when more is coming:** `moreExpected` is true while a source is still being asked, so that the app looks
+  again. The same search joins the one that is under way, in all pods, asks nobody again for 10 seconds after it, and doesn't
+  count as a new one. When nothing at all is there yet, the answer stays a 503.
+- **Sources can correct the kind** of a work that they described. This reverses 017.
+- **The share of one address is counted in whole searches:** half of what a source allows, rounded up.
+- **The 503 says:** "We found nothing, but not all media sources answered, so something may be missing. Try again in a moment."
+- **A series with the title, author and year of its first novel is left out of the file.** Otherwise both would become one work.
 
 ## Not in this change
 TMDB and IGDB (018), vibes of the works (021).

@@ -96,6 +96,29 @@ class MediaSourcesTest {
     }
 
     @Test
+    fun `Wikidata's preferred statements count alone, but the first year is among all that are not wrong`() {
+        fun statement(
+            value: String,
+            rank: String,
+        ) = """{"rank": "$rank", "mainsnak": {"datavalue": {"value": $value}}}"""
+        val claims =
+            """
+            "P31": [${statement("""{"id": "Q8261"}""", "normal")}, ${statement("""{"id": "Q7366"}""", "preferred")}],
+            "P577": [${statement(""""+1953-01-01"""", "deprecated")}, ${statement(""""+1954-01-01"""", "normal")},
+                     ${statement(""""+1956-01-01"""", "preferred")}]
+            """
+        fake.answer("wikidata") { request ->
+            val isSearch = "action=query" in request
+            val entity = """"id": "Q1", "labels": {"en": {"value": "Fly Me to the Moon"}}, "claims": {$claims}"""
+            Answer(if (isSearch) """{"query": {"pages": [{"title": "Q1"}]}}""" else """{"entities": {"Q1": {$entity}}}""")
+        }
+
+        val song = wikidata.search(dune, everyKind).media.single()
+
+        assertEquals(MediaKind.MUSIC_TRACK to 1954, song.kind to song.year)
+    }
+
+    @Test
     fun `an anime film does not take the MusicBrainz id of its music`() {
         fake.answer("wikidata", ::recordedWikidata)
 

@@ -17,6 +17,8 @@ import kotlin.concurrent.withLock
 internal class FoundRow(
     val media: MediaSummary,
     val position: SearchPosition,
+    /** One of its titles is exactly the text, and it is well known. So it is probably what the search is about. */
+    val isWellKnownTitle: Boolean,
 )
 
 /** Our own media in Postgres: what the sources found, one row per work, and which searches they have answered. */
@@ -58,10 +60,19 @@ internal class MediaStore(
                 .limit(MAX_CANDIDATES)
         val candidates = best.union(withThisTitle).asTable(candidate)
         val score = score(candidate, text.normalized)
+        val isWellKnownTitle = DSL.field(hasTitle(candidate, text.normalized).and(isWellKnown(candidate)))
         val matching =
             database
-                .select(candidate.ID, candidate.KIND, candidate.TITLE, candidate.YEAR, candidate.CREATORS, candidate.COVER_URL, score)
-                .from(candidates)
+                .select(
+                    candidate.ID,
+                    candidate.KIND,
+                    candidate.TITLE,
+                    candidate.YEAR,
+                    candidate.CREATORS,
+                    candidate.COVER_URL,
+                    score,
+                    isWellKnownTitle,
+                ).from(candidates)
                 .orderBy(score.desc(), candidate.ID)
         val page = if (after == null) matching.limit(size) else matching.seek(after.score, after.id).limit(size)
         return page.fetch { row ->
@@ -75,6 +86,7 @@ internal class MediaStore(
                     coverUrl = row[candidate.COVER_URL],
                 ),
                 SearchPosition(row[score], row[candidate.ID]),
+                row[isWellKnownTitle],
             )
         }
     }
@@ -83,6 +95,14 @@ internal class MediaStore(
         val start = if (isWrittenWithoutSpaces(word)) "%" else "% "
         return MEDIA.SEARCH_TEXT.like(start + escape(word, ESCAPE) + "%", ESCAPE)
     }
+
+    private fun hasTitle(
+        media: Media,
+        text: String,
+    ): Condition = media.SEARCH_TITLES.like("%| ${escape(text, ESCAPE)} |%", ESCAPE)
+
+    private fun isWellKnown(media: Media): Condition =
+        media.POPULARITY.ge(WELL_KNOWN).or(media.KIND.eq(MediaKind.PODCAST.name).and(media.POPULARITY.ge(WELL_KNOWN_PODCAST)))
 
     /**
      * How well a title fits, plus how well known the work is (0 to 100). So a well-known work with exactly this title
@@ -97,7 +117,7 @@ internal class MediaStore(
         val fit =
             DSL
                 .`when`(media.SEARCH_TITLE.eq(text), SHOWN_TITLE)
-                .`when`(titles.like("%| $title |%", ESCAPE), OTHER_TITLE)
+                .`when`(hasTitle(media, text), OTHER_TITLE)
                 .`when`(titles.like("%| $title %", ESCAPE), START_OF_TITLE)
                 .`when`(titles.like("% $title %", ESCAPE), INSIDE_TITLE)
                 .otherwise(0)
@@ -164,6 +184,12 @@ internal class MediaStore(
         private const val MAX_CANDIDATES = 1_000
         private const val ESCAPE = '!'
         const val WRITER_LOCK = 0x6d65646961L // "media"
+
+        /** Works that 14 or more Wikipedia languages cover, or about as many people know. */
+        private const val WELL_KNOWN = 50
+
+        /** 8 languages. Even "Serial" has no more, because Wikipedia writes little about podcasts. */
+        private const val WELL_KNOWN_PODCAST = 40
         private const val SHOWN_TITLE = 100
         private const val OTHER_TITLE = 80
         private const val START_OF_TITLE = 50

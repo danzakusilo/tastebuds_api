@@ -21,6 +21,8 @@ import kotlin.uuid.toJavaUuid
  */
 internal class MediaWriter(
     private val database: DSLContext,
+    /** True for the works of the starter catalogue, and false for what a source answered to a search. */
+    private val writesStarterCatalog: Boolean = false,
 ) {
     private class Work(
         val row: MediaRecord,
@@ -64,7 +66,7 @@ internal class MediaWriter(
             val entry = work.entries.getOrPut(media.id) { newEntry(work, media.id) }
             entry.titles = titlesOf(media)
             entry.popularity = media.popularity
-            if (entry.describes) work.row.correctWith(media) else work.row.fillWith(media)
+            describe(work, entry, media)
             work.row.popularity = work.entries.values.maxOf { it.popularity }
             work.row.updateSearch(work.titles())
             media.otherIds.filter(work.mentionedIds::add).mapTo(mentions) { MediaMentionRecord(it.type.name, it.value, work.row.id) }
@@ -77,6 +79,28 @@ internal class MediaWriter(
         database.batchInsert(newEntries).execute()
         database.batchUpdate(oldEntries.filter { it.modified() }).execute()
         database.batchInsert(mentions).execute()
+    }
+
+    /**
+     * The starter catalogue was chosen and checked, so it decides about its works alone: a newer file replaces everything,
+     * also with nothing. Its data comes from Wikidata too, so what it leaves out isn't taken from there again. Another
+     * source can fill it in.
+     */
+    private fun describe(
+        work: Work,
+        entry: MediaEntryRecord,
+        media: FoundMedia,
+    ) {
+        val row = work.row
+        when {
+            writesStarterCatalog && !row.isFromStarterCatalog -> {
+                work.entries.values.forEach { it.describes = it === entry }
+                row.isFromStarterCatalog = true
+                row.replaceWith(media)
+            }
+            !entry.describes -> row.fillWith(media)
+            !row.isFromStarterCatalog -> row.correctWith(media)
+        }
     }
 
     /**
@@ -130,6 +154,7 @@ internal class MediaWriter(
         row.id = Uuid.generateV7().toJavaUuid()
         row.creators = emptyArray()
         row.tags = emptyArray()
+        row.isFromStarterCatalog = false
         return Work(row, isNew = true)
     }
 
@@ -145,6 +170,15 @@ internal class MediaWriter(
         entry.describes = work.entries.isEmpty()
         return entry
     }
+}
+
+private fun MediaRecord.replaceWith(media: FoundMedia) {
+    year = null
+    description = null
+    coverUrl = null
+    creators = emptyArray()
+    tags = emptyArray()
+    correctWith(media)
 }
 
 /** Takes over what the entry says that describes this work. What it leaves out stays. */

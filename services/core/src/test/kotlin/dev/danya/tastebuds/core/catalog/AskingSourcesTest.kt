@@ -1,6 +1,7 @@
 package dev.danya.tastebuds.core.catalog
 
 import dev.danya.tastebuds.core.TestcontainersConfiguration
+import dev.danya.tastebuds.core.catalog.MediaKind.PODCAST
 import dev.danya.tastebuds.core.catalog.sources.ExternalId
 import dev.danya.tastebuds.core.catalog.sources.ExternalIdType
 import dev.danya.tastebuds.core.catalog.sources.Found
@@ -18,8 +19,13 @@ import org.springframework.test.context.ActiveProfiles
 import java.net.URI
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -46,6 +52,23 @@ internal class AskingSourcesTest(
         ) = Found(find(), isCutOff = false)
     }
 
+    private val underWay =
+        object : SearchesUnderWay {
+            private val isRunning = ConcurrentHashMap<UUID, Boolean>()
+
+            override fun begin(search: UUID) = isRunning.putIfAbsent(search, true) == null
+
+            override fun isRunning(search: UUID) = isRunning[search] == true
+
+            override fun end(search: UUID) {
+                isRunning[search] = false
+            }
+
+            override fun forget(search: UUID) {
+                isRunning -= search
+            }
+        }
+
     private val nothing = Source("empty") { emptyList() }
     private val broken = Source("broken") { throw StackOverflowError() }
 
@@ -53,8 +76,10 @@ internal class AskingSourcesTest(
         text: String,
         vararg sources: MediaSource,
         budget: RequestBudget = RequestBudget { _, _ -> BudgetAnswer.Granted },
-    ) = MediaSources(sources.toList(), store, budget, PER_DAY, Duration.ofSeconds(5), ObservationRegistry.NOOP).use {
-        MediaSearch(it, store).search(SearchText(text), setOf(MediaKind.ANIME), null, SearchCaller(UUID.randomUUID(), addresses))
+        afterwards: () -> Unit = {},
+    ) = MediaSources(sources.toList(), store, budget, underWay, PER_DAY, Duration.ofSeconds(5), ObservationRegistry.NOOP).use {
+        val caller = SearchCaller(UUID.randomUUID(), addresses)
+        MediaSearch(it, store).search(SearchText(text), setOf(MediaKind.ANIME, PODCAST), null, caller).also { afterwards() }
     }
 
     @Test
@@ -65,6 +90,52 @@ internal class AskingSourcesTest(
         val page = search("unharmed", broken, fine, Source("odd") { error("unexpected") })
 
         assertEquals(listOf("Unharmed"), page.items.map { it.title })
+        assertFalse(page.moreExpected, "asking again wouldn't help")
+    }
+
+    private fun found(
+        title: String,
+        popularity: Int,
+        kind: MediaKind = MediaKind.ANIME,
+        otherTitle: String = title,
+    ) = FoundMedia(ExternalId(ExternalIdType.ANILIST, title), kind, title, null, emptyList(), popularity, otherTitles = listOf(otherTitle))
+
+    @Test
+    fun `nobody waits for the sources when a well-known work has this title, but their answers are stored`() {
+        search("clockwork", Source("first") { listOf(found("Clockwork Lighthouse", 50, otherTitle = "Phare mécanique")) })
+        val asked = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        val slow =
+            Source("slow") {
+                asked.countDown()
+                assertTrue(answer.await(4, TimeUnit.SECONDS), "the search waited for this answer")
+                listOf(found("Clockwork Lightship", 10))
+            }
+
+        // The threads of the sources are awaited when the search is over, so the latch has to open before that.
+        val page =
+            search("phare MECANIQUE", slow, broken) {
+                asked.await(4, TimeUnit.SECONDS)
+                answer.countDown()
+            }
+
+        assertEquals(listOf("Clockwork Lighthouse"), page.items.map { it.title })
+        assertTrue(page.moreExpected)
+        assertEquals(listOf("Clockwork Lightship"), search("clockwork lightship").items.map { it.title })
+    }
+
+    @Test
+    fun `a search waits when the title only starts like the text, or few people know the work`() {
+        search(
+            "patient",
+            Source("first") { listOf(found("Patient Bear and the Bow", 90), found("Patient Fox", 49), found("Patient Owl", 40, PODCAST)) },
+        )
+
+        fun titlesFor(text: String) = search(text, Source("second") { listOf(found("$text Two", 10)) }).items.map { it.title }
+
+        assertEquals(listOf("Patient Bear and the Bow", "patient bear Two"), titlesFor("patient bear"))
+        assertEquals(listOf("Patient Fox", "patient fox Two"), titlesFor("patient fox"))
+        assertEquals(listOf("Patient Owl"), titlesFor("patient owl"), "podcasts are well known with less")
     }
 
     @Test
