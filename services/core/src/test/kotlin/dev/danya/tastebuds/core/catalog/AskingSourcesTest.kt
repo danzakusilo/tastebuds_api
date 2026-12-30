@@ -15,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpHeaders
 import org.springframework.test.context.ActiveProfiles
+import java.net.URI
 import java.time.Duration
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -95,9 +96,12 @@ internal class AskingSourcesTest(
 
     @Test
     fun `an address has a limit for the day, and the network around it four times every limit of an address`() {
-        listOf("day:ip", "day:network", "address:network", "address:network:empty").forEach { name ->
-            assertFailsWith<TooManySearches>(name) { search("refused by $name", nothing, budget = RefusingBudget(name)) }
-        }
+        val typeOfTheDay = URI("urn:tastebuds:daily-search-limit")
+        mapOf("day:ip" to typeOfTheDay, "day:network" to typeOfTheDay, "address:network" to null, "address:network:empty" to null)
+            .forEach { (name, type) ->
+                val refusal = assertFailsWith<TooManySearches>(name) { search("refused by $name", nothing, budget = RefusingBudget(name)) }
+                assertEquals(type, refusal.body.type.takeIf { it != URI("about:blank") }, name)
+            }
         val budget = RefusingBudget(null)
         search("allowed", nothing, budget = budget)
 

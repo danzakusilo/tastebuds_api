@@ -14,7 +14,7 @@ Everything can be used without an account. A session is free, so assume that an 
 |---|---|
 | save 2,000 takes a day from one address, 8,000 from one IPv6 network of the size /48, and more from more networks | read, change or delete the take of another session, or find out that it exists |
 | use up what we may ask the media sources, so that others find only what is stored already. Two or three addresses are enough | make the service call an address of their choice, or put a work of their own into the catalog through our API |
-| use up the daily limit of the people who share their address | act as another session without its token |
+| use up the daily limits of the people who share their address: nobody there can save a take or find anything new until the next day | act as another session without its token |
 | see from the id of a work when it was first found here, and test whether somebody searched for an exact text in the last day | see who searched for it, who has a take on it, or how many have |
 
 ## What is worth attacking
@@ -100,6 +100,10 @@ sources end it at about 13 million a day.
 
 **Open:** two addresses are still enough to use up what we may ask the sources, because each gets half. A /48 network
 gets four times the share of an address there too, which is more than there is, so it stops nobody at the sources.
+
+**Open:** one person can stop new searches for everybody at their address for a day. Two sessions with 20 searches a minute each
+use up the 1,000 in 25 minutes, with random words. With four /64 networks, the 4,000 of a whole /48 are gone in the same time,
+which can be many homes or phones. The others still find what is stored already, and get an answer that says why.
 
 What remains besides is vandalism in the source itself: a wrong title in Wikidata shows up here too, until it is corrected there.
 
@@ -199,7 +203,7 @@ The worst first. "Backlog" links to the item with the details.
 | Nothing says how long events and traces are kept | More to read for whoever gets at them | With the production cluster, Phase 6 |
 | The build doesn't compare what it downloads with known checksums, and images aren't signed | A replaced library or image would go unnoticed | [Backlog](../backlog/2026-12-30-build-downloads-not-verified.md); signing in Phase 6 |
 | A made-up address header can cause DNS lookups, if a request gets past a proxy that doesn't add the real address | Slowing us down | [Backlog](../backlog/2026-11-21-remoteip-valve-dns-lookups.md) |
-| One person can use up the daily limit of a shared address | Others there can't save takes for a day | Limits for accounts, Phase 4 |
+| One person can use up the daily limits of a shared address, or of a /48 with four /64 networks | Others there can't save takes or find anything new for a day | Limits for accounts, Phase 4 |
 | The id of a work tells when it was first found | A hint about a person with rare taste | [Backlog](../backlog/2026-12-30-media-id-tells-first-search.md) |
 | The answer to a search tells whether somebody has searched for the same text in the last day | A guess about a person can be confirmed, if one knows the exact text | [Backlog](../backlog/2026-12-30-search-tells-what-was-searched.md) |
 | Nobody has scanned the running service from outside | We don't know what we overlooked | ZAP in CI, Phase 1 |

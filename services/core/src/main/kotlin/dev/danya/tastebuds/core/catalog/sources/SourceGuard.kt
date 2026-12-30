@@ -25,6 +25,9 @@ internal enum class SourceOutcome {
     /** Whoever searches has sent too many searches on to the sources, so it wasn't asked. */
     OVER_LIMIT,
 
+    /** Like [OVER_LIMIT], but as many as are allowed in a day. */
+    OVER_DAILY_LIMIT,
+
     /** The search went on without it. What it says later is stored for the next one. */
     TOO_LATE,
 }
@@ -34,7 +37,7 @@ internal data class SourceAnswer(
     val found: Found? = null,
     /** Why the source failed, without anything that was searched for. */
     val failure: String? = null,
-    /** With [SourceOutcome.OVER_LIMIT]: when whoever searches may try again. */
+    /** With [SourceOutcome.OVER_LIMIT] and [SourceOutcome.OVER_DAILY_LIMIT]: when whoever searches may try again. */
     val retryAfter: Duration? = null,
 ) {
     /** False means that the source could still have something that we don't know. */

@@ -60,7 +60,7 @@ Never the token, the session id or a key id.
 | `rate_limit.remaining` | long | Tokens left after this request in the bucket that decided: the smallest of its buckets when allowed, the rejecting bucket when rejected; absent when `unavailable` or when `reject_reason` is `contention` |
 | `rate_limit.rule` | string | Matching rule (`GET /v1/meta`, `* /v1/...`) or `default`. Needed because `http.route` is `UNMATCHED` on a 429 |
 | `rate_limit.key_type` | string | `ip4`, `ip6` (counted by the /64 and by the /48 around it) or `invalid` (unparsable address, one shared bucket) |
-| `rate_limit.limited_by` | string | Only when `rejected`: `session` (the anonymous session's bucket), `ip` (the client address bucket) `ip_network` (all addresses of the same IPv6 /48 together), `ip_day` (the client address has sent as many requests of this rule as it may in a day) or `ip_network_day` (the same for the /48) |
+| `rate_limit.limited_by` | string | Only when `rejected`: `session` (the anonymous session's bucket), `ip` (the client address bucket), `ip_network` (all addresses of the same IPv6 /48 together), `ip_day` (the client address has sent as many requests of this rule as it may in a day) or `ip_network_day` (the same for the /48) |
 | `rate_limit.reject_reason` | string | Only when `rejected`: `tokens` (the bucket had fewer tokens than the cost) or `contention` (too many parallel requests on one bucket: 16 already in flight on this pod, or 32 lost compare-and-swap attempts; `Retry-After: 1`, the contended bucket was not charged) |
 
 Never the client address, the session id or the bucket key (personal data).
@@ -69,7 +69,7 @@ Never the client address, the session id or the bucket key (personal data).
 | Field | Type | Description |
 |---|---|---|
 | `catalog.results` | int | Items in the page. Absent when the search was refused, or when we have nothing and a source is missing (429 or 503) |
-| `catalog.source.<name>` | string | What became of asking `wikidata`, `anilist`, `open_library` or `musicbrainz`: `answered`; `remembered` (it answered the same search within a day, so it wasn't asked); `busy` (our own limit for it is used up; it is asked again for a few seconds after the search); `over_limit` (this session, address or IPv6 /48 has sent as many searches on to the sources as it may, in this minute or today); `paused` (it refused or failed a moment ago); `refused` (429 or 503); `failed`; `too_late` (it needed longer than `tastebuds.catalog.sources-timeout`; its answer is stored for the next search). For MusicBrainz it says what became of the first of its two requests. Absent for a source that doesn't have the kind or can't search for this text, and on every page after the first |
+| `catalog.source.<name>` | string | What became of asking `wikidata`, `anilist`, `open_library` or `musicbrainz`: `answered`; `remembered` (it answered the same search within a day, so it wasn't asked); `busy` (our own limit for it is used up; it is asked again for a few seconds after the search); `over_limit` (this session, address or IPv6 /48 has sent as many searches on to the sources as it may in a minute); `over_daily_limit` (the same for the address or the /48 and 24 hours); `paused` (it refused or failed a moment ago); `refused` (429 or 503); `failed`; `too_late` (it needed longer than `tastebuds.catalog.sources-timeout`; its answer is stored for the next search). For MusicBrainz it says what became of the first of its two requests. Absent for a source that doesn't have the kind or can't search for this text, and on every page after the first |
 | `catalog.failure.<name>` | string | With `refused` and `failed`: why, as one of our own short texts (`answered with status 500`, `reported cirrussearch-too-busy-error`) or the type of the exception |
 
 Never the text of the search. Each request to a source is also a span `catalog.source` with the attributes `catalog.source`
@@ -77,8 +77,9 @@ and `catalog.outcome` (and a timer of the same name). It has no address, because
 
 ### Spans of HTTP requests
 A span has the route in `uri` (`/v1/me/takes/{mediaId}`), never the path or the query: they hold ids and search words, which
-tell what somebody likes. `ObservabilityAutoConfiguration` removes `http.url` from the spans of all requests, those that
-we get and those that Spring's HTTP clients send.
+tell what somebody likes. `ObservabilityAutoConfiguration` removes `http.url` for that. This holds for the requests that we
+receive. The media sources are asked without Spring's HTTP clients, so these requests have no such span. Whoever uses one
+of those clients has to check its spans first: when a call fails, the message of the error quotes its address.
 
 ### Jobs (`work.kind = job`)
 | Field | Type | Description |
