@@ -35,68 +35,76 @@ public class LlmCallRecord extends UpdatableRecordImpl<LlmCallRecord> {
         return (LocalDate) get(1);
     }
 
-    public void setCalledAt(OffsetDateTime value) {
+    public void setDay(LocalDate value) {
         set(2, value);
     }
 
-    public OffsetDateTime getCalledAt() {
-        return (OffsetDateTime) get(2);
+    public LocalDate getDay() {
+        return (LocalDate) get(2);
     }
 
-    public void setModel(String value) {
+    public void setCalledAt(OffsetDateTime value) {
         set(3, value);
     }
 
-    public String getModel() {
-        return (String) get(3);
+    public OffsetDateTime getCalledAt() {
+        return (OffsetDateTime) get(3);
     }
 
-    public void setOutcome(String value) {
+    public void setModel(String value) {
         set(4, value);
     }
 
-    public String getOutcome() {
+    public String getModel() {
         return (String) get(4);
     }
 
-    public void setCost(Long value) {
+    public void setOutcome(String value) {
         set(5, value);
     }
 
-    public Long getCost() {
-        return (Long) get(5);
+    public String getOutcome() {
+        return (String) get(5);
     }
 
-    public void setTokensIn(Integer value) {
+    public void setCost(Long value) {
         set(6, value);
     }
 
-    public Integer getTokensIn() {
-        return (Integer) get(6);
+    public Long getCost() {
+        return (Long) get(6);
     }
 
-    public void setTokensCached(Integer value) {
+    public void setTokensIn(Integer value) {
         set(7, value);
     }
 
-    public Integer getTokensCached() {
+    public Integer getTokensIn() {
         return (Integer) get(7);
     }
 
-    public void setTokensOut(Integer value) {
+    public void setTokensCached(Integer value) {
         set(8, value);
     }
 
-    public Integer getTokensOut() {
+    public Integer getTokensCached() {
         return (Integer) get(8);
     }
 
-    public void setPausedUntil(OffsetDateTime value) {
+    public void setTokensOut(Integer value) {
         set(9, value);
     }
 
+    public Integer getTokensOut() {
+        return (Integer) get(9);
+    }
+
+    public void setPausedUntil(OffsetDateTime value) {
+        set(10, value);
+    }
+
     public OffsetDateTime getPausedUntil() {
-        return (OffsetDateTime) get(9);
+        return (OffsetDateTime) get(10);
     }
 
     // -------------------------------------------------------------------------
@@ -116,11 +124,12 @@ public class LlmCallRecord extends UpdatableRecordImpl<LlmCallRecord> {
         super(LlmCall.LLM_CALL);
     }
 
-    public LlmCallRecord(UUID id, LocalDate month, OffsetDateTime calledAt, String model, String outcome, Long cost, Integer tokensIn, Integer tokensCached, Integer tokensOut, OffsetDateTime pausedUntil) {
+    public LlmCallRecord(UUID id, LocalDate month, LocalDate day, OffsetDateTime calledAt, String model, String outcome, Long cost, Integer tokensIn, Integer tokensCached, Integer tokensOut, OffsetDateTime pausedUntil) {
         super(LlmCall.LLM_CALL);
 
         setId(id);
         setMonth(month);
+        setDay(day);
         setCalledAt(calledAt);
         setModel(model);
         setOutcome(outcome);

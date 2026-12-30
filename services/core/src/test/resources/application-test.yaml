@@ -15,11 +15,6 @@ management:
     port: 0
 spring:
   # Tests have no Kafka, except those that import KafkaTestcontainersConfiguration and turn this on.
-  kafka:
-    listener:
-      auto-startup: false
-    admin:
-      auto-create: false
   modulith:
     events:
       externalization:

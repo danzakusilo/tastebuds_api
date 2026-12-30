@@ -5,7 +5,6 @@ import dev.danya.tastebuds.core.vibes.NoteFeel
 import dev.danya.tastebuds.core.vibes.db.Tables.NOTE_READING
 import dev.danya.tastebuds.core.vibes.db.Tables.TAKE_READING
 import org.jooq.DSLContext
-import org.jooq.impl.DSL
 import org.jooq.impl.DSL.any
 import org.jooq.impl.DSL.currentOffsetDateTime
 import org.jooq.impl.DSL.excluded
@@ -37,21 +36,20 @@ internal class ReadingStore(
     private val database: DSLContext,
     private val tastes: Tastes,
 ) {
-    /** How many of [takes] have a finished reading from [rubric]. */
-    fun countRead(
+    /** Those of [takes] that have a finished reading from [rubric]. */
+    fun readOf(
         takes: Collection<UUID>,
         rubric: String,
-    ): Int =
-        database.fetchCount(
-            DSL
-                .selectDistinct(TAKE_READING.TAKE_ID)
-                .from(TAKE_READING)
-                .join(NOTE_READING)
-                .on(NOTE_READING.NOTE_HASH.eq(TAKE_READING.NOTE_HASH))
-                .where(TAKE_READING.TAKE_ID.eq(any(*takes.toTypedArray())))
-                .and(NOTE_READING.RUBRIC.eq(rubric))
-                .and(NOTE_READING.IS_DONE),
-        )
+    ): Set<UUID> =
+        database
+            .select(TAKE_READING.TAKE_ID)
+            .from(TAKE_READING)
+            .join(NOTE_READING)
+            .on(NOTE_READING.NOTE_HASH.eq(TAKE_READING.NOTE_HASH))
+            .where(TAKE_READING.TAKE_ID.eq(any(*takes.toTypedArray())))
+            .and(NOTE_READING.RUBRIC.eq(rubric))
+            .and(NOTE_READING.IS_DONE)
+            .fetchSet(TAKE_READING.TAKE_ID)
 
     /**
      * Decides who reads [text], whose [hash] this is, and remembers that [take] has it. Whoever deletes or replaces the text at the
@@ -126,9 +124,9 @@ internal class ReadingStore(
 
     private companion object {
         /**
-         * After this long the worker that wanted to read the text must be gone. Longer than any match waits, so that a message that is
-         * delivered again never makes a second call for the same match.
+         * After this long the worker that wanted to read the text must be gone. Longer than any call or match lasts, so
+         * that nobody makes a second call while the first one goes on.
          */
-        val ABANDONED: DayToSecond = DayToSecond.minute("1")
+        val ABANDONED: DayToSecond = DayToSecond.minute("2")
     }
 }

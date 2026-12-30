@@ -33,6 +33,22 @@ public class LlmMonthRecord extends UpdatableRecordImpl<LlmMonthRecord> {
         return (Long) get(1);
     }
 
+    public void setDay(LocalDate value) {
+        set(2, value);
+    }
+
+    public LocalDate getDay() {
+        return (LocalDate) get(2);
+    }
+
+    public void setCostOfDay(Long value) {
+        set(3, value);
+    }
+
+    public Long getCostOfDay() {
+        return (Long) get(3);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -50,11 +66,13 @@ public class LlmMonthRecord extends UpdatableRecordImpl<LlmMonthRecord> {
         super(LlmMonth.LLM_MONTH);
     }
 
-    public LlmMonthRecord(LocalDate month, Long cost) {
+    public LlmMonthRecord(LocalDate month, Long cost, LocalDate day, Long costOfDay) {
         super(LlmMonth.LLM_MONTH);
 
         setMonth(month);
         setCost(cost);
+        setDay(day);
+        setCostOfDay(costOfDay);
         resetTouchedOnNotNull();
     }
 }

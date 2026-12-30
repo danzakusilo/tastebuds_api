@@ -60,12 +60,13 @@ spring:
       properties:
         session.timeout.ms: 10000 # after a crash, another worker goes on this soon
     listener:
+      auto-startup: false # KafkaStart does it, and creates the topics
       ack-mode: record
       concurrency: 4 # as many as RefinementListener has partitions
       observation-enabled: true
       immediate-stop: true # finishes the message it is working on and leaves the others to the next worker
     admin:
-      # Without Kafka the worker starts anyway, because it has other work too.
+      auto-create: false
       operation-timeout: 10s
   modulith:
     events:
@@ -141,6 +142,7 @@ management:
 logging:
   level:
     org.apache.kafka: warn # hundreds of lines about its settings at every start
+    org.springframework.modulith.events.core: warn # three lines at every look for events that got stuck
     # These two quote the address of a malformed request at INFO, and the address of a search contains its text.
     org.apache.coyote.http11.Http11Processor: warn
     org.apache.tomcat.util.http.Parameters: warn
@@ -236,9 +238,10 @@ tastebuds:
     # true in an api pod whose worker has the key. Without a value, it is on where there is a key.
     enabled:
     dollars-per-month: 20 # for everything together (docs/PLAN.md §10). 0 stops reading
+    dollars-per-day: 2 # the same for a day (UTC), so that nobody can spend the whole month at once
     notes-per-session-and-day: 20
     notes-per-address-and-day: 60 # many people can share an address. An IPv6 /48 gets it clients-per-ipv6-network times
-    call-timeout: 8s
+    call-timeout: 60s # a match doesn't wait that long, but the call goes on for the next one
   observability:
     wide-events:
       exclude-paths:
