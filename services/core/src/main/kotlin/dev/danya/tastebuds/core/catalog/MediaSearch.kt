@@ -1,5 +1,6 @@
 package dev.danya.tastebuds.core.catalog
 
+import dev.danya.tastebuds.core.catalog.sources.SourceOutcome
 import dev.danya.tastebuds.observability.WideEvent
 
 /**
@@ -44,7 +45,8 @@ internal class MediaSearch(
         if (found.isNotEmpty()) return found
         val answers = asked.waitForAll()
         return look().ifEmpty {
-            answers.mapNotNull { it.retryAfter }.maxOrNull()?.let { throw TooManySearches(it) }
+            val isForTheDay = answers.any { it.outcome == SourceOutcome.OVER_DAILY_LIMIT }
+            answers.mapNotNull { it.retryAfter }.maxOrNull()?.let { throw TooManySearches(it, isForTheDay) }
             if (answers.any { !it.isAnswered }) throw SourcesUnavailable()
             emptyList()
         }

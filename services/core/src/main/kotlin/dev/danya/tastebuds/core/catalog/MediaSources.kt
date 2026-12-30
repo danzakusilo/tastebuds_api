@@ -84,12 +84,14 @@ internal class MediaSources(
     /** Not null when [caller] has sent as many searches on to the sources as one person may, in this minute or today. */
     private fun refusalOf(caller: SearchCaller): SourceAnswer? {
         val perDay = RequestLimit(perAddressAndDay, Duration.ofDays(1))
-        val limits =
+        val ofTheDay = caller.addresses.associate { "day:${it.key}" to perDay * it.clients }
+        val ofTheMinute =
             mapOf("session:${caller.session}" to PER_SESSION) +
-                caller.addresses.associate { "address:${it.key}" to PER_ADDRESS * it.clients } +
-                caller.addresses.associate { "day:${it.key}" to perDay * it.clients }
-        return when (val answer = budget.take(1, limits)) {
+                caller.addresses.associate { "address:${it.key}" to PER_ADDRESS * it.clients }
+        // The first one that has too few left gives the answer. When it is the one of the day, "in a moment" would be wrong.
+        return when (val answer = budget.take(1, ofTheDay + ofTheMinute)) {
             BudgetAnswer.Granted -> null
+            is BudgetAnswer.Refused if answer.name in ofTheDay -> SourceAnswer(SourceOutcome.OVER_DAILY_LIMIT, retryAfter = answer.wait)
             is BudgetAnswer.Refused -> SourceAnswer(SourceOutcome.OVER_LIMIT, retryAfter = answer.wait)
             BudgetAnswer.Unavailable -> SourceAnswer(SourceOutcome.BUSY)
         }

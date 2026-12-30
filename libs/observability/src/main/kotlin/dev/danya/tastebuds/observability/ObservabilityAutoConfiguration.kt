@@ -43,8 +43,9 @@ class ObservabilityAutoConfiguration {
     @ConditionalOnClass(ObservationFilter::class)
     class HttpSpans {
         /**
-         * Takes the address out of the spans of all HTTP requests, those that we get and those that Spring's clients send. It
-         * holds ids and search words, which tell what somebody likes. The attribute `uri` has the route.
+         * Takes the path out of the spans of the requests that we receive. It holds ids, which tell what somebody likes. The
+         * attribute `uri` has the route. Spring's HTTP clients use the same attribute, but nothing here checks what else
+         * their spans hold: when a call fails, the message of the error quotes its address.
          */
         @Bean
         fun addressRemover() = ObservationFilter { it.removeHighCardinalityKeyValue("http.url") }

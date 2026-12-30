@@ -28,7 +28,7 @@ internal sealed interface BudgetAnswer {
 
 /** Counts requests to the sources, together for all instances. */
 internal fun interface RequestBudget {
-    /** Takes [requests] from each of the budgets in [limits], or from none of them when one has too few left. */
+    /** Takes [requests] from each of the budgets in [limits], or from none of them. Then the first one with too few left refuses. */
     fun take(
         requests: Int,
         limits: Map<String, RequestLimit>,

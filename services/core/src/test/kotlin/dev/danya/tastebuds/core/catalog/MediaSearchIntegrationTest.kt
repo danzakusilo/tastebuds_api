@@ -341,21 +341,26 @@ class MediaSearchIntegrationTest(
     @Test
     fun `what the networks of one IPv6 customer have used up is refused to each of them, but not to others`() {
         fake.answer("anilist", aniListPage(anime(1, "Something else")))
+        val budget = RedisRequestBudget(redis)
         val network = "ip6:2001:db8:1::/48"
-        val limits =
-            listOf(
-                "address:$network" to RequestLimit(160, Duration.ofMinutes(1)),
-                "day:$network" to RequestLimit(4_000, Duration.ofDays(1)),
-            )
-        limits.forEach { (name, limit) ->
-            redis.delete(redis.keys("catalog:*"))
-            assertEquals(BudgetAnswer.Granted, RedisRequestBudget(redis).take(limit.requests, mapOf(name to limit)))
 
-            fun status(address: String) = search("q" to "$name $address", "kind" to "ANIME", address = address).status
-            assertEquals(429, status("2001:db8:1:ffff::1"), name)
-            assertEquals(200, status("2001:db8:2:ffff::1"), name)
-            assertEquals(200, status("10.0.0.1"), name)
-        }
+        fun search(
+            text: String,
+            address: String,
+        ) = search("q" to "$text $address", "kind" to "ANIME", address = address)
+
+        budget.take(160, mapOf("address:$network" to RequestLimit(160, Duration.ofMinutes(1))))
+        val inThisMinute = search("minute", "2001:db8:1:ffff::1")
+        budget.take(4_000, mapOf("day:$network" to RequestLimit(4_000, Duration.ofDays(1))))
+        // The limit of the minute is still used up too, but "in a moment" would be wrong now.
+        val today = search("day", "2001:db8:1:ffff::1")
+
+        assertEquals(listOf(429, 429), listOf(inThisMinute.status, today.status))
+        assertContains(inThisMinute.body.path("detail").asString(), "Try again in a moment.")
+        assertEquals("urn:tastebuds:daily-search-limit", today.body.path("type").asString())
+        assertContains(today.body.path("detail").asString(), "in the last 24 hours")
+        assertTrue(assertNotNull(today.retryAfter).toInt() in 86_000..86_400, "${today.retryAfter}")
+        listOf("2001:db8:2:ffff::1", "10.0.0.1").forEach { assertEquals(200, search("elsewhere", it).status, it) }
     }
 
     @Test
@@ -402,24 +407,26 @@ class MediaSearchIntegrationTest(
     }
 
     @Test
-    fun `the words of a search are in no log line, wide event, span or stored search`(output: CapturedOutput) {
+    fun `the words of a search and the address it came from are in no log line, wide event, span or stored search`(output: CapturedOutput) {
         val word = "xylophonecanary"
         fake.answer("anilist", aniListPage(anime(1, "Something else")))
         fake.answer("wikidata") { Answer("""{"error": "$word"}""") }
         fake.answer("openlibrary", """not json: $word""")
 
-        search("q" to word)
-        search("q" to word, "cursor" to "garbage")
-        search("q" to word, "kind" to "FILM")
-        search("q" to word.repeat(20))
+        search("q" to word, address = "198.51.100.77")
+        search("q" to word, "cursor" to "garbage", address = "198.51.100.77")
+        search("q" to word, "kind" to "FILM", address = "2001:db8:77::1")
+        search("q" to word.repeat(20), address = "2001:db8:77::1")
+        spans.waitUntilQuiet()
 
         assertTrue(fake.received.any { word in it.text }, "the sources need the words")
         assertTrue(wideEvents(output).count { it.at("/http/route").asString() == "/v1/media/search" } >= 4)
-        assertFalse(word in output.all)
+        val secrets = listOf(word, "198.51.100.77", "2001:db8:77")
+        secrets.forEach { assertFalse(it in output.all, it) }
         val searched = spans.ended.filter { it.name == "catalog.source" }
         assertTrue(searched.map { it.attributes.asMap().values }.any { "anilist" in it && "answered" in it }, "$searched")
         assertTrue(spans.ended.any { it.spanId == searched.first().parentSpanId }, "a source's span belongs to its request")
-        assertFalse(word in spans.toString())
+        secrets.forEach { assertFalse(it in spans.toString(), it) }
         assertEquals(0, jdbc.sql("select count(*) from answered_search a where a::text like '%$word%'").query(Int::class.java).single())
         assertTrue(countAnswered() > 0)
     }

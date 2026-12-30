@@ -22,7 +22,8 @@ gets every limit that often. A trace shows which works a person saves takes on. 
   make to media sources, where the search words are in the address. One place decides that, for all HTTP spans.
 - **New searches have a limit for the day too:** 1,000 for one address, as a setting, and 4 times that for a /48 network. A
   search stores what it finds, up to 295 works, so without it one address could store 6.6 million works a day. After the
-  limit a search answers from our database, as it does at the limit of the minute.
+  limit a search answers from our database, as it does at the limit of the minute. When that has nothing, the answer is a 429
+  with a problem type of its own, `urn:tastebuds:daily-search-limit`, because the wait can be up to a day.
 - **Requests outside `/v1` stay without a limit.** The review asked for one because each writes an event and a trace. But a request that
   a limit refuses writes both as well, so the limit wouldn't help. What would help is in the backlog.
 
