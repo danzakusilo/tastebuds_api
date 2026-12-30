@@ -49,7 +49,7 @@ scripts/agentic/scope.sh diff docs/tasks/NNN-x.md     # is the change inside the
   `docs/observability/WIDE_EVENT_SCHEMA.md`.
 - **Security:** deny by default; every new endpoint states its auth rule in `SecurityConfiguration` and who may use it in
   `EndpointAccessTest`, which then tries it without a session and with an expired and a forged one. It tries a stranger's
-  session only on what is `OwnerOnly`, and only an id in the path or a path under `/v1/me/` forces that: when an id comes in
+  session only on what is `OwnerOnly`, and only an id in the path or a path under `/v1/me` forces that: when an id comes in
   the body or the query, make it `OwnerOnly` yourself. Validate and bound all input (sizes, page limits). Keep `docs/security/THREAT_MODEL.md` true. No secrets in the repo: it is public.
 - **Tests:** JUnit 5 + kotlin.test; integration tests use Testcontainers via `TestcontainersConfiguration` and
   `@ActiveProfiles("test")`. Test names are sentences in backticks. Behaviour, not implementation.

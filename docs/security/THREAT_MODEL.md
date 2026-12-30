@@ -63,7 +63,7 @@ A session is a signed token that the server doesn't store ([how it works](ANON_S
 | find tokens in the logs | Tokens and session ids are never written there | `AnonSessionIntegrationTest` |
 | get the signing key | It comes from a Secret that only the api pods read, and startup fails without it. Keys can be replaced | `AnonSessionConfigurationTest`, `deployment-api.yaml` |
 
-Only an id in the path, or a path under `/v1/me/`, forces an endpoint to be tried with a stranger's session. One that takes
+Only an id in the path, or a path under `/v1/me`, forces an endpoint to be tried with a stranger's session. One that takes
 the id of somebody's thing from the body or the query is noticed only by whoever writes or reviews it.
 
 **Open:** a stolen token works until it expires, up to 30 days.
