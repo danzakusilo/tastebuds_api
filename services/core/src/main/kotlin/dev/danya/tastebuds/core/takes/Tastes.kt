@@ -51,6 +51,19 @@ class Tastes(
             .where(isOf(owner, mediaIds))
             .fetch { OwnTake(it.value1(), it.value2(), it.value3()) }
 
+    /** Whether [take] still has this [text]. If so, nobody can change or delete it until the transaction of the caller ends. */
+    fun holdText(
+        take: UUID,
+        text: String,
+    ): Boolean =
+        database
+            .selectOne()
+            .from(TAKE)
+            .where(TAKE.ID.eq(take))
+            .and(TAKE.TEXT.eq(text))
+            .forShare()
+            .fetchOne() != null
+
     /** Those of [mediaIds] that [owner] doesn't like. */
     fun dislikedBy(
         owner: AnonSessionPrincipal,

@@ -4,11 +4,23 @@
 package dev.danya.tastebuds.core.vibes.db;
 
 
+import dev.danya.tastebuds.core.vibes.db.tables.LlmCall;
+import dev.danya.tastebuds.core.vibes.db.tables.LlmMonth;
 import dev.danya.tastebuds.core.vibes.db.tables.MediaVibe;
+import dev.danya.tastebuds.core.vibes.db.tables.NoteReading;
+import dev.danya.tastebuds.core.vibes.db.tables.TakeReading;
 
 
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
 
+    public static final LlmCall LLM_CALL = LlmCall.LLM_CALL;
+
+    public static final LlmMonth LLM_MONTH = LlmMonth.LLM_MONTH;
+
     public static final MediaVibe MEDIA_VIBE = MediaVibe.MEDIA_VIBE;
+
+    public static final NoteReading NOTE_READING = NoteReading.NOTE_READING;
+
+    public static final TakeReading TAKE_READING = TakeReading.TAKE_READING;
 }

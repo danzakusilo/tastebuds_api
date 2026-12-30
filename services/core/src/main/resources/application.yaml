@@ -181,6 +181,26 @@ tastebuds:
     max-per-session: 500
   vibes:
     interval: 10s # how often the worker looks for works whose feel has to be computed
+  anthropic:
+    # The language model that reads what people write about their favourites. Nothing is sent without a key, which comes from a
+    # secret, never from this file: TASTEBUDS_ANTHROPIC_APIKEY. Only the worker needs it.
+    api-key:
+    url: https://api.anthropic.com
+    model: claude-haiku-5-5
+    # Dollars for a million tokens, of this model. They decide when the limit is reached, so change them together with the model.
+    # From https://platform.claude.com/docs/en/about-claude/pricing on 2026-12-30, for prompts of up to 100,000 tokens. Ours are shorter.
+    prices:
+      input: 0.10
+      cache-write: 0.125
+      cache-read: 0.01
+      output: 0.50
+  reading:
+    # true in an api pod whose worker has the key. Without a value, it is on where there is a key.
+    enabled:
+    dollars-per-month: 20 # for everything together (docs/PLAN.md §10). 0 stops reading
+    notes-per-session-and-day: 20
+    notes-per-address-and-day: 60 # many people can share an address. An IPv6 /48 gets it clients-per-ipv6-network times
+    call-timeout: 8s
   observability:
     wide-events:
       exclude-paths:
