@@ -115,13 +115,17 @@ Never the text, what the model has answered, or which works they are. The ledger
 ### Jobs (`work.kind = job`)
 | Field | Type | Description |
 |---|---|---|
-| `job.name` | string | `migrate`: the Flyway migration command (docs/deploy/DATABASE.md). `delete_ended_takes`: the worker deletes the takes of ended sessions, every hour. `delete_ended_matches`: the same for their matches. `compute_vibes`: the worker computes how new and changed works feel; there is no event when it finds nothing to do |
+| `job.name` | string | `migrate`: the Flyway migration command (docs/deploy/DATABASE.md). `delete_ended_takes`: the worker deletes the takes of ended sessions, every hour. `delete_ended_matches`: the same for their matches. `compute_vibes`: the worker computes how new and changed works feel; there is no event when it finds nothing to do. `fetch_covers`: the worker asks TMDB or IGDB for pictures, with one event for each of the two that had something to do. `delete_covers`: it deletes their pictures that we may no longer keep, because we have no key any more or couldn't renew them; no event when there are none |
 | `flyway.migrations_executed` | int | Migrations applied by this run (0 when the schema was current); absent when the run failed |
 | `flyway.schema_version` | string | Schema version after the run, e.g. `2`; absent when the run failed or no migration was ever applied |
 | `takes.deleted` | long | Only with `delete_ended_takes`: how many takes this run deleted, 0 when no session had ended. When the run failed, those that it deleted before the failure; absent when it failed before it could delete any |
 | `catalog.starter.works` | int | Works of the starter catalogue that this run added or updated (0 when it is the file that was loaded last); absent when the run failed |
 | `matching.deleted` | long | The same for the matches, only with `delete_ended_matches` |
 | `vibes.computed` | long | Only with `compute_vibes`: how many works this run computed |
+| `catalog.source.tmdb`, `catalog.source.igdb` | string | Only with `fetch_covers`: how the last requests of this run went. `answered`; `refused` (429 or 503: it is left alone for as long as it says); `key_refused` (401 or 403: our key is wrong or blocked, **somebody has to replace it**; the next try is after 10 minutes); `failed` (no proper answer; the next try is after 5 minutes). The job itself has the outcome `success` in all these cases |
+| `catalog.failure.tmdb`, `catalog.failure.igdb` | string | Without `answered`: why, as in [Catalog](#catalog-get-v1mediasearch) |
+| `catalog.covers.answered` | long | Only with `fetch_covers`: how many works this run asked about until something went wrong, also those without a picture |
+| `catalog.covers.deleted` | long | Only with `delete_covers`: how many pictures this run deleted |
 
 The `migrate` command writes its event to the console only (no OTLP export); read it with `kubectl logs job/<release>-migrate`.
 `<release>` is the chart fullname, as defined in the [chart README](../../deploy/helm/tastebuds-core/README.md).

@@ -1,7 +1,7 @@
 # Tastebuds API — Master Plan
 
 > Living document. Changes to scope or architecture go through a PR that edits this file.
-> Last revised: 2026-12-30 (§11 Phase 2: Wikidata is a catalog provider; jOOQ classes are generated and committed; a starter catalogue).
+> Last revised: 2026-12-30 (§11 Phase 2: Wikidata is a catalog provider; jOOQ classes are generated and committed; a starter catalogue; TMDB and IGDB give pictures only).
 > 2026-12-26 (§6: what a media search answers; `spoiler` and `loggedOn` of a take are optional). 2026-11-21 (D21: Traefik ingress; Phase 1: tasks 008–011, jOOQ codegen before Phase 2, k3d smoke test in
 > CI with the ZAP task). 2026-11-20: Phase 1 anon-session budgets move to Phase 3 with the cost meter. Earlier that day (client UX spec `tastebuds_spec`: D17–D20 added; §3.2 `library` module; §4 stars, library,
 > reactions, picks; §5.5 user links publish at once; §6 client contract, `GET /v1/explore` dropped (no client screen; Discover deals
@@ -327,7 +327,10 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
 
 ### Phase 2: Catalog and takes (vertical slice 1)
 - Providers: Wikidata (every kind; CC0, no key, and it lists the ids that join the others), OpenLibrary, MusicBrainz,
-  AniList (task 017), TMDB, IGDB (task 018); canonical media + dedup; search.
+  AniList (task 017); canonical media + dedup; search.
+- Posters of films and series from TMDB and covers of games from IGDB, each with a key (task 018). Only pictures: the terms of TMDB
+  restrict "AI based" applications and storing for more than 6 months, so nothing else of the two may get into the catalogue, the matching
+  or the language model. The worker fetches the addresses by the ids that Wikidata lists, and no search asks them.
 - Starter catalogue: the best known works of every kind from Wikidata, a file in the repository (task 020).
 - Takes CRUD for anonymous sessions (user-owned takes arrive with Phase 4).
 - **Parallel: vibe-axis validation (gate for Phase 3).** Offline notebook/script: ~150 media across ≥5 kinds, LLM-scored

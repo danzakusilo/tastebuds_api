@@ -95,6 +95,8 @@ office, where many people share an address or a /48, one of them can use up the 
 | get us blocked by a source | Each source has a limit for all of us together, which holds because nobody is asked while Redis can't count. One address gets half of it, rounded up to whole searches, and can send 1,000 new searches a day. A source that refuses is left alone for a while | `RequestBudget`, `MediaSources`, `SourceGuard` |
 | damage works by editing a source | Only the source that first described a work can correct it, and works are never merged | `MediaWriter`, `MediaStoreTest` |
 | bring harmful content in through a source | Answers have a maximum size, also when they were compressed. Texts are cut and lose invisible characters, and covers need an HTTPS address | `SourceClient`, `MediaWriter`, `MediaSourcesTest` |
+| use Wikidata to change what we ask TMDB and IGDB | The ids there must have the exact form of an id before they get into an address or a query, and only addresses of pictures on the servers of the two come out. A picture that TMDB marks as pornographic is left out | `CoverId`, `Tmdb`, `Igdb`, `CoversJobTest` |
+| get the keys of TMDB and IGDB | Only the worker has them, from a Secret. They are sent in headers and in the body, never in an address, and no log, event, span or error quotes them | `CoverProperties`, `Igdb`, `CoversJobTest`, `deployment-worker.yaml` |
 | inject SQL | Queries use jOOQ with bound values, and the plain JDBC class for SQL text is forbidden | `ArchitectureTest`, `MediaStoreTest` |
 
 **Open:** search can fill the database, faster than takes can. Every work that a source finds is stored, and nothing deletes
@@ -110,7 +112,8 @@ gets four times the share of an address there too, which is more than there is, 
 use up the 1,000 in 25 minutes, with random words. With four /64 networks, the 4,000 of a whole /48 are gone in the same time,
 which can be many homes or phones. The others still find what is stored already, and get an answer that says why.
 
-What remains besides is vandalism in the source itself: a wrong title in Wikidata shows up here too, until it is corrected there.
+What remains besides is vandalism in the source itself: a wrong title in Wikidata shows up here too, until it is corrected there. So does
+the poster of another film, when somebody writes its id there. The works of the starter catalogue keep the ids of their file.
 
 ## What can be concluded about others
 This matters most while there are few people, because then every trace points to somebody.
@@ -118,6 +121,8 @@ This matters most while there are few people, because then every trace points to
 - **Searches.** The sources get the words and our name, nothing about the person. We store only a hash of
   the words. It counts for a day, and is deleted when a search is stored after that. Someone who can read the database could
   guess short ones from it (`SearchText`, `MediaSearchIntegrationTest`).
+- **Posters and covers of games.** TMDB and IGDB get only the ids of works, from the worker and up to a minute after a search has found
+  something new. So they can see that somebody here came across a work, but neither who nor with which words.
 - **Whether a text was searched.** Anyone can test whether somebody searched for an exact text within the last day. We ask the
   sources only for texts that are new, so a remembered one is answered faster. And a session that has used up its 20 new
   searches of the minute gets 429 for a new text without results, but 200 for a remembered one. It doesn't tell who
@@ -126,7 +131,7 @@ This matters most while there are few people, because then every trace points to
   ([Matching](#matching)).
 - **The id of a work** contains the time when we stored it, which is when somebody's search found it first. For
   someone who knows a person with rare taste, that is a hint. **Open.**
-- **Covers** come directly from the sources (we send only the address), so they see the internet address of whoever looks at the
+- **Covers** come directly from the sources, also from TMDB and IGDB (we send only the address), so they see the internet address of whoever looks at the
   results. **Open,** and there is no plan for it yet.
 
 ### Matching
