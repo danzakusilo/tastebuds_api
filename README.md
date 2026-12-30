@@ -41,6 +41,8 @@ For more, the search asks Wikidata, Open Library, MusicBrainz and AniList. Wikim
 new searches) until the name we send has contact details. Then set both
 `TASTEBUDS_CATALOG_USERAGENT="media-catalog/1.0 (you@example.org)"` and `TASTEBUDS_CATALOG_WIKIDATAREQUESTSPERMINUTE=200`.
 
+The web page of `tastebuds_app` may call this API when it runs on http://localhost:8090 or http://localhost:8091.
+
 Then open Grafana → Explore → Tempo/Loki and search for service `tastebuds-core`.
 
 ### Run on Kubernetes (k3d)
