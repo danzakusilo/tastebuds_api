@@ -55,6 +55,7 @@ Reading what people wrote (022), the model's view of a work and embeddings (023)
 - `docs/deploy/**`
 - `docs/observability/**`
 - `docs/security/**`
+- `docs/backlog/**`
 - `README.md`
 - `deploy/helm/**`
 - `services/core/**`
