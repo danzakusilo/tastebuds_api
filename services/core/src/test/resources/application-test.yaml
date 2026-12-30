@@ -20,6 +20,8 @@ tastebuds:
   anon-session:
     # A random signing key per test context, so no key is ever committed. Tests that mint tokens set their own keys.
     ephemeral-signing-key: true
+  vibes:
+    interval: 1h # a test that needs the job runs it itself
   catalog:
     # Tests never call the internet. A test of the search points these at its own server.
     sources:

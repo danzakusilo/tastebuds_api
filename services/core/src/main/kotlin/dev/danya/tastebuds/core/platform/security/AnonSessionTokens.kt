@@ -3,6 +3,7 @@ package dev.danya.tastebuds.core.platform.security
 import dev.danya.tastebuds.core.platform.AnonSessionIssuer
 import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
 import dev.danya.tastebuds.core.platform.IssuedAnonSession
+import dev.danya.tastebuds.core.platform.SecretHash
 import org.slf4j.LoggerFactory
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
@@ -36,7 +37,8 @@ internal class AnonSessionTokens(
     keys: List<Key>,
     private val ttl: Duration,
     private val clock: Clock = Clock.systemUTC(),
-) : AnonSessionIssuer {
+) : AnonSessionIssuer,
+    SecretHash {
     /** [secret] is raw key material, at least 32 bytes. */
     class Key(
         val id: String,
@@ -75,6 +77,15 @@ internal class AnonSessionTokens(
                 .array()
         val signed = "$PREFIX.${signingKey.id}.${ENCODER.encodeToString(payload)}"
         return IssuedAnonSession(AnonSessionPrincipal(sessionId, expiresAt), "$signed.${mac(signingKey, signed)}")
+    }
+
+    /** Uses a key of its own for each [purpose], derived from the signing key, whose label can't be the beginning of a token. */
+    override fun hash(
+        purpose: String,
+        data: ByteArray,
+    ): ByteArray {
+        val derived = hmac(signingKey.spec, "derived key: $purpose".toByteArray())
+        return hmac(SecretKeySpec(derived, HMAC), data)
     }
 
     fun verify(token: String): AnonSessionVerification {
@@ -126,11 +137,13 @@ internal class AnonSessionTokens(
     private fun mac(
         key: Key,
         text: String,
-    ): String {
-        // A new Mac per call: Mac is not thread-safe, and a ThreadLocal wastes memory with virtual threads.
-        val mac = Mac.getInstance(HMAC).apply { init(key.spec) }
-        return ENCODER.encodeToString(mac.doFinal(text.toByteArray(StandardCharsets.US_ASCII)))
-    }
+    ): String = ENCODER.encodeToString(hmac(key.spec, text.toByteArray(StandardCharsets.US_ASCII)))
+
+    /** A new Mac per call: Mac is not thread-safe, and a ThreadLocal wastes memory with virtual threads. */
+    private fun hmac(
+        key: SecretKeySpec,
+        data: ByteArray,
+    ): ByteArray = Mac.getInstance(HMAC).apply { init(key) }.doFinal(data)
 
     companion object {
         const val PREFIX = "tba1"

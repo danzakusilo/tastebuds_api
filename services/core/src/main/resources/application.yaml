@@ -151,6 +151,7 @@ tastebuds:
       - method: POST
         pattern: /v1/sessions/anonymous
         cost: 10
+        per-address-and-day: 200  # many sessions of one person would count as many people (docs/security/ANON_SESSIONS.md)
       - method: GET
         pattern: /v1/media/search
         cost: 2            # a new search asks other people's servers; still one a second while somebody types
@@ -158,6 +159,10 @@ tastebuds:
         pattern: /v1/me/takes/{mediaId}
         cost: 1
         per-address-and-day: 2000  # a new session costs almost nothing, so the limit per session alone can't stop anyone
+      - method: POST
+        pattern: /v1/matches/quick
+        cost: 5            # compares the favourites with every work and everybody's takes
+        per-address-and-day: 1000  # each one is stored, and many people can share an address
   catalog:
     # Sent to the media sources as User-Agent. In production add contact details, for example
     # "media-catalog/1.0 (https://example.org; admin@example.org)": Wikimedia allows a client without them only 10
@@ -174,6 +179,8 @@ tastebuds:
       wikidata: https://www.wikidata.org/w/api.php
   takes:
     max-per-session: 500
+  vibes:
+    interval: 10s # how often the worker looks for works whose feel has to be computed
   observability:
     wide-events:
       exclude-paths:

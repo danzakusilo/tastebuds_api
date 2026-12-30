@@ -4,6 +4,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.lang.ArchRule
 import dev.danya.tastebuds.core.ArchitectureTest
 import dev.danya.tastebuds.core.catalog.MediaSearchController
+import dev.danya.tastebuds.core.matching.QuickMatchController
 import dev.danya.tastebuds.core.meta.MetaController
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
@@ -100,6 +101,7 @@ class ControllerRoleRuleTest {
         assertEquals(emptyList(), violations(MetaController::class.java))
         assertEquals(emptyList(), violations(MediaSearchController::class.java))
         assertEquals(emptyList(), violations(TakeController::class.java))
+        assertEquals(emptyList(), violations(QuickMatchController::class.java))
     }
 
     @Test

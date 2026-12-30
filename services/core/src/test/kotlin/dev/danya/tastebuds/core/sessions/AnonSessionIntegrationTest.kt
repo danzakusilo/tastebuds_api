@@ -31,6 +31,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 import java.time.Instant
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -203,8 +204,8 @@ class AnonSessionIntegrationTest(
     }
 
     @Test
-    fun `session creation has its own rate-limit cost`() {
-        assertTrue(rateLimitProperties.rules.contains(RateLimitProperties.Rule("POST", "/v1/sessions/anonymous", 10)))
+    fun `session creation has its own rate-limit cost, and a limit for each address and day`() {
+        assertContains(rateLimitProperties.rules, RateLimitProperties.Rule("POST", "/v1/sessions/anonymous", 10, perAddressAndDay = 200))
     }
 
     companion object {

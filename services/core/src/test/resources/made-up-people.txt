@@ -1,0 +1,52 @@
+# Groups of made-up people for local runs (MadeUpPeople.kt), and what the people of a group love. Works that the database
+# doesn't have are left out until it has them.
+slow and aching
+  FILM: Arrival; Her; Lost in Translation; In the Mood for Love; Moonlight; Manchester by the Sea; Solaris
+  BOOK: The Sparrow; Children of God; Never Let Me Go; Norwegian Wood; The Remains of the Day; Stoner; The Left Hand of Darkness
+  ANIME: Grave of the Fireflies; Your Name; Violet Evergarden; Mushishi
+  GAME: Journey; Gris; What Remains of Edith Finch; Shadow of the Colossus
+  MUSIC_ALBUM: Blue; Kid A; Carrie & Lowell; For Emma, Forever Ago
+  MUSIC_WORK: Clair de lune; Gymnopédies; Piano Sonata No. 14; Nocturnes, Op. 9; Spiegel im Spiegel
+dark and tense
+  FILM: Se7en; The Silence of the Lambs; Zodiac; Prisoners; No Country for Old Men; Psycho; Memento
+  TV: True Detective; Breaking Bad; Mindhunter; The Killing; Fargo; Twin Peaks
+  BOOK: Crime and Punishment; The Name of the Rose; Gone Girl; The Girl with the Dragon Tattoo; In Cold Blood
+  ANIME: Death Note; Monster; Psycho-Pass; Paranoia Agent
+  GAME: Silent Hill 2; L.A. Noire; Disco Elysium; Heavy Rain
+  MUSIC_ALBUM: Mezzanine; Dummy; Unknown Pleasures; The Downward Spiral
+  PODCAST: Serial; S-Town; Criminal
+other worlds
+  FILM: The Lord of the Rings: The Fellowship of the Ring; Dune; Star Wars; Avatar; Pan's Labyrinth; Blade Runner
+  TV: Game of Thrones; Battlestar Galactica; The Expanse; The Witcher
+  BOOK: Dune; The Hobbit; The Lord of the Rings; Foundation; A Game of Thrones; Neuromancer; Hyperion
+  ANIME: Spirited Away; Princess Mononoke; Fullmetal Alchemist: Brotherhood; Attack on Titan
+  GAME: The Witcher 3: Wild Hunt; Elden Ring; Mass Effect 2; The Elder Scrolls V: Skyrim; Outer Wilds
+  MUSIC_WORK: The Planets; Der Ring des Nibelungen
+warm and funny
+  FILM: Amélie; The Grand Budapest Hotel; Groundhog Day; Paddington 2; Some Like It Hot; Notting Hill
+  TV: Friends; Ted Lasso; Parks and Recreation; The Office; Gilmore Girls
+  BOOK: Pride and Prejudice; Emma; Good Omens; The Hitchhiker's Guide to the Galaxy; Three Men in a Boat
+  ANIME: K-On!; My Neighbor Totoro; Kiki's Delivery Service; Spy × Family
+  GAME: Stardew Valley; Animal Crossing: New Horizons; Portal 2; Psychonauts
+  MUSIC_ALBUM: Rumours; Abbey Road; Graceland
+strange on purpose
+  FILM: Mulholland Drive; Eraserhead; Being John Malkovich; 8½; Stalker; Inception
+  TV: Twin Peaks; Severance; The Prisoner; Black Mirror
+  BOOK: The Metamorphosis; The Trial; House of Leaves; Kafka on the Shore; Slaughterhouse-Five; Ulysses; The Master and Margarita
+  ANIME: Neon Genesis Evangelion; Serial Experiments Lain; Paprika; FLCL
+  GAME: Disco Elysium; Kentucky Route Zero; Control; The Stanley Parable
+  MUSIC_ALBUM: Kid A; OK Computer; The Dark Side of the Moon; Bitches Brew; Trout Mask Replica
+  MUSIC_WORK: The Rite of Spring; Pierrot Lunaire
+loud and alive
+  FILM: Mad Max: Fury Road; Whiplash; Pulp Fiction; Fight Club; Kill Bill: Volume 1; Trainspotting
+  TV: Peaky Blinders; Stranger Things; Arcane
+  ANIME: Cowboy Bebop; Akira; Naruto; One Punch Man; Demon Slayer: Kimetsu no Yaiba
+  GAME: Doom; Hades; Grand Theft Auto V; Half-Life 2; Cuphead
+  MUSIC_ALBUM: Nevermind; Back in Black; Appetite for Destruction; The Black Album; Thriller; Discovery; London Calling
+  MUSIC_TRACK: Bohemian Rhapsody; Smells Like Teen Spirit; Billie Jean; Stairway to Heaven
+history and people
+  FILM: Schindler's List; The Godfather; Lawrence of Arabia; Gladiator; 12 Years a Slave; Casablanca
+  TV: The Crown; Chernobyl; Band of Brothers; Downton Abbey; Mad Men
+  BOOK: War and Peace; Les Misérables; Anna Karenina; One Hundred Years of Solitude; The Book Thief; All Quiet on the Western Front
+  MUSIC_WORK: Symphony No. 9; Symphony No. 5; Requiem; La traviata; Carmen
+  PODCAST: Hardcore History; Revolutions

@@ -27,6 +27,8 @@ object JooqClasses {
         mapOf(
             "catalog" to "media|media_entry|media_mention|answered_search|starter_catalog",
             "takes" to "take",
+            "vibes" to "media_vibe",
+            "matching" to "quick_match",
         )
 
     fun generate(sourceDirectory: Path) {

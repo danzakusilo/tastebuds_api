@@ -10,7 +10,6 @@ import org.jooq.Field
 import org.jooq.impl.DSL
 import org.jooq.impl.DSL.escape
 import org.jooq.types.DayToSecond
-import java.util.UUID
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -24,10 +23,8 @@ internal class FoundRow(
 /** Our own media in Postgres: what the sources found, one row per work, and which searches they have answered. */
 internal class MediaStore(
     private val database: DSLContext,
-) : MediaCatalog {
+) {
     private val writer = ReentrantLock()
-
-    override fun contains(id: UUID): Boolean = database.fetchExists(MEDIA, MEDIA.ID.eq(id))
 
     /**
      * One page of the media that match [text]: every word has to start a word of a title, a creator or the year. Only the
