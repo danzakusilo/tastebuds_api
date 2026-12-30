@@ -4,6 +4,8 @@ import dev.danya.tastebuds.core.catalog.KnownWork
 import dev.danya.tastebuds.core.catalog.MediaCatalog
 import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
 import dev.danya.tastebuds.core.takes.Tastes
+import dev.danya.tastebuds.core.vibes.Feel
+import dev.danya.tastebuds.core.vibes.NoteFeel
 import dev.danya.tastebuds.core.vibes.Vibes
 import dev.danya.tastebuds.core.vibes.WorkVibe
 import dev.danya.tastebuds.observability.WideEvent
@@ -23,14 +25,18 @@ internal class PickFinder(
     /** Changes with every rule that can change the picks. */
     val version = "$RULES/${vibes.version}"
 
-    /** [lot] decides which people count when there are too many. */
+    /**
+     * [lot] decides which people count when there are too many. [notes] says how the works feel to the one who asks, by their ids, for
+     * those that have a text which has been read.
+     */
     fun find(
         works: List<KnownWork>,
         session: AnonSessionPrincipal,
         lot: ByteArray,
+        notes: Map<UUID, NoteFeel> = emptyMap(),
     ): List<Pick> {
         val ids = works.map { it.summary.id }
-        val favourites = Favourites(works.map { it.summary.kind }.toSet(), works.mapNotNull { vibes.of(it).feel })
+        val favourites = Favourites(works.map { it.summary.kind }.toSet(), works.mapNotNull { feelOf(it, notes) })
         val loved = tastes.alsoLoved(ids, except = session, lot).associateBy { it.mediaId }
         val found = vibesOf(loved.keys) + vibes.near(favourites.feels, Candidate.CLOSE, Candidate.BONUS, NEAR_PER_KIND)
         val others = found.distinctBy { it.mediaId }.filter { it.mediaId !in ids }
@@ -41,6 +47,15 @@ internal class PickFinder(
                 .map { Candidate(it, loved[it.mediaId], favourites) }
         WideEvent.current()?.put("matching.candidates", candidates.size)
         return choose(candidates, favourites, works)
+    }
+
+    private fun feelOf(
+        work: KnownWork,
+        notes: Map<UUID, NoteFeel>,
+    ): Feel? {
+        val feel = vibes.of(work).feel
+        val note = notes[work.summary.id] ?: return feel
+        return note.on(feel)
     }
 
     /** Also of works that the worker hasn't got to yet. Otherwise what people love would be missing after every new word table. */

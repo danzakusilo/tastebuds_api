@@ -14,6 +14,7 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.GeneralCodingRules
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
+import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.scheduling.annotation.Schedules
 import org.springframework.stereotype.Controller
@@ -55,7 +56,7 @@ class ArchitectureTest {
     }
 
     @ArchTest
-    fun `scheduled work exists only in the worker role`(classes: JavaClasses) {
+    fun `scheduled work and the work on messages exist only in the worker role`(classes: JavaClasses) {
         schedulersOnlyInWorkerRole.check(classes)
     }
 
@@ -75,14 +76,14 @@ class ArchitectureTest {
                 .beAnnotatedWith(conditionalOn(Role.API))
                 .because("only the api role serves HTTP; a controller in the worker role fails startup or exposes an endpoint")
 
-        /** CLAUDE.md, Roles: schedulers get @ConditionalOnRole(Role.WORKER). Shared with ControllerRoleRuleTest. */
+        /** CLAUDE.md, Roles: schedulers and Kafka consumers get @ConditionalOnRole(Role.WORKER). Shared with ControllerRoleRuleTest. */
         internal val schedulersOnlyInWorkerRole: ArchRule =
             classes()
                 .that()
                 .containAnyMethodsThat(
-                    DescribedPredicate.describe("are scheduled") { method: JavaMethod ->
+                    DescribedPredicate.describe("are scheduled or get messages") { method: JavaMethod ->
                         // @Schedules is what the compiler makes of more than one @Scheduled.
-                        method.isMetaAnnotatedWith(Scheduled::class.java) || method.isMetaAnnotatedWith(Schedules::class.java)
+                        listOf(Scheduled::class.java, Schedules::class.java, KafkaListener::class.java).any(method::isMetaAnnotatedWith)
                     },
                 ).should()
                 .beAnnotatedWith(conditionalOn(Role.WORKER))

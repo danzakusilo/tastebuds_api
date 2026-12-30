@@ -3,11 +3,10 @@ package dev.danya.tastebuds.core.matching
 import dev.danya.tastebuds.core.catalog.MediaCatalog
 import dev.danya.tastebuds.core.catalog.MediaSummary
 import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
+import dev.danya.tastebuds.core.platform.ClientAddresses
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
-import dev.danya.tastebuds.core.platform.SecretHash
-import dev.danya.tastebuds.core.takes.Tastes
-import dev.danya.tastebuds.observability.WideEvent
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.CacheControl
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -51,51 +50,24 @@ internal class PickResponse(
 @RequestMapping("/v1/matches")
 @ConditionalOnRole(Role.API)
 internal class QuickMatchController(
-    private val finder: PickFinder,
+    private val maker: MatchMaker,
     private val places: MatchPlaces,
     private val matches: QuickMatchStore,
-    private val tastes: Tastes,
-    private val secrets: SecretHash,
     private val catalog: MediaCatalog,
+    private val addresses: ClientAddresses,
     private val json: JsonMapper,
 ) {
     @PostMapping("/quick")
     fun match(
-        @RequestBody request: QuickMatchRequest,
+        @RequestBody body: QuickMatchRequest,
         @AuthenticationPrincipal session: AnonSessionPrincipal,
+        request: HttpServletRequest,
     ): QuickMatchResponse {
-        val ids = request.mediaIds?.filterNotNull().orEmpty()
-        if (ids.size !in 1..MOST_FAVOURITES || ids.size != request.mediaIds?.distinct()?.size) {
+        val ids = body.mediaIds?.filterNotNull().orEmpty()
+        if (ids.size !in 1..MOST_FAVOURITES || ids.size != body.mediaIds?.distinct()?.size) {
             throw MatchRefused("mediaIds must have 1 to $MOST_FAVOURITES different ids.")
         }
-        return places.use(session) { match(ids, session) }
-    }
-
-    private fun match(
-        ids: List<UUID>,
-        session: AnonSessionPrincipal,
-    ): QuickMatchResponse {
-        val takes = tastes.takesOf(session, ids)
-        if (takes.size < ids.size) throw MatchRefused("You have no take on one of these items. Save one first.")
-        val lot = secrets.hash("choose people", ids.sorted().joinToString().toByteArray())
-        // The first favourite has the first turn, and the database gives them back in any order.
-        val picks = finder.find(catalog.works(ids).sortedBy { ids.indexOf(it.summary.id) }, session, lot)
-        val status = if (takes.any { it.text != null }) MatchStatus.SKIPPED else MatchStatus.QUICK
-        val fallback = picks.none { it.supporterCount > 0 }
-        report(ids.size, picks, fallback)
-        return respond(matches.save(session, status, fallback, finder.version, picks))
-    }
-
-    private fun report(
-        favourites: Int,
-        picks: List<Pick>,
-        fallback: Boolean,
-    ) {
-        val event = WideEvent.current() ?: return
-        event.put("matching.algo_version", finder.version)
-        event.put("matching.favourites", favourites)
-        event.put("matching.fallback", fallback)
-        Tier.entries.forEach { tier -> event.put("matching.picks.${tier.name.lowercase()}", picks.count { it.tier == tier }) }
+        return respond(places.use(session) { maker.match(ids, session, addresses.of(request)) })
     }
 
     @GetMapping("/{id}")

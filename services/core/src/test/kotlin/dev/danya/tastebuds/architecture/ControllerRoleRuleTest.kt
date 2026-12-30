@@ -11,6 +11,7 @@ import dev.danya.tastebuds.core.platform.Role
 import dev.danya.tastebuds.core.sessions.AnonSessionController
 import dev.danya.tastebuds.core.takes.TakeController
 import org.junit.jupiter.api.Test
+import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Controller
 import org.springframework.web.bind.annotation.RestController
@@ -46,6 +47,12 @@ class ControllerRoleRuleTest {
     class ScheduledTwiceInApiRole {
         @Scheduled(fixedDelay = 1)
         @Scheduled(fixedDelay = 2)
+        fun work() = Unit
+    }
+
+    @ConditionalOnRole(Role.API)
+    class ListensInApiRole {
+        @KafkaListener(topics = ["topic"])
         fun work() = Unit
     }
 
@@ -105,9 +112,9 @@ class ControllerRoleRuleTest {
     }
 
     @Test
-    fun `scheduled work without the role annotation or in the api role breaks the rule`() {
+    fun `scheduled work and Kafka consumers without the role annotation or in the api role breaks the rule`() {
         val rule = ArchitectureTest.schedulersOnlyInWorkerRole
-        listOf(ScheduledWithoutRole::class.java, ScheduledTwiceInApiRole::class.java).forEach { type ->
+        listOf(ScheduledWithoutRole::class.java, ScheduledTwiceInApiRole::class.java, ListensInApiRole::class.java).forEach { type ->
             val violation = violations(rule, type).single()
             assertTrue(violation.startsWith("Class <${type.name}> is not annotated with @ConditionalOnRole(Role.WORKER)"), violation)
         }

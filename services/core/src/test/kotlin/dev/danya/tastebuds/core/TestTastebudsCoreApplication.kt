@@ -7,11 +7,15 @@ import org.springframework.boot.with
 private const val LOCAL_WEB_APP = "http://localhost:8090,http://localhost:8091"
 
 /**
- * Local development entry point: the real application wired to Testcontainers-managed Postgres and Redis, with
+ * Local development entry point: the real application wired to Testcontainers-managed Postgres, Redis and Kafka, with
  * an ephemeral anonymous-session signing key. See [MadeUpPeople] for trying matches.
  */
 fun main(args: Array<String>) {
     fromApplication<TastebudsCoreApplication>()
-        .with(TestcontainersConfiguration::class, RedisTestcontainersConfiguration::class, MadeUpPeople::class)
-        .run("--tastebuds.anon-session.ephemeral-signing-key=true", "--tastebuds.cors.allowed-origins=$LOCAL_WEB_APP", *args)
+        .with(
+            TestcontainersConfiguration::class,
+            RedisTestcontainersConfiguration::class,
+            KafkaTestcontainersConfiguration::class,
+            MadeUpPeople::class,
+        ).run("--tastebuds.anon-session.ephemeral-signing-key=true", "--tastebuds.cors.allowed-origins=$LOCAL_WEB_APP", *args)
 }

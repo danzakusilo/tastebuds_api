@@ -484,11 +484,12 @@ internal class QuickMatchIntegrationTest(
     }
 
     @Test
-    fun `a text on a favourite is not read yet, and the answer says so`() {
+    fun `without a key nobody reads a text, and the answer says so at once`() {
         val favourite = jdbc.addMedia("Favourite")
         saveTake(favourite, """{"rating": 5, "text": "Slow, and it aches"}""")
 
         assertEquals("SKIPPED", ask(listOf(favourite)).json().path("status").asString())
+        assertEquals(0, jdbc.sql("select count(*) from event_publication").query(Int::class.java).single())
     }
 
     private fun MockHttpServletResponse.assertProblem(
