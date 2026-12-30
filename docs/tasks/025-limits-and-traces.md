@@ -15,6 +15,7 @@ gets every limit that often. A trace shows which works a person saves takes on. 
 ## Decisions
 - **The /48 network gets 4 times the allowance** of one address, for every kind of limit: per minute, per day, and at the media sources.
   A provider often puts many homes behind one /48, so it can't be the same as for one address. The factor is a setting.
+- **The access test of 024 also covers endpoints without an id.** The review of this change found that hole. `CLAUDE.md` says what the test forces.
 - **IPv4 stays as it is.** Many people behind one address are already an accepted cost there.
 - **No ceiling for the whole service.** It would let an attacker stop everybody from saving by reaching it. What remains open
   goes into the threat model: someone with many /48 networks or many rented machines.
@@ -37,6 +38,7 @@ Checking downloads of the build and random ids for works (both in the backlog).
 - `docs/observability/**`
 - `docs/backlog/**`
 - `SECURITY.md`
+- `CLAUDE.md`
 - `libs/observability/**`
 - `services/core/**`
 
