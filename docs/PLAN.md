@@ -319,7 +319,7 @@ Each phase ends with a demoable, observable, secured increment. Exit criteria ar
   cost-weighted; a bucket per anon session, task 007 done). Per-session LLM budgets (§5.6) arrive with their first
   consumer, the Phase 3 extraction worker and cost meter; until then the rate limiter bounds abuse.
 - Kafka (Strimzi on k3d) + Spring Modulith event externalization (D12).
-- ✅ Threat model v1 and a test that tries every endpoint with a stranger's session (task 024).
+- ✅ Threat model v1 and a test that asks every endpoint who may use it (task 024).
 - ZAP baseline in CI. The ZAP task first boots k3d in CI and runs the
   task 011 smoke test there (one ephemeral cluster for both).
 - **Exit:** `helm install` on k3d serves `/v1/meta` with a wide event and trace in LGTM; anon session issued and rate-limited.

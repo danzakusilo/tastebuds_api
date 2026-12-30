@@ -15,7 +15,7 @@ Everything can be used without an account. A session is free, so assume that an 
 | save 2,000 takes a day from one address, and more from more addresses | read, change or delete the take of another session, or find out that it exists |
 | use up what we may ask the media sources, so that others find only what is stored already. Two or three addresses are enough | make the service call an address of their choice, or put a work of their own into the catalog through our API |
 | use up the daily limit of the people who share their address | act as another session without its token |
-| see from the id of a work when it was first found here | see who searched for it, who has a take on it, or how many have |
+| see from the id of a work when it was first found here, and test whether somebody searched for an exact text in the last day | see who searched for it, who has a take on it, or how many have |
 
 ## What is worth attacking
 1. **What people love and write.** A take can be very personal, and people write it because it is private.
@@ -57,11 +57,14 @@ A session is a signed token that the server doesn't store ([how it works](ANON_S
 
 | Someone tries to | What stops them | Where |
 |---|---|---|
-| use an endpoint that they may not | Everything is closed unless a rule opens it. A test asks Spring for every endpoint and tries each one without a session and with an expired, a forged and a stranger's one | `SecurityConfiguration`, `EndpointAccessTest` |
+| use an endpoint that they may not | Everything is closed unless a rule opens it. A test asks Spring for every endpoint and tries each one without a session and with an expired and a forged one. What belongs to a session is tried with a stranger's too | `SecurityConfiguration`, `EndpointAccessTest` |
 | make up or change a token | It is signed with HMAC-SHA256, and every fault gets the same answer | `AnonSessionTokens`, `AnonSessionTokensTest` |
 | use the session of a visitor from another website | There are no cookies, the token is read only from the `Authorization` header, and only listed websites may call the API from a browser. The list is empty by default | `BearerCredentials`, `CorsIntegrationTest` |
 | find tokens in the logs | Tokens and session ids are never written there | `AnonSessionIntegrationTest` |
 | get the signing key | It comes from a Secret that only the api pods read, and startup fails without it. Keys can be replaced | `AnonSessionConfigurationTest`, `deployment-api.yaml` |
+
+Only an id in the path, or a path under `/v1/me/`, forces an endpoint to be tried with a stranger's session. One that takes
+the id of somebody's thing from the body or the query is noticed only by whoever writes or reviews it.
 
 **Open:** a stolen token works until it expires, up to 30 days.
 
@@ -88,14 +91,23 @@ many people share an address, one of them can use up the daily limit of all.
 | bring harmful content in through a source | Answers have a maximum size, also when they were compressed. Texts are cut and lose invisible characters, and covers need an HTTPS address | `SourceClient`, `MediaWriter`, `MediaSourcesTest` |
 | inject SQL | Queries use jOOQ with bound values, and the plain JDBC class for SQL text is forbidden | `ArchitectureTest`, `MediaStoreTest` |
 
-What remains is vandalism in the source itself: a wrong title in Wikidata shows up here too, until it is corrected there.
+**Open:** search can fill the database, faster than takes can. Every work that a source finds is stored, and nothing deletes
+works. In a minute, one address gets at most 27 answers with 100 works from MusicBrainz, 30 with 50 from Open Library, 15 with
+25 from AniList and 1 with 20 from Wikidata. That is about 4,600 works, or 6.6 million a day if all of them were new. All
+addresses together get twice as much at most, because then the limits of the sources are used up.
+
+What remains besides is vandalism in the source itself: a wrong title in Wikidata shows up here too, until it is corrected there.
 
 ## What can be concluded about others
 This matters most while there are few people, because then every trace points to somebody.
 
 - **Searches.** The sources get the words and our name, nothing about the person. We store only a hash of
-  the words, for about a day. Someone who can read the database could guess short ones from it (`SearchText`,
-  `MediaSearchIntegrationTest`).
+  the words. It counts for a day, and is deleted when a search is stored after that. Someone who can read the database could
+  guess short ones from it (`SearchText`, `MediaSearchIntegrationTest`).
+- **Whether a text was searched.** Anyone can test whether somebody searched for an exact text within the last day. We ask the
+  sources only for texts that are new, so a remembered one is answered faster. And a session that has used up its 20 new
+  searches of the minute gets 429 for a new text without results, but 200 for a remembered one. It doesn't tell who
+  searched, and one has to guess the whole text. **Open.**
 - **Takes** appear in no answer to anybody else today: no text, no rating, no count (`EndpointAccessTest`).
 - **The id of a work** contains the time when we stored it, which is when somebody's search found it first. For
   someone who knows a person with rare taste, that is a hint. **Open.**
@@ -103,7 +115,7 @@ This matters most while there are few people, because then every trace points to
   results. **Open,** and there is no plan for it yet.
 
 ### Matching (comes with task 021)
-*This part isn't in the code yet. It says what [task 021](../tasks/README.md) has decided. The change that is merged second
+*This part isn't in the code yet. It says what task 021 has decided. The change that is merged second
 replaces this note with classes and tests.*
 
 Matching is the first feature where the takes of one person change what another one sees. So:
@@ -122,12 +134,15 @@ confirm a guess about a work that hardly anyone knows, but can't list works that
 ## Too many requests
 | Someone tries to | What stops them | Where |
 |---|---|---|
-| send more than we can answer | Each session and each address has 120 points a minute, and expensive requests cost more. A new session costs 10, so an address can start 12 a minute | `RateLimitFilter`, `application.yaml` |
+| send more than we can answer | Under `/v1`, each session and each address has 120 points a minute, and expensive requests cost more. A new session costs 10, so an address can start 12 a minute | `RateLimitFilter`, `application.yaml` |
 | get around that with new sessions or parallel requests | The address counts too, and too many requests at the same moment are refused | `AnonSessionRateLimitIntegrationTest`, `RedisRateLimiterContentionTest` |
 | pretend to have another address | The address in a header counts only when a proxy of ours sent it | `ForwardedHeadersIntegrationTest`, [details](FORWARDED_HEADERS.md) |
 | tie us up with one big or slow request | Bodies have at most 1 MB ([uploads in parts](../backlog/2026-11-18-multipart-limits-exceed-body-cap.md) 10 MB) and headers 16 KB, and a query is stopped after 5 seconds | `RequestBodyLimitFilter`, `application.yaml` |
 
-**Open:** when Redis fails, requests are let through without a limit. That is on purpose, so that a
+**Open:** every request writes an event and a trace. That includes one that a limit refuses, and one outside `/v1`, where nothing
+is limited because nothing is there. So no limit keeps anyone from filling the storage for events and traces.
+
+Also open: when Redis fails, requests are let through without a limit. That is on purpose, so that a
 limiter can't take the service down, but whoever can overload Redis gets rid of the limits. And the limits stop single
 clients, not thousands of addresses or thousands of slow connections.
 
@@ -154,7 +169,7 @@ that someone saved something about this work at this time, though not who.
 | Someone tries to | What stops them | Where |
 |---|---|---|
 | do damage from a pod that they broke into | Pods don't run as root, can write only temporary files, and have no extra rights and no access to Kubernetes | `_helpers.tpl`, `deployment_api_test.yaml` |
-| bring in a known weak library | Versions are locked, and every change is scanned for known holes, as is the image | `gradle.lockfile`, `ci.yml`, `codeql.yml` |
+| bring in a known weak library | The versions of our libraries are locked (not those of the [build plugins](../backlog/2026-11-21-buildscript-classpath-not-locked.md)), and every change is scanned for known holes, as is the image | `gradle.lockfile`, `ci.yml`, `codeql.yml` |
 | replace one of the actions that CI runs | They are pinned to a commit, and CI may only read the repository, except to report findings | `ci.yml`, `codeql.yml` |
 | find a password in the public repository | None is stored there, and a scan looks for them in every change | `.pre-commit-config.yaml`, `ci.yml` |
 
@@ -166,6 +181,8 @@ The worst first. "Backlog" links to the item with the details.
 | Gap | What it allows | When |
 |---|---|---|
 | A limit counts an IPv6 network of the smallest size (/64), but providers give one customer 65,536 of them, some for free | Filling the database, and stopping new searches for everybody | [Backlog](../backlog/2026-12-30-ipv6-networks-multiply-limits.md), before anything is public |
+| Search stores every work that it finds, and nothing deletes works | Filling the database, with up to 6.6 million works a day from one address | Task 025, before anything is public |
+| Every request writes an event and a trace, also a refused one | Filling their storage | [Backlog](../backlog/2026-12-30-refused-requests-fill-telemetry.md), with the ingress |
 | Nothing stands in front of the service: no ingress, no TLS, no protection against floods | Taking it down, and reading traffic | An ingress has no task yet; Cloudflare in Phase 6 |
 | Limits end when Redis is overloaded | The same as without limits | [Backlog](../backlog/2026-11-21-rate-limiter-redis-wide-overload-fails-open.md) |
 | Pods can reach each other freely, without encryption, and the Redis of the local cluster has no password | One pod that is taken over endangers the others | NetworkPolicies and Linkerd, Phase 6 |
@@ -177,5 +194,6 @@ The worst first. "Backlog" links to the item with the details.
 | A made-up address header can cause DNS lookups, if a request gets past a proxy that doesn't add the real address | Slowing us down | [Backlog](../backlog/2026-11-21-remoteip-valve-dns-lookups.md) |
 | One person can use up the daily limit of a shared address | Others there can't save takes for a day | Limits for accounts, Phase 4 |
 | The id of a work tells when it was first found | A hint about a person with rare taste | [Backlog](../backlog/2026-12-30-media-id-tells-first-search.md) |
+| The answer to a search tells whether somebody has searched for the same text in the last day | A guess about a person can be confirmed, if one knows the exact text | [Backlog](../backlog/2026-12-30-search-tells-what-was-searched.md) |
 | Anyone can call `/error`, which counts as a failure of ours | False alarms | [Backlog](../backlog/2026-12-30-error-page-fakes-failures.md) |
 | Nobody has scanned the running service from outside | We don't know what we overlooked | ZAP in CI, Phase 1 |

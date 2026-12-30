@@ -36,8 +36,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 /**
- * Asks Spring for every endpoint of the running service and tries each one over HTTP: without a session, with an expired and
- * a forged one, and with a stranger's. A new endpoint fails until [access] says who may use it.
+ * Asks Spring for every endpoint of the running service and tries each one over HTTP: without a session, and with an expired
+ * and a forged one. A new endpoint fails until [access] says who may use it.
+ *
+ * Only what is [Access.OwnerOnly] is tried with a stranger's session too. An id in the path, or a path under `/v1/me/`, forces
+ * an endpoint to be that. One that takes the id of somebody's thing from the body or the query has to be noticed in review.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -50,8 +53,10 @@ class EndpointAccessTest(
         /** With or without a session. */
         data object Everyone : Access
 
-        /** Every session. Only for answers that say nothing about anybody. */
-        data object AnySession : Access
+        /** Every session. [because] says why the answer has nothing that belongs to somebody else. */
+        class AnySession(
+            val because: String,
+        ) : Access
 
         /** Nobody, until there are accounts. */
         data object Nobody : Access
@@ -84,7 +89,7 @@ class EndpointAccessTest(
         mapOf(
             "GET /v1/meta" to Access.Everyone,
             "POST /v1/sessions/anonymous" to Access.Everyone,
-            "GET /v1/media/search" to Access.AnySession,
+            "GET /v1/media/search" to Access.AnySession(because = "it finds works, which are the same for everyone"),
             "GET /v1/me/takes/{mediaId}" to Access.OwnerOnly(take),
             "PUT /v1/me/takes/{mediaId}" to Access.OwnerOnly(take) { """{"text": "theirs"}""" },
             "DELETE /v1/me/takes/{mediaId}" to Access.OwnerOnly(take),
@@ -121,8 +126,17 @@ class EndpointAccessTest(
     ) {
         assertFalse(
             '{' in endpoint.path,
-            "$endpoint has an id in its path. Make it OwnerOnly, with a Thing that a stranger can try to reach.",
+            "$endpoint has an id in its path. If that names something of a session, make the endpoint OwnerOnly, with a Thing that " +
+                "a stranger can try to reach. If it names something that belongs to nobody, like a work, let this test ask for one " +
+                "that exists, and say in AnySession why everyone may see it.",
         )
+        if (whoMay is Access.AnySession) {
+            assertFalse(
+                endpoint.path.startsWith("/v1/me/"),
+                "$endpoint is open to every session because ${whoMay.because}. " +
+                    "But what is under /v1/me/ belongs to one: make it OwnerOnly.",
+            )
+        }
         val session = newSession()
         endpoint.assertRefusesInvalidSessions(session)
         if (whoMay == Access.Everyone) {
@@ -273,7 +287,9 @@ class EndpointAccessTest(
             id: UUID? = null,
             body: String? = null,
         ): Answer {
-            val address = path.replace(VARIABLE, "$id").replace("**", "anything")
+            // Under /v1, so that a rule that opens more than its endpoint is noticed.
+            val unknown = if (path == "/**") "v1/anything" else "anything"
+            val address = path.replace(VARIABLE, "$id").replace("**", unknown)
             return server.send(if (method == ANY) "GET" else method, address, session, body)
         }
 
