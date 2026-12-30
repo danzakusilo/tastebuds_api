@@ -49,6 +49,26 @@ The web page of `tastebuds_app` may call this API when it runs on http://localho
 
 Then open Grafana → Explore → Tempo/Loki and search for service `tastebuds-core`.
 
+### Posters
+Films, series and games show an icon until you give the worker keys for two services that have pictures. Both are free for projects
+that earn no money.
+
+- **TMDB** (films and series): make an account at [themoviedb.org](https://www.themoviedb.org), ask for a key under Settings → API, and take
+  the long *API Read Access Token*, not the short *API Key*.
+- **IGDB** (games): it belongs to Twitch. Register an app of the type "Confidential" in the
+  [Twitch console](https://dev.twitch.tv/console/apps) ([their steps](https://api-docs.igdb.com/#account-creation)).
+
+```bash
+read -rs TASTEBUDS_TMDB_ACCESSTOKEN      # paste it; this way it doesn't get into the history of the shell
+read -r  TASTEBUDS_IGDB_CLIENTID
+read -rs TASTEBUDS_IGDB_CLIENTSECRET
+export TASTEBUDS_TMDB_ACCESSTOKEN TASTEBUDS_IGDB_CLIENTID TASTEBUDS_IGDB_CLIENTSECRET
+./gradlew :services:core:bootTestRun
+```
+One of the two is enough to start with. The pictures of the starter catalogue are there after about three minutes, the best
+known works first. We use only pictures, and send only ids that Wikidata lists. **TMDB wants to be named with its logo in an app that shows its
+posters,** and the app doesn't do that yet, so don't use a key where the public can see it.
+
 ### Run on Kubernetes (k3d)
 Requirements: Docker, JDK 21, jq, and about 6 GB of free memory. This runs the Helm chart with Postgres, Redis, Kafka and Grafana
 in a local cluster and doesn't touch your own kubeconfig. More in [Local Kubernetes cluster](docs/deploy/LOCAL_CLUSTER.md).

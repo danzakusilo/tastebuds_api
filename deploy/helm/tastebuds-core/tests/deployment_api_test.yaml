@@ -89,6 +89,16 @@ tests:
           path: spec.template.spec.containers[0].env
           content: {name: TASTEBUDS_READING_ENABLED, value: "false"}
 
+  - it: never gets the keys of the services with pictures
+    set:
+      tmdb.existingSecret: ci-tmdb
+      igdb.existingSecret: ci-igdb
+    asserts:
+      - notExists:
+          path: "spec.template.spec.containers[0].env[?(@.valueFrom.secretKeyRef.name == 'ci-tmdb')]"
+      - notExists:
+          path: "spec.template.spec.containers[0].env[?(@.valueFrom.secretKeyRef.name == 'ci-igdb')]"
+
   - it: probes the health groups on the management port
     asserts:
       - equal:

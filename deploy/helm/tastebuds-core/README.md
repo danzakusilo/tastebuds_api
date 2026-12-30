@@ -29,6 +29,9 @@ when it contains `tastebuds-core`; otherwise `<release name>-tastebuds-core`.
   `media-catalog/1.0 (https://example.org; admin@example.org)`. Then also set
   `TASTEBUDS_CATALOG_WIKIDATAREQUESTSPERMINUTE` to `200`. Without contact details Wikimedia allows 10 requests a minute,
   and one search takes three.
+- To have posters of films and series, a free key of TMDB and outgoing HTTPS from the worker pods to `api.themoviedb.org`. To
+  have covers of games, a free key of IGDB and HTTPS to `id.twitch.tv` and `api.igdb.com`
+  ([how to get the keys](../../../README.md#posters)).
 - An OTLP/HTTP endpoint.
 - Ingress is not part of the chart.
 
@@ -42,6 +45,16 @@ The chart never creates Secrets. Create these before install:
 | `database.migratorSecret` | `kubernetes.io/basic-auth` | `username`, `password` | migration Job only |
 | `anonSession.existingSecret` | `Opaque` | env names `TASTEBUDS_ANONSESSION_SIGNINGKEYS_<n>_ID` / `_SECRET` | api only |
 | `anthropic.existingSecret` (optional) | `Opaque` | `TASTEBUDS_ANTHROPIC_APIKEY` | worker only |
+
+Optional ones, which only the worker reads:
+
+| Value key | Type | Keys |
+|---|---|---|
+| `tmdb.existingSecret` | `Opaque` | `TASTEBUDS_TMDB_ACCESSTOKEN` |
+| `igdb.existingSecret` | `Opaque` | `TASTEBUDS_IGDB_CLIENTID`, `TASTEBUDS_IGDB_CLIENTSECRET` |
+
+When you take one of them away, the worker deletes the pictures of that service within a minute or two, as its terms want. When you
+want to stop using them, do that before you turn off the worker.
 
 ## Values
 
@@ -63,6 +76,7 @@ Required values have no default; `helm template` fails with `<key> is required` 
 | `kafka.bootstrapServers` | required | `host:port`, comma-separated |
 | `anthropic.existingSecret` | `""` | Secret with the key of the language model (worker only). Without it, or without a worker, the api doesn't promise that texts are read, and matches with a text are `SKIPPED` at once |
 | `anonSession.existingSecret` | required | Secret with the signing keys (api only) |
+| `tmdb.existingSecret`, `igdb.existingSecret` | `""` | Secrets with the keys of the services that have pictures (worker only) |
 | `otel.endpoint` | required | OTLP/HTTP base URL |
 | `extraEnv` | `[]` | Extra non-secret env vars for api and worker, list of `{name, value}` |
 | `api.replicas`, `api.resources` | `2`, 768Mi memory | Api Deployment |
@@ -84,6 +98,7 @@ new schema, so every migration must be backward compatible; see
 ## Rotating a Secret
 
 Edit the Secret, then run `kubectl rollout restart deployment/<release>-api` (and `-worker` for the database Secret, or only `-worker` for the key of the language model).
+A new key of TMDB or IGDB only needs a restart of the worker.
 Signing keys follow [docs/security/ANON_SESSIONS.md](../../../docs/security/ANON_SESSIONS.md).
 
 ## Pod security

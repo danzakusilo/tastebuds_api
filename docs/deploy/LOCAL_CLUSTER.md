@@ -135,6 +135,31 @@ scripts/k8s/dead-letters.sh repeat   # sends each of them once more
 A repeated message about a match does nothing when the match is older than 25 seconds, because nobody waits for it any more.
 `repeat` remembers what it has sent. If it breaks off in the middle, `show` still has everything.
 
+## Posters
+
+The cluster starts without keys for TMDB and IGDB, so films, series and games show an icon. With your own keys
+([how to get them](../../README.md#posters)), create the Secrets first:
+
+```bash
+source scripts/k8s/env.sh
+read -rs token    # the API Read Access Token of TMDB; it doesn't get into the history of the shell
+printf '%s' "$token" | kube -n tastebuds create secret generic tastebuds-tmdb --from-file=TASTEBUDS_TMDB_ACCESSTOKEN=/dev/stdin
+read -r id; read -rs secret    # of the app at Twitch, for IGDB
+printf 'TASTEBUDS_IGDB_CLIENTID=%s\nTASTEBUDS_IGDB_CLIENTSECRET=%s\n' "$id" "$secret" \
+  | kube -n tastebuds create secret generic tastebuds-igdb --from-env-file=/dev/stdin
+```
+
+Then add this to `deploy/k3d/tastebuds-core-values.yaml` and run `scripts/k8s/deploy-core.sh` again:
+
+```yaml
+tmdb:
+  existingSecret: tastebuds-tmdb
+igdb:
+  existingSecret: tastebuds-igdb
+```
+
+The worker leaves an event `fetch_covers` in Loki. `catalog_source_tmdb` in it says `key_refused` when a key is wrong.
+
 ## Using kubectl, Helm and psql
 
 In bash, from the repository root:
