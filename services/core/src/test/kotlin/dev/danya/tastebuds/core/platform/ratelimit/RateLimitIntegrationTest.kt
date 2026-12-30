@@ -38,6 +38,9 @@ import kotlin.test.assertTrue
         "tastebuds.rate-limit.rules[0].method=GET",
         "tastebuds.rate-limit.rules[0].pattern=/v1/meta",
         "tastebuds.rate-limit.rules[0].cost=2",
+        "tastebuds.rate-limit.rules[1].pattern=/v1/daily",
+        "tastebuds.rate-limit.rules[1].cost=1",
+        "tastebuds.rate-limit.rules[1].per-address-and-day=1",
         "tastebuds.cors.allowed-origins=https://app.example",
     ],
 )
@@ -126,6 +129,25 @@ class RateLimitIntegrationTest(
         get("/v1/anything", a).andExpect { status { isTooManyRequests() } }
         get("/v1/meta", "203.0.113.14").andExpect { status { isOk() } }
     }
+
+    @Test
+    fun `many networks of one IPv6 customer get the limit of four addresses, for the minute and the day`(output: CapturedOutput) {
+        // Each network stays below its own limit of 3 points.
+        val perMinute = (1..13).map { get("/v1/anything", "2001:db8:a:$it::1").andReturn().response.status }
+        assertEquals(List(12) { 401 } + 429, perMinute)
+        assertEquals("ip_network", limitedBy(output))
+        val perDay = (1..5).map { get("/v1/daily", "2001:db8:b:$it::1").andReturn().response.status }
+        assertEquals(List(4) { 401 } + 429, perDay)
+        assertEquals("ip_network_day", limitedBy(output))
+
+        listOf("2001:db8:c::1", "203.0.113.17").forEach { elsewhere ->
+            get("/v1/anything", elsewhere).andExpect { status { isUnauthorized() } }
+            get("/v1/daily", elsewhere).andExpect { status { isUnauthorized() } }
+        }
+        assertFalse("2001:db8" in output.all)
+    }
+
+    private fun limitedBy(output: CapturedOutput) = wideEvents(output).last { it.has("rate_limit") }.at("/rate_limit/limited_by").asString()
 
     @Test
     fun `unparsable client addresses share one bucket`() {

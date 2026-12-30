@@ -38,7 +38,8 @@ internal class CatalogConfiguration {
                 OpenLibrary(client, addresses.openLibrary),
                 MusicBrainz(client, addresses.musicBrainz),
             )
-        return MediaSources(sources, store, RedisRequestBudget(redis), properties.sourcesTimeout, observations)
+        val perDay = properties.newSearchesPerAddressAndDay
+        return MediaSources(sources, store, RedisRequestBudget(redis), perDay, properties.sourcesTimeout, observations)
     }
 
     @Bean

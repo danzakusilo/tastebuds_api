@@ -18,5 +18,18 @@ data class TastebudsProperties(
     data class Web(
         /** Upper bound for any request body; larger requests get 413. */
         val maxRequestBodySize: DataSize = DataSize.ofMegabytes(1),
-    )
+        /** An IPv6 network of the size /48 gets every limit of one client address this many times. */
+        val clientsPerIpv6Network: Int = 4,
+    ) {
+        init {
+            require(clientsPerIpv6Network in 1..MOST_CLIENTS) {
+                "tastebuds.web.clients-per-ipv6-network must be between 1 and $MOST_CLIENTS"
+            }
+        }
+
+        private companion object {
+            /** That many networks of the size /64 are in one /48. */
+            const val MOST_CLIENTS = 65_536
+        }
+    }
 }

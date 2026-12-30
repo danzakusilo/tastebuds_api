@@ -1,9 +1,9 @@
 package dev.danya.tastebuds.core.catalog
 
 import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
+import dev.danya.tastebuds.core.platform.ClientAddresses
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
-import dev.danya.tastebuds.core.platform.clientAddressKey
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
@@ -37,6 +37,7 @@ internal data class MediaPage(
 @ConditionalOnRole(Role.API)
 internal class MediaSearchController(
     private val mediaSearch: MediaSearch,
+    private val addresses: ClientAddresses,
 ) {
     @GetMapping("/search")
     fun search(
@@ -50,7 +51,7 @@ internal class MediaSearchController(
         if (text.typed.codePointCount(0, text.typed.length) !in SHORTEST_TEXT..LONGEST_TEXT) {
             throw SearchRefused("q must have $SHORTEST_TEXT to $LONGEST_TEXT characters.")
         }
-        return mediaSearch.search(text, kindsOf(kind), cursor, SearchCaller(session.sessionId, clientAddressKey(request)))
+        return mediaSearch.search(text, kindsOf(kind), cursor, SearchCaller(session.sessionId, addresses.of(request)))
     }
 
     private fun kindsOf(names: List<String>?): Set<MediaKind> {

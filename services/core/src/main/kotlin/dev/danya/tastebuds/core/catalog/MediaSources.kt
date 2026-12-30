@@ -5,6 +5,7 @@ import dev.danya.tastebuds.core.catalog.sources.MediaSource
 import dev.danya.tastebuds.core.catalog.sources.SourceAnswer
 import dev.danya.tastebuds.core.catalog.sources.SourceFailure
 import dev.danya.tastebuds.core.catalog.sources.SourceOutcome
+import dev.danya.tastebuds.core.platform.ClientAddress
 import dev.danya.tastebuds.observability.WideEvent
 import io.micrometer.observation.Observation
 import io.micrometer.observation.ObservationRegistry
@@ -32,7 +33,7 @@ internal class SourceRequest(
 /** Who searches. Both values identify people, so they are only for counting. */
 internal class SearchCaller(
     val session: UUID,
-    val address: String,
+    val addresses: List<ClientAddress>,
 )
 
 /**
@@ -43,6 +44,7 @@ internal class MediaSources(
     private val sources: List<MediaSource>,
     private val store: MediaStore,
     private val budget: RequestBudget,
+    private val perAddressAndDay: Int,
     private val timeout: Duration,
     private val observations: ObservationRegistry,
 ) : AutoCloseable {
@@ -79,9 +81,13 @@ internal class MediaSources(
         }
     }
 
-    /** Not null when [caller] has sent as many searches on to the sources as one person may. */
+    /** Not null when [caller] has sent as many searches on to the sources as one person may, in this minute or today. */
     private fun refusalOf(caller: SearchCaller): SourceAnswer? {
-        val limits = mapOf("session:${caller.session}" to PER_SESSION, "address:${caller.address}" to PER_ADDRESS)
+        val perDay = RequestLimit(perAddressAndDay, Duration.ofDays(1))
+        val limits =
+            mapOf("session:${caller.session}" to PER_SESSION) +
+                caller.addresses.associate { "address:${it.key}" to PER_ADDRESS * it.clients } +
+                caller.addresses.associate { "day:${it.key}" to perDay * it.clients }
         return when (val answer = budget.take(1, limits)) {
             BudgetAnswer.Granted -> null
             is BudgetAnswer.Refused -> SourceAnswer(SourceOutcome.OVER_LIMIT, retryAfter = answer.wait)
@@ -94,10 +100,10 @@ internal class MediaSources(
         source: MediaSource,
         caller: SearchCaller,
     ): SourceAnswer? {
-        val share = "address:${caller.address}:${source.name}"
-        return when (val answer = budget.take(source.requestsPerSearch, mapOf(share to shareOf(source), source.name to source.limit))) {
+        val shares = caller.addresses.associate { "address:${it.key}:${source.name}" to shareOf(source) * it.clients }
+        return when (val answer = budget.take(source.requestsPerSearch, shares + (source.name to source.limit))) {
             BudgetAnswer.Granted -> null
-            is BudgetAnswer.Refused if answer.name == share -> SourceAnswer(SourceOutcome.OVER_LIMIT, retryAfter = answer.wait)
+            is BudgetAnswer.Refused if answer.name in shares -> SourceAnswer(SourceOutcome.OVER_LIMIT, retryAfter = answer.wait)
             else -> SourceAnswer(SourceOutcome.BUSY)
         }
     }
