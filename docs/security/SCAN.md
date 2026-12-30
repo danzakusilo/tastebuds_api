@@ -10,7 +10,8 @@ scripts/security/scan.sh    # about two minutes; the first time it downloads ZAP
 ```
 
 **The scan empties the catalog and the takes of the local cluster**, so that it finds the same every time. Afterwards it puts the
-normal settings back.
+normal settings back, also when you stop it with Ctrl+C or close the terminal. That takes about half a minute. After a `kill -9`,
+run `scripts/k8s/up.sh`: it removes what the scan has left behind, except for its two works in the catalog.
 
 The workflow `scan` does the same on GitHub: every night when main has changed since the last good scan, by hand, and on pull
 requests that change the deployment, the scripts or the workflow. It needs no secrets. The reports are kept with the run for 14 days.
@@ -20,7 +21,8 @@ requests that change the deployment, the scripts or the workflow. It needs no se
 1. **The list is complete.** `endpoints.json` has to name every endpoint that Spring logs when the service starts, and no others.
 2. **Every answer has the security headers** that `missing-headers.jq` lists. ZAP doesn't look for most of them in JSON.
 3. **ZAP finds nothing new**, first by reading the answers and then by attacking the endpoints.
-4. **No attack made the service fail**, so no `500` and no restart. ZAP doesn't report those itself.
+4. **The attacks arrived:** at least 1,000 requests got past the login and the rate limits to our endpoints.
+5. **No attack made the service fail**, so no `500` and no restart. ZAP doesn't report those itself.
 
 A finding of risk Low or higher fails the scan. Informational ones are only shown, because some of them change from run to run.
 

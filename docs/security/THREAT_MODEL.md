@@ -205,4 +205,3 @@ The worst first. "Backlog" links to the item with the details.
 | One person can use up the daily limits of a shared address, or of a /48 with four /64 networks | Others there can't save takes or find anything new for a day | Limits for accounts, Phase 4 |
 | The id of a work tells when it was first found | A hint about a person with rare taste | [Backlog](../backlog/2026-12-30-media-id-tells-first-search.md) |
 | The answer to a search tells whether somebody has searched for the same text in the last day | A guess about a person can be confirmed, if one knows the exact text | [Backlog](../backlog/2026-12-30-search-tells-what-was-searched.md) |
-| Nobody has scanned the running service from outside | We don't know what we overlooked | ZAP in CI, Phase 1 |

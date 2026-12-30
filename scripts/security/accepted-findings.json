@@ -4,11 +4,6 @@
     "reason": "HTTP only: the scan talks to the api inside the cluster. TLS ends at the ingress, which the local cluster doesn't have. ZAP names any one endpoint for it."
   },
   {
-    "ids": ["90022", "status-500"],
-    "on": "ANY /error",
-    "reason": "Real, low: anyone can call the error page, and it answers 500 when there is no error to show. It tells nothing about the inside. docs/backlog/2026-12-30-error-page-fakes-failures.md"
-  },
-  {
     "ids": [
       "missing-header:cache-control",
       "missing-header:content-security-policy",

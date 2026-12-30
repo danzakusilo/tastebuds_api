@@ -59,9 +59,7 @@ if ! kube -n "$NAMESPACE" get secret tastebuds-anon-session >/dev/null 2>&1; the
 fi
 
 step "Release tastebuds-core with image $image"
-# The migration Job may take 10 minutes, so Helm waits longer than that.
-if ! helm_local upgrade --install tastebuds-core "$root/deploy/helm/tastebuds-core" --namespace "$NAMESPACE" \
-  -f "$root/deploy/k3d/tastebuds-core-values.yaml" --set "image.tag=${image#*:}" --wait --timeout 12m >&2; then
+if ! install_core "${image#*:}" >&2; then
   show_state "$NAMESPACE"
   echo "error: the release failed." >&2
   echo "Migration logs: source scripts/k8s/env.sh; kube -n $NAMESPACE logs job/tastebuds-core-migrate" >&2

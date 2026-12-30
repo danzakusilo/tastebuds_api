@@ -48,7 +48,9 @@ jobs:
     needs: changed
     if: needs.changed.outputs.scan == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # A normal run takes about 10 minutes. Every wait in the scripts has its own limit and says what was slow, so the limits here
+    # are above the sum of those waits. They only end what has no limit, such as a download or the build.
+    timeout-minutes: 145
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -57,8 +59,11 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: scripts/k8s/up.sh
+        timeout-minutes: 80
       - run: scripts/k8s/smoke.sh
+        timeout-minutes: 10
       - run: scripts/security/scan.sh
+        timeout-minutes: 50
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

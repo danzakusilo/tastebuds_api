@@ -27,6 +27,15 @@ PATH="$tools_bin:$PATH"
 kube() { kubectl --context "$KUBE_CONTEXT" "$@"; }
 helm_local() { helm --kube-context "$KUBE_CONTEXT" "$@"; }
 
+# install_core <image tag> [more arguments for Helm]: core with the normal settings of this cluster, whatever it has now.
+# The migration Job may take 10 minutes, so Helm waits longer than that.
+install_core() {
+  local tag="$1"
+  shift
+  helm_local upgrade --install tastebuds-core "$root/deploy/helm/tastebuds-core" --namespace "$NAMESPACE" \
+    -f "$root/deploy/k3d/tastebuds-core-values.yaml" --set "image.tag=$tag" --wait --timeout 12m "$@"
+}
+
 # retry <attempts> <delay-seconds> <command...>
 retry() {
   local attempts="$1" delay="$2" attempt=1 status
