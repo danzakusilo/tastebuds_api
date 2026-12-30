@@ -122,6 +122,15 @@ class RedisRateLimiterTest {
     }
 
     @Test
+    fun `a key for several clients gets every allowance that many times`() {
+        val limiter = limiter()
+        val key = uniqueKey().copy(clients = 4)
+        assertEquals(RateLimitDecision.Allowed(0), limiter.tryConsume(key, 12))
+        assertIs<RateLimitDecision.Rejected>(limiter.tryConsume(key, 1))
+        assertEquals(RateLimitDecision.Allowed(7), limiter.tryConsumeForDay(key, "PUT /v1/x", 2))
+    }
+
+    @Test
     fun `session keys use the session bucket configuration`() {
         val limiter = limiter(sessionProperties)
         val session = ClientKey("as:" + UUID.randomUUID(), ClientKeyType.SESSION)

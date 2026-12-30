@@ -7,6 +7,7 @@ import dev.danya.tastebuds.core.catalog.sources.Found
 import dev.danya.tastebuds.core.catalog.sources.FoundMedia
 import dev.danya.tastebuds.core.catalog.sources.MediaSource
 import dev.danya.tastebuds.core.catalog.sources.SourceGuard
+import dev.danya.tastebuds.core.platform.ClientAddress
 import io.micrometer.observation.ObservationRegistry
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -50,8 +51,8 @@ internal class AskingSourcesTest(
         text: String,
         vararg sources: MediaSource,
         budget: RequestBudget = RequestBudget { _, _ -> BudgetAnswer.Granted },
-    ) = MediaSources(sources.toList(), store, budget, Duration.ofSeconds(5), ObservationRegistry.NOOP).use {
-        MediaSearch(it, store).search(SearchText(text), setOf(MediaKind.ANIME), null, SearchCaller(UUID.randomUUID(), "ip"))
+    ) = MediaSources(sources.toList(), store, budget, PER_DAY, Duration.ofSeconds(5), ObservationRegistry.NOOP).use {
+        MediaSearch(it, store).search(SearchText(text), setOf(MediaKind.ANIME), null, SearchCaller(UUID.randomUUID(), addresses))
     }
 
     @Test
@@ -83,23 +84,45 @@ internal class AskingSourcesTest(
 
     @Test
     fun `one address gets half of what a source allows, and is told when it can ask again`() {
-        val limits = mutableMapOf<String, RequestLimit>()
-        val budget =
-            RequestBudget { _, asked ->
-                limits += asked
-                if ("address:ip:empty" in
-                    asked
-                ) {
-                    BudgetAnswer.Refused("address:ip:empty", Duration.ofMillis(4_200))
-                } else {
-                    BudgetAnswer.Granted
-                }
-            }
+        val budget = RefusingBudget("address:ip:empty")
 
         val refusal = assertFailsWith<TooManySearches> { search("half of it", nothing, budget = budget) }
 
         assertEquals("5", refusal.headers.getFirst(HttpHeaders.RETRY_AFTER))
-        assertEquals(RequestLimit(10, Duration.ofMinutes(1)), limits["address:ip:empty"])
-        assertEquals(nothing.limit, limits["empty"])
+        assertEquals(RequestLimit(10, Duration.ofMinutes(1)), budget.limits["address:ip:empty"])
+        assertEquals(nothing.limit, budget.limits["empty"])
+    }
+
+    @Test
+    fun `an address has a limit for the day, and the network around it four times every limit of an address`() {
+        listOf("day:ip", "day:network", "address:network", "address:network:empty").forEach { name ->
+            assertFailsWith<TooManySearches>(name) { search("refused by $name", nothing, budget = RefusingBudget(name)) }
+        }
+        val budget = RefusingBudget(null)
+        search("allowed", nothing, budget = budget)
+
+        assertEquals(RequestLimit(PER_DAY, Duration.ofDays(1)), budget.limits["day:ip"])
+        listOf("day:ip" to "day:network", "address:ip" to "address:network", "address:ip:empty" to "address:network:empty")
+            .forEach { (address, network) -> assertEquals(budget.limits.getValue(address) * 4, budget.limits[network], network) }
+    }
+
+    /** Refuses as soon as the budget called [name] is asked for. */
+    private class RefusingBudget(
+        private val name: String?,
+    ) : RequestBudget {
+        val limits = mutableMapOf<String, RequestLimit>()
+
+        override fun take(
+            requests: Int,
+            limits: Map<String, RequestLimit>,
+        ): BudgetAnswer {
+            this.limits += limits
+            return if (name != null && name in limits) BudgetAnswer.Refused(name, Duration.ofMillis(4_200)) else BudgetAnswer.Granted
+        }
+    }
+
+    private companion object {
+        const val PER_DAY = 1_000
+        val addresses = listOf(ClientAddress("ip", clients = 1), ClientAddress("network", clients = 4))
     }
 }

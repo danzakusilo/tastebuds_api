@@ -5,6 +5,7 @@ import org.springframework.mock.web.MockHttpServletRequest
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class IpClientKeyResolverTest {
@@ -32,6 +33,16 @@ class IpClientKeyResolverTest {
         val expected = ClientKey("ip4:203.0.113.7", ClientKeyType.IP4)
         assertEquals(expected, key("::ffff:203.0.113.7"))
         assertEquals(expected, key("::ffff:cb00:7107"))
+    }
+
+    @Test
+    fun `only an IPv6 address has a network around it, for several clients`() {
+        fun network(address: String) = Ipv6NetworkKeyResolver(clients = 4).resolve(MockHttpServletRequest().apply { remoteAddr = address })
+        val expected = ClientKey("ip6:2001:db8:85a3::/48", ClientKeyType.IP6_NETWORK, clients = 4)
+        assertEquals(expected, network("2001:db8:85a3::1"))
+        assertEquals(expected, network("2001:db8:85a3:ffff::1"))
+        assertNotEquals(expected, network("2001:db8:85a4::1"))
+        listOf("203.0.113.7", "::ffff:203.0.113.7", "not-an-ip").forEach { assertNull(network(it), it) }
     }
 
     @Test

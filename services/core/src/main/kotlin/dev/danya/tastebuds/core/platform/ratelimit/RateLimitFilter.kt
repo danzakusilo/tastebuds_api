@@ -14,8 +14,8 @@ import org.springframework.web.util.pattern.PathPatternParser
 internal enum class RateLimitOutcome { ALLOWED, REJECTED, UNAVAILABLE }
 
 /**
- * Draws the request's cost from each applicable bucket: session first, then IP, then the daily one of the IP when the rule
- * has a limit for the day.
+ * Draws the request's cost from each applicable bucket: session first, then IP, then the IPv6 network around it. When the rule
+ * has a limit for the day, the daily ones of the IP and the network follow.
  * Not a Spring bean: it lives in the security chain only.
  */
 internal class RateLimitFilter(
@@ -48,7 +48,7 @@ internal class RateLimitFilter(
             ?.put("rate_limit.cost", cost.tokens)
         address?.let { event?.put("rate_limit.key_type", it.type) }
         var smallestRemaining: Long? = null
-        for (bucket in buckets(resolved, address, cost)) {
+        for (bucket in buckets(resolved, cost)) {
             when (val decision = bucket.draw()) {
                 is RateLimitDecision.Allowed -> smallestRemaining = minOf(smallestRemaining ?: decision.remaining, decision.remaining)
                 is RateLimitDecision.Rejected -> {
@@ -69,16 +69,21 @@ internal class RateLimitFilter(
 
     private fun buckets(
         resolved: List<ClientKey>,
-        address: ClientKey?,
         cost: RequestCost,
     ): List<Bucket> {
-        val always =
-            resolved.map { key ->
-                Bucket(if (key.type == ClientKeyType.SESSION) "session" else "ip") { limiter.tryConsume(key, cost.tokens) }
-            }
-        if (address == null || cost.perAddressAndDay == null) return always
-        return always + Bucket("ip_day") { limiter.tryConsumeForDay(address, cost.rule, cost.perAddressAndDay) }
+        val always = resolved.map { key -> Bucket(nameOf(key)) { limiter.tryConsume(key, cost.tokens) } }
+        if (cost.perAddressAndDay == null) return always
+        val addresses = resolved.filter { it.type != ClientKeyType.SESSION }
+        return always +
+            addresses.map { key -> Bucket("${nameOf(key)}_day") { limiter.tryConsumeForDay(key, cost.rule, cost.perAddressAndDay) } }
     }
+
+    private fun nameOf(key: ClientKey) =
+        when (key.type) {
+            ClientKeyType.SESSION -> "session"
+            ClientKeyType.IP6_NETWORK -> "ip_network"
+            else -> "ip"
+        }
 
     private fun reject(
         request: HttpServletRequest,

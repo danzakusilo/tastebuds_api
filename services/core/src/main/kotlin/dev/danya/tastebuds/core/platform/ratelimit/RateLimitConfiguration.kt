@@ -2,6 +2,7 @@ package dev.danya.tastebuds.core.platform.ratelimit
 
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
+import dev.danya.tastebuds.core.platform.TastebudsProperties
 import dev.danya.tastebuds.core.platform.security.AnonSessionTokens
 import io.lettuce.core.RedisClient
 import io.lettuce.core.resource.ClientResources
@@ -18,7 +19,7 @@ import org.springframework.web.filter.CorsFilter
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnRole(Role.API)
 @ConditionalOnBooleanProperty("tastebuds.rate-limit.enabled", matchIfMissing = true)
-@EnableConfigurationProperties(RateLimitProperties::class)
+@EnableConfigurationProperties(RateLimitProperties::class, TastebudsProperties::class)
 internal class RateLimitConfiguration {
     @Bean(destroyMethod = "shutdown")
     fun rateLimitRedisClient(
@@ -49,8 +50,10 @@ internal class RateLimitConfiguration {
         sessions: ObjectProvider<AnonSessionTokens>,
         limiter: RateLimiter,
         properties: RateLimitProperties,
+        tastebuds: TastebudsProperties,
     ): Customizer<HttpSecurity> {
-        val resolvers = listOfNotNull(sessions.ifAvailable?.let { AnonSessionClientKeyResolver(it) }, keys)
+        val network = Ipv6NetworkKeyResolver(tastebuds.web.clientsPerIpv6Network)
+        val resolvers = listOfNotNull(sessions.ifAvailable?.let { AnonSessionClientKeyResolver(it) }, keys, network)
         val filter = RateLimitFilter(resolvers, RequestCostResolver(properties), limiter)
         // CorsFilter = org.springframework.web.filter.CorsFilter
         return Customizer { http -> http.addFilterAfter(filter, CorsFilter::class.java) }

@@ -10,12 +10,14 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.UnknownHostException
 
-internal enum class ClientKeyType { IP4, IP6, INVALID, SESSION }
+internal enum class ClientKeyType { IP4, IP6, IP6_NETWORK, INVALID, SESSION }
 
 /** [value] is the bucket identity. Never log it or put it in a wide event or response; [type] is safe to record. */
 internal data class ClientKey(
     val value: String,
     val type: ClientKeyType,
+    /** How many clients the bucket is for. It gets the allowance of one that many times. */
+    val clients: Int = 1,
 )
 
 /** Chooses one bucket a request draws from; null when this resolver has no key for the request. */
@@ -86,5 +88,19 @@ internal class IpClientKeyResolver : ClientKeyResolver {
                 }
             return groups.joinToString(":") + "::/64"
         }
+    }
+}
+
+/**
+ * Keys an IPv6 address by its /48 network too, because a provider gives one customer up to 65,536 networks of the size /64.
+ * Many homes can share a /48 as well, so it counts as several [clients]. Null for every other address.
+ */
+internal class Ipv6NetworkKeyResolver(
+    private val clients: Int,
+) : ClientKeyResolver {
+    override fun resolve(request: HttpServletRequest): ClientKey? {
+        val address = IpClientKeyResolver.keyFor(request.remoteAddr).takeIf { it.type == ClientKeyType.IP6 } ?: return null
+        val network = address.value.removeSuffix("::/64").substringBeforeLast(':') + "::/48"
+        return ClientKey(network, ClientKeyType.IP6_NETWORK, clients)
     }
 }

@@ -9,7 +9,9 @@ import java.time.Duration
 internal data class RequestLimit(
     val requests: Int,
     val window: Duration,
-)
+) {
+    operator fun times(clients: Int) = copy(requests = requests * clients)
+}
 
 internal sealed interface BudgetAnswer {
     data object Granted : BudgetAnswer

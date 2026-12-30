@@ -121,6 +121,7 @@ tastebuds:
     allowed-origins: []
   web:
     max-request-body-size: 1MB # applies to every request body; bigger uploads get their own route-level limit later
+    clients-per-ipv6-network: 4 # a /48 gets every limit of an address this often: many homes, or one attacker with 65,536 /64s
   anon-session:
     # Signed bearer tokens for signed-out users, docs/security/ANON_SESSIONS.md. Signing keys come from a secret, never
     # from this file: TASTEBUDS_ANONSESSION_SIGNINGKEYS_0_ID / TASTEBUDS_ANONSESSION_SIGNINGKEYS_0_SECRET (Base64,
@@ -164,6 +165,7 @@ tastebuds:
     user-agent: media-catalog/1.0
     # For the whole deployment. Raise it to 200 together with contact details in user-agent, never without them.
     wikidata-requests-per-minute: 10
+    new-searches-per-address-and-day: 1000 # what they find is stored; after that a search finds only what we already have
     sources-timeout: 2500ms # for all sources together; what is missing by then is left out
     sources:
       open-library: https://openlibrary.org

@@ -339,6 +339,26 @@ class MediaSearchIntegrationTest(
     }
 
     @Test
+    fun `what the networks of one IPv6 customer have used up is refused to each of them, but not to others`() {
+        fake.answer("anilist", aniListPage(anime(1, "Something else")))
+        val network = "ip6:2001:db8:1::/48"
+        val limits =
+            listOf(
+                "address:$network" to RequestLimit(160, Duration.ofMinutes(1)),
+                "day:$network" to RequestLimit(4_000, Duration.ofDays(1)),
+            )
+        limits.forEach { (name, limit) ->
+            redis.delete(redis.keys("catalog:*"))
+            assertEquals(BudgetAnswer.Granted, RedisRequestBudget(redis).take(limit.requests, mapOf(name to limit)))
+
+            fun status(address: String) = search("q" to "$name $address", "kind" to "ANIME", address = address).status
+            assertEquals(429, status("2001:db8:1:ffff::1"), name)
+            assertEquals(200, status("2001:db8:2:ffff::1"), name)
+            assertEquals(200, status("10.0.0.1"), name)
+        }
+    }
+
+    @Test
     fun `a text with too little in it finds nothing and asks nobody`() {
         fake.answer("anilist", aniListPage(anime(1, "A")))
 

@@ -225,6 +225,20 @@ class RateLimitFilterTest {
     }
 
     @Test
+    fun `an IPv6 address also counts for the network around it, for the day too`() {
+        val address = ClientKey("ip6:2001:db8:1:2::/64", ClientKeyType.IP6)
+        val network = ClientKey("ip6:2001:db8:1::/48", ClientKeyType.IP6_NETWORK, clients = 4)
+        val limiter = FakeLimiter(RateLimitDecision.Allowed(9), dayDecision = RateLimitDecision.Allowed(3))
+        val filter =
+            RateLimitFilter(listOf(IpClientKeyResolver(), Ipv6NetworkKeyResolver(clients = 4)), RequestCostResolver(properties), limiter)
+        val request = MockHttpServletRequest("GET", "/v1/daily").apply { remoteAddr = "2001:db8:1:2::3" }
+        filter.doFilter(request, MockHttpServletResponse(), MockFilterChain())
+
+        assertEquals(listOf(address, network), limiter.keys)
+        assertEquals(listOf(Triple(address, "GET /v1/daily", 5L), Triple(network, "GET /v1/daily", 5L)), limiter.days)
+    }
+
+    @Test
     fun `paths outside v1 are never limited`() {
         listOf("/actuator/health/liveness", "/error", "/").forEach { path ->
             val run = run(RateLimitDecision.Rejected(0, 1, RejectReason.TOKENS), path)

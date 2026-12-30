@@ -59,7 +59,10 @@ internal interface RateLimiter {
         cost: Long,
     ): RateLimitDecision
 
-    /** Counts one request of [key] that matches [rule]: [most] are allowed in the 24 hours that begin with the first one. */
+    /**
+     * Counts one request of [key] that matches [rule]: [most] for each of its clients are allowed in the 24 hours that begin
+     * with the first one.
+     */
     fun tryConsumeForDay(
         key: ClientKey,
         rule: String,
@@ -69,13 +72,11 @@ internal interface RateLimiter {
 
 internal class RedisRateLimiter(
     private val proxyManager: () -> ProxyManager<String>?,
-    properties: RateLimitProperties,
+    private val properties: RateLimitProperties,
     private val nanoTime: () -> Long = System::nanoTime,
 ) : RateLimiter {
-    private val ipConfiguration = configuration(properties.capacity, properties.refillTokens, properties.refillPeriod)
     private val sessionConfiguration =
         configuration(properties.session.capacity, properties.session.refillTokens, properties.session.refillPeriod)
-    private val ipPrefix = bucketKeyPrefix(properties)
     private val sessionPrefix = sessionBucketKeyPrefix(properties)
     private val lastWarn = AtomicLong(NEVER)
     private val inFlight = KeyInFlightLimit(MAX_IN_FLIGHT_PER_KEY)
@@ -84,9 +85,10 @@ internal class RedisRateLimiter(
         key: ClientKey,
         cost: Long,
     ): RateLimitDecision {
-        val isSession = key.type == ClientKeyType.SESSION
-        val configuration = if (isSession) sessionConfiguration else ipConfiguration
-        return draw((if (isSession) sessionPrefix else ipPrefix) + key.value, configuration, cost)
+        if (key.type == ClientKeyType.SESSION) return draw(sessionPrefix + key.value, sessionConfiguration, cost)
+        val configuration =
+            configuration(properties.capacity * key.clients, properties.refillTokens * key.clients, properties.refillPeriod)
+        return draw(bucketKeyPrefix(properties, key.clients) + key.value, configuration, cost)
     }
 
     override fun tryConsumeForDay(
@@ -94,10 +96,11 @@ internal class RedisRateLimiter(
         rule: String,
         most: Long,
     ): RateLimitDecision {
+        val mostOfAll = most * key.clients
         // Everything comes back at once after the day. Spread over the day, a client could send twice as many in the first one.
         val configuration =
-            BucketConfiguration.builder().addLimit { it.capacity(most).refillIntervally(most, Duration.ofDays(1)) }.build()
-        return draw(dailyBucketKey(key, rule, most), configuration, cost = 1)
+            BucketConfiguration.builder().addLimit { it.capacity(mostOfAll).refillIntervally(mostOfAll, Duration.ofDays(1)) }.build()
+        return draw(dailyBucketKey(key, rule, mostOfAll), configuration, cost = 1)
     }
 
     private fun draw(
@@ -218,9 +221,11 @@ internal object RateLimitRedis {
             .build()
 }
 
-/** `rl:<capacity>-<refillTokens>-<refillPeriodMillis>:`, e.g. `rl:120-120-60000:`. */
-internal fun bucketKeyPrefix(properties: RateLimitProperties): String =
-    "rl:${properties.capacity}-${properties.refillTokens}-${properties.refillPeriod.toMillis()}:"
+/** `rl:<capacity>-<refillTokens>-<refillPeriodMillis>:`, e.g. `rl:120-120-60000:`, and `rl:480-480-60000:` for 4 [clients]. */
+internal fun bucketKeyPrefix(
+    properties: RateLimitProperties,
+    clients: Int = 1,
+): String = "rl:${properties.capacity * clients}-${properties.refillTokens * clients}-${properties.refillPeriod.toMillis()}:"
 
 /** `rl:<capacity>-<refillTokens>-<refillPeriodMillis>:` of the session bucket; session keys add `as:<uuid>`. */
 internal fun sessionBucketKeyPrefix(properties: RateLimitProperties): String =
