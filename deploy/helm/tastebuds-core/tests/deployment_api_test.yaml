@@ -42,7 +42,7 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.template.spec.containers[0].env
-          count: 10
+          count: 12
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: REDIS_HOST, value: ci-redis}
@@ -61,6 +61,33 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: {name: DATABASE_URL, value: "jdbc:postgresql://ci-db-rw:5432/tastebuds"}
+
+  - it: gets kafka, and knows whether the worker reads without getting the key
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: KAFKA_BOOTSTRAP_SERVERS, value: "ci-kafka:9092"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TASTEBUDS_READING_ENABLED, value: "true"}
+      - notExists:
+          path: "spec.template.spec.containers[0].env[?(@.name == 'TASTEBUDS_ANTHROPIC_APIKEY')]"
+
+  - it: promises no reading without a key
+    set:
+      anthropic.existingSecret: ""
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TASTEBUDS_READING_ENABLED, value: "false"}
+
+  - it: promises no reading without a worker
+    set:
+      worker.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: TASTEBUDS_READING_ENABLED, value: "false"}
 
   - it: probes the health groups on the management port
     asserts:

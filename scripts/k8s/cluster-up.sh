@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates the local cluster with Postgres and Redis, or resumes it, and checks the database roles.
+# Creates the local cluster with Postgres, Redis and Kafka, or resumes it, and checks the database roles.
 # Safe to run again at any time. See docs/deploy/LOCAL_CLUSTER.md.
 set -euo pipefail
 
@@ -80,6 +80,13 @@ helm_local upgrade --install cnpg cloudnative-pg --repo https://cloudnative-pg.g
 step "Namespace $NAMESPACE"
 kube apply -f "$manifests/namespaces.yaml" >&2
 
+# The namespace refuses pods without the restricted settings, and the operator only writes them into its pods with this provider.
+step "Strimzi operator (Kafka)"
+helm_local upgrade --install strimzi oci://quay.io/strimzi-helm/strimzi-kafka-operator --version 1.4.0 \
+  --namespace strimzi-system --create-namespace --hide-notes --wait --timeout 5m \
+  --set "watchNamespaces={$NAMESPACE}" \
+  --set 'extraEnvs[0].name=STRIMZI_POD_SECURITY_PROVIDER_CLASS,extraEnvs[0].value=restricted' >&2
+
 step "Database passwords"
 create_login_secret tastebuds-db-migrator migrator
 create_login_secret tastebuds-db-app tastebuds_app
@@ -90,7 +97,10 @@ retry 12 5 kube apply -f "$manifests/postgres.yaml" >&2   # the operator's webho
 step "Redis"
 kube apply -f "$manifests/redis.yaml" >&2
 
-step "Waiting for Postgres, its roles and Redis (the first image pull can take minutes)"
+step "Kafka and the made-up language model"
+kube apply -f "$manifests/kafka.yaml" -f "$manifests/made-up-model.yaml" >&2
+
+step "Waiting for Postgres, its roles, Redis, Kafka and the made-up model (the first image pull can take minutes)"
 if ! kube -n "$NAMESPACE" wait --for=condition=Ready cluster/tastebuds-db --timeout=600s >&2; then
   show_state "$NAMESPACE"
   kube -n "$NAMESPACE" get cluster tastebuds-db >&2 || true
@@ -105,6 +115,15 @@ fi
 if ! kube -n "$NAMESPACE" rollout status deployment/redis --timeout=180s >&2; then
   show_state "$NAMESPACE"
   not_ready "Redis" 180
+fi
+
+if ! kube -n "$NAMESPACE" wait --for=condition=Ready kafka/tastebuds --timeout=600s >&2; then
+  show_state "$NAMESPACE"
+  not_ready "Kafka" 600
+fi
+if ! kube -n "$NAMESPACE" rollout status deployment/made-up-model --timeout=180s >&2; then
+  show_state "$NAMESPACE"
+  not_ready "the made-up model" 180
 fi
 
 step "Checking the database roles (docs/deploy/DATABASE.md)"
@@ -124,5 +143,5 @@ check_database "memberships" \
 check_database "pgvector extensions" \
   "select count(*) from pg_extension where extname = 'vector'" "1"
 
-echo "Platform ready: Postgres tastebuds-db and Redis in namespace $NAMESPACE."
+echo "Platform ready: Postgres tastebuds-db, Redis and Kafka in namespace $NAMESPACE."
 echo "Use the cluster from bash: source $root/scripts/k8s/env.sh, then kube ... and helm_local ... (docs/deploy/LOCAL_CLUSTER.md)."

@@ -9,6 +9,10 @@ database:
   migratorSecret: tastebuds-db-migrator
 redis:
   host: redis.tastebuds.svc
+kafka:
+  bootstrapServers: tastebuds-kafka-bootstrap.tastebuds.svc:9092
+anthropic:
+  existingSecret: tastebuds-anthropic
 anonSession:
   existingSecret: tastebuds-anon-session
 otel:
@@ -16,6 +20,9 @@ otel:
 api:
   replicas: 1
 extraEnv:
+  # The made-up model of deploy/k8s/local/made-up-model.yaml, which costs nothing.
+  - name: TASTEBUDS_ANTHROPIC_URL
+    value: http://made-up-model.tastebuds.svc
   # Demo limits for scripts/k8s/smoke.sh: every port-forwarded request shares the loopback IP bucket, so the IP bucket
   # is large and the session bucket small, and the session bucket is the one that rejects. Defaults: application.yaml.
   - name: TASTEBUDS_RATELIMIT_CAPACITY

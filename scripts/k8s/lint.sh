@@ -8,7 +8,7 @@ HELM_IMAGE=helmunittest/helm-unittest:4.3.0-1.2.1   # Helm 4.3.0 + helm-unittest
 KUBECONFORM_IMAGE=ghcr.io/yannh/kubeconform:v0.8.0
 TRIVY_IMAGE=aquasec/trivy:0.76.2
 KUBERNETES_VERSION=1.34.12                          # newest schemas published for kubeconform
-# CRD schemas (CloudNativePG Cluster, DatabaseRole), pinned to a CRDs-catalog commit of 2026-11-01.
+# CRD schemas (CloudNativePG Cluster, DatabaseRole; Strimzi Kafka, KafkaNodePool), pinned to a CRDs-catalog commit of 2026-11-01.
 CRD_SCHEMAS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/61bcda00d70c1f40e6f4a5e51b5c159aac932860/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 CHART=deploy/helm/tastebuds-core
 CI_VALUES=$CHART/ci/ci-values.yaml

@@ -58,6 +58,12 @@ if ! kube -n "$NAMESPACE" get secret tastebuds-anon-session >/dev/null 2>&1; the
     | kube -n "$NAMESPACE" create -f - >&2
 fi
 
+step "Key of the language model"
+# Not a real one: the made-up model of the cluster takes any (docs/deploy/LOCAL_CLUSTER.md).
+if ! kube -n "$NAMESPACE" get secret tastebuds-anthropic >/dev/null 2>&1; then
+  kube -n "$NAMESPACE" create secret generic tastebuds-anthropic --from-literal=TASTEBUDS_ANTHROPIC_APIKEY=made-up >&2
+fi
+
 step "Release tastebuds-core with image $image"
 if ! install_core "${image#*:}" >&2; then
   show_state "$NAMESPACE"
