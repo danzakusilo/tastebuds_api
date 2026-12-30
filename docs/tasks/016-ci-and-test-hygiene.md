@@ -1,6 +1,6 @@
 # 016 — Pin GitHub Actions to commits, make `@WithMockUser` work, stop ignoring `docs/build/`
 
-- **Status:** READY
+- **Status:** HANDOFF
 - **Phase:** 1
 - **Planned by:** claude-opus-5-6 on 2026-12-26
 - **Depends on:** none
@@ -93,7 +93,7 @@ hash of the commit behind it (the `^{}` line of `git ls-remote`), which is the o
 The starter brings `spring-security-test` with it.
 
 **2.2 Lockfile.** Run both commands from `docs/build/DEPENDENCY_LOCKING.md`, in that order. `services/core/gradle.lockfile`
-gains exactly two lines (`spring-boot-security-test` and `spring-boot-starter-security-test`, both 4.1.2, test
+gains exactly two lines (`spring-boot-security-test` and `spring-boot-starter-security-test`, both 4.1.4, test
 configurations only). The first command also changes a comment in `build-logic/gradle.lockfile`, which is outside the
 allowed paths; the second command changes it back. Check that `git status` does not list that file at the end.
 
@@ -117,7 +117,9 @@ Add `!/docs/build/` directly after `!**/src/test/**/build/`. It must come after 
 matching rule wins. No other line changes.
 
 ## Assumptions verified
-Checked on 2026-12-26 in a scratch clone of `origin/main` (`837289a`) with all three changes applied.
+Checked on 2026-12-26 in a scratch clone of `origin/main` (`837289a`) with all three changes applied. Checked again on
+2026-12-30 on `b173c11`, after the update to Spring Boot 4.1.4: the tags, `@WithMockUser` and the handler assertion with both
+dependencies, the lockfiles, `.gitignore`, actionlint and `./gradlew check`. Only the version in §2.2 had changed.
 
 | Claim | How checked |
 |---|---|
