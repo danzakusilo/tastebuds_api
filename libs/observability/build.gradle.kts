@@ -10,6 +10,7 @@ dependencies {
     implementation(libs.findLibrary("otel-logback-appender").get())
     compileOnly("org.springframework.boot:spring-boot-autoconfigure")
     compileOnly("org.springframework:spring-webmvc")
+    compileOnly("io.micrometer:micrometer-observation")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     compileOnly("ch.qos.logback:logback-classic")
 

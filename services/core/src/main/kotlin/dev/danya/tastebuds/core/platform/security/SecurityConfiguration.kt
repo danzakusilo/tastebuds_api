@@ -1,6 +1,7 @@
 package dev.danya.tastebuds.core.platform.security
 
 import dev.danya.tastebuds.core.platform.TastebudsProperties
+import jakarta.servlet.DispatcherType
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -11,6 +12,7 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter
 import org.springframework.security.web.savedrequest.NullRequestCache
+import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
@@ -44,7 +46,8 @@ class SecurityConfiguration {
                 authorize(HttpMethod.DELETE, "/v1/me/takes/*", hasAuthority(ANON_SESSION_AUTHORITY))
                 // Probes and build info on the management port (never exposed through the ingress).
                 authorize(EndpointRequest.to("health", "info"), permitAll)
-                authorize("/error", permitAll)
+                // The page for errors, but only when the server itself goes there. Called from outside it is like any unknown path.
+                authorize(DispatcherTypeRequestMatcher(DispatcherType.ERROR), permitAll)
                 // Anything else needs a signed-in account (Phase 4 grants ROLE_USER). Not `authenticated`: anonymous
                 // sessions authenticate too, and anyone can create one. Endpoints open to them get their own rule.
                 authorize(anyRequest, hasRole("USER"))

@@ -1,23 +1,17 @@
 package dev.danya.tastebuds.core.takes
 
+import dev.danya.tastebuds.core.RecordedSpans
 import dev.danya.tastebuds.core.TestcontainersConfiguration
 import dev.danya.tastebuds.core.platform.ratelimit.RateLimitProperties
-import io.opentelemetry.context.Context
-import io.opentelemetry.sdk.trace.ReadWriteSpan
-import io.opentelemetry.sdk.trace.ReadableSpan
-import io.opentelemetry.sdk.trace.SpanProcessor
-import io.opentelemetry.sdk.trace.data.SpanData
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -33,7 +27,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.Callable
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -43,34 +36,15 @@ import kotlin.test.assertTrue
 @SpringBootTest(properties = ["tastebuds.takes.max-per-session=3"])
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration::class, TakesIntegrationTest.Spans::class)
+@Import(TestcontainersConfiguration::class, RecordedSpans::class)
 @ExtendWith(OutputCaptureExtension::class)
 class TakesIntegrationTest(
     @Autowired private val mockMvc: MockMvc,
     @Autowired private val jdbc: JdbcClient,
     @Autowired private val flyway: Flyway,
     @Autowired private val rateLimit: RateLimitProperties,
+    @Autowired private val spans: RecordedSpans,
 ) {
-    @TestConfiguration(proxyBeanMethods = false)
-    class Spans {
-        @Bean
-        fun recordingSpanProcessor(): SpanProcessor =
-            object : SpanProcessor {
-                override fun onStart(
-                    parent: Context,
-                    span: ReadWriteSpan,
-                ) = Unit
-
-                override fun isStartRequired() = false
-
-                override fun onEnd(span: ReadableSpan) {
-                    spans += span.toSpanData()
-                }
-
-                override fun isEndRequired() = true
-            }
-    }
-
     private data class Answer(
         val status: Int,
         val contentType: String?,
@@ -293,15 +267,9 @@ class TakesIntegrationTest(
         assertEquals(200, save("""{"text": "$word"}""").status)
 
         assertContains(output.all, "no_canary")
-        assertTrue(spans.size > answers.size, "$spans")
+        assertTrue(spans.ended.size > answers.size, "$spans")
         assertFalse(word in output.all)
         assertFalse(word in spans.toString())
-        // The events of a span, such as an exception with its message, are not in its text.
-        assertFalse(word in spans.flatMap { it.events }.map { it.attributes }.toString())
         assertFalse((answers + failed).any { word in it.body.toString() })
-    }
-
-    companion object {
-        private val spans = CopyOnWriteArrayList<SpanData>()
     }
 }

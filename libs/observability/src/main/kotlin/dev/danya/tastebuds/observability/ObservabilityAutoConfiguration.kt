@@ -2,6 +2,7 @@ package dev.danya.tastebuds.observability
 
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.LoggerContext
+import io.micrometer.observation.ObservationFilter
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender
 import org.springframework.beans.factory.InitializingBean
@@ -37,6 +38,17 @@ class ObservabilityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     fun wideEventSink(): WideEventSink = Slf4jWideEventSink()
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(ObservationFilter::class)
+    class HttpSpans {
+        /**
+         * Takes the address out of the spans of all HTTP requests, those that we get and those that Spring's clients send. It
+         * holds ids and search words, which tell what somebody likes. The attribute `uri` has the route.
+         */
+        @Bean
+        fun addressRemover() = ObservationFilter { it.removeHighCardinalityKeyValue("http.url") }
+    }
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)

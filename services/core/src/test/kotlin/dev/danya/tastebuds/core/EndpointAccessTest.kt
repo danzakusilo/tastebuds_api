@@ -6,9 +6,12 @@ import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.web.server.context.WebServerInitializedEvent
 import org.springframework.context.annotation.Import
 import org.springframework.context.event.EventListener
@@ -44,10 +47,12 @@ import kotlin.test.assertNotNull
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@Import(TestcontainersConfiguration::class, EndpointAccessTest.StartedServers::class)
+@Import(TestcontainersConfiguration::class, RecordedSpans::class, EndpointAccessTest.StartedServers::class)
+@ExtendWith(OutputCaptureExtension::class)
 class EndpointAccessTest(
     @Autowired private val started: StartedServers,
     @Autowired private val jdbc: JdbcClient,
+    @Autowired private val spans: RecordedSpans,
 ) {
     private sealed interface Access {
         /** With or without a session. */
@@ -98,24 +103,24 @@ class EndpointAccessTest(
             "PUT /v1/me/takes/{mediaId}" to Access.OwnerOnly(take) { """{"text": "theirs"}""" },
             "DELETE /v1/me/takes/{mediaId}" to Access.OwnerOnly(take),
             // Spring Boot adds the rest: its error page, static files (we have none) and the endpoints for operators.
-            "ANY /error" to Access.Everyone,
+            "ANY /error" to Access.Nobody,
             "ANY /**" to Access.Nobody,
             "ANY /webjars/**" to Access.Nobody,
             "management: GET /actuator" to Access.Nobody,
             "management: GET /actuator/health" to Access.Everyone,
             "management: GET /actuator/health/**" to Access.Everyone,
             "management: GET /actuator/info" to Access.Everyone,
-            "management: ANY /error" to Access.Everyone,
+            "management: ANY /error" to Access.Nobody,
             "management: ANY /**" to Access.Nobody,
             "management: ANY /webjars/**" to Access.Nobody,
         )
 
     @TestFactory
-    fun `an endpoint is open only to those who may use it`(): List<DynamicTest> =
+    fun `an endpoint is open only to those who may use it`(output: CapturedOutput): List<DynamicTest> =
         endpoints().map { endpoint ->
             dynamicTest("$endpoint") {
                 val whoMay = assertNotNull(access["$endpoint"], "Say in `access` of EndpointAccessTest who may use $endpoint")
-                if (whoMay is Access.OwnerOnly) checkOwnerOnly(endpoint, whoMay) else check(endpoint, whoMay)
+                if (whoMay is Access.OwnerOnly) checkOwnerOnly(endpoint, whoMay, output) else check(endpoint, whoMay)
             }
         }
 
@@ -155,6 +160,7 @@ class EndpointAccessTest(
     private fun checkOwnerOnly(
         endpoint: Endpoint,
         whoMay: Access.OwnerOnly,
+        output: CapturedOutput,
     ) {
         val missing = whoMay.thing.missing()
         // Before the owner has anything. An endpoint that takes no id gets the same request both times, so asked later it
@@ -177,6 +183,19 @@ class EndpointAccessTest(
         assertEquals(before, readByOwner(), "$endpoint lets others change what belongs to its owner")
         // Otherwise the refusals could have another reason than the session.
         assertContains(200..299, endpoint.ask(owner, id, body).status, "$endpoint for the owner")
+        // Ids tell what somebody likes.
+        spans.waitUntilQuiet()
+        val telemetry = "$spans ${output.all}"
+        assertContains(telemetry, endpoint.path)
+        listOf(id, missing).forEach { assertFalse("$it" in telemetry, "$endpoint leaves the id $it in a span, an event or the log") }
+    }
+
+    @Test
+    fun `a request that Spring refuses still gets the page for errors`() {
+        val answer = api.send("GET", "/v1//meta", session = null)
+
+        assertEquals(400, answer.status)
+        assertContains(answer.body, "\"status\":400")
     }
 
     private fun Endpoint.assertRefusesNoSession(
