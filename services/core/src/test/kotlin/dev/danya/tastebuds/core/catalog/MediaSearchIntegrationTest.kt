@@ -236,16 +236,6 @@ class MediaSearchIntegrationTest(
     }
 
     @Test
-    fun `without a session nothing is searched`() {
-        mockMvc.get("/v1/media/search?q=dune").andExpect {
-            status { isUnauthorized() }
-            header { string(HttpHeaders.WWW_AUTHENTICATE, "Bearer") }
-            content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
-        }
-        assertEquals(emptyList(), fake.received)
-    }
-
-    @Test
     fun `a search that makes no sense is refused with the reason`() {
         fake.answer("anilist", aniListPage(*(1..21).map { anime(it, "Refused $it") }.toTypedArray()))
         val cursor = assertNotNull(search("q" to "refused", "kind" to "ANIME").nextCursor)

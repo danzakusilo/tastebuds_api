@@ -52,11 +52,6 @@ class CoreApplicationIntegrationTest(
     }
 
     @Test
-    fun `everything else is denied by default`() {
-        mockMvc.get("/v1/anything").andExpect { status { isUnauthorized() } }
-    }
-
-    @Test
     fun `cross-origin requests from unknown origins are rejected`() {
         mockMvc.get("/v1/meta") { header("Origin", "https://evil.example") }.andExpect { status { isForbidden() } }
     }

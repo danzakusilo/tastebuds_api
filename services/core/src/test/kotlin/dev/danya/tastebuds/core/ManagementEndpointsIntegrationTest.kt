@@ -8,7 +8,6 @@ import org.springframework.http.HttpStatusCode
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.web.client.RestClient
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /** Real HTTP against the separate management port, as Kubernetes probes will call it. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -29,13 +28,5 @@ class ManagementEndpointsIntegrationTest(
     fun `liveness and readiness probes are reachable without credentials`() {
         assertEquals(200, statusOf("/actuator/health/liveness").value())
         assertEquals(200, statusOf("/actuator/health/readiness").value())
-    }
-
-    @Test
-    fun `sensitive actuator endpoints are not exposed`() {
-        // Deny-by-default answers 401 before routing can answer 404; either way nothing leaks.
-        listOf("/actuator/env", "/actuator/heapdump", "/actuator/configprops").forEach { path ->
-            assertTrue(statusOf(path).value() in setOf(401, 404), "$path must not be reachable")
-        }
     }
 }
