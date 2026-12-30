@@ -31,47 +31,58 @@ internal enum class SourceOutcome {
 
 internal data class SourceAnswer(
     val outcome: SourceOutcome,
-    val found: List<FoundMedia> = emptyList(),
+    val found: Found? = null,
     /** Why the source failed, without anything that was searched for. */
     val failure: String? = null,
-)
+    /** With [SourceOutcome.OVER_LIMIT]: when whoever searches may try again. */
+    val retryAfter: Duration? = null,
+) {
+    /** False means that the source could still have something that we don't know. */
+    val isAnswered get() = outcome == SourceOutcome.ANSWERED || outcome == SourceOutcome.REMEMBERED
+}
 
 /**
- * Keeps our use of one source within its limits: at most [parallelRequests] at once in this process, and only when
- * [mayStart] agrees. A source that refuses gets the pause it asks for. One that fails [FAILURES_BEFORE_PAUSE] times in a
- * row gets [PAUSE_AFTER_FAILURES], because otherwise every search would wait for it until the time is up.
+ * Keeps our use of one source gentle: at most [parallelRequests] at once in this process. A source that refuses gets the
+ * pause it asks for. One that fails [FAILURES_BEFORE_PAUSE] times in a row gets [PAUSE_AFTER_FAILURES], because otherwise
+ * every search would wait for it until the time is up.
  */
 internal class SourceGuard(
     parallelRequests: Int,
     private val nanoTime: () -> Long = System::nanoTime,
-    private val mayStart: () -> Boolean = { true },
 ) {
     private val places = Semaphore(parallelRequests)
     private val patience = Semaphore(1)
     private val failuresInARow = AtomicInteger()
     private val pausedUntil = AtomicLong(nanoTime())
 
-    fun ask(search: () -> List<FoundMedia>): SourceAnswer =
+    /** Runs [search] unless the source needs a rest, all places are taken, or [refusal] gives an answer in its place. */
+    fun ask(
+        refusal: () -> SourceAnswer? = { null },
+        search: () -> Found,
+    ): SourceAnswer =
         when {
             nanoTime() - pausedUntil.get() < 0 -> SourceAnswer(SourceOutcome.PAUSED)
             !places.tryAcquire() -> SourceAnswer(SourceOutcome.BUSY)
             else ->
                 try {
-                    if (mayStart()) askNow(search) else SourceAnswer(SourceOutcome.BUSY)
+                    refusal() ?: askNow(search)
                 } finally {
                     places.release()
                 }
         }
 
     /** Like [ask], but keeps trying while the source is busy, for up to [PATIENCE]. Only one search at a time can do that. */
-    fun askWhenFree(search: () -> List<FoundMedia>): SourceAnswer {
+    fun askWhenFree(
+        refusal: () -> SourceAnswer? = { null },
+        search: () -> Found,
+    ): SourceAnswer {
         if (!patience.tryAcquire()) return SourceAnswer(SourceOutcome.BUSY)
         try {
             val end = nanoTime() + PATIENCE.toNanos()
-            var answer = ask(search)
+            var answer = ask(refusal, search)
             while (answer.outcome == SourceOutcome.BUSY && nanoTime() < end) {
                 Thread.sleep(TRY_AGAIN)
-                answer = ask(search)
+                answer = ask(refusal, search)
             }
             return answer
         } finally {
@@ -79,7 +90,7 @@ internal class SourceGuard(
         }
     }
 
-    private fun askNow(search: () -> List<FoundMedia>): SourceAnswer =
+    private fun askNow(search: () -> Found): SourceAnswer =
         try {
             SourceAnswer(SourceOutcome.ANSWERED, search()).also { failuresInARow.set(0) }
         } catch (

@@ -32,6 +32,7 @@ internal class MediaSearch(
         )
     }
 
+    /** Waits for the requests that had no turn yet only when there is nothing to show without them. */
     private fun firstPage(
         text: SearchText,
         kinds: Set<MediaKind>,
@@ -40,11 +41,12 @@ internal class MediaSearch(
         fun look() = store.search(text, kinds, after = null, PAGE_SIZE + 1)
         val asked = sources.ask(text, kinds, caller)
         val found = look()
-        return when {
-            found.isNotEmpty() -> found
-            asked.waitForRest() -> look()
-            asked.answered -> found
-            else -> throw SourcesUnavailable()
+        if (found.isNotEmpty()) return found
+        val answers = asked.waitForAll()
+        return look().ifEmpty {
+            answers.mapNotNull { it.retryAfter }.maxOrNull()?.let { throw TooManySearches(it) }
+            if (answers.any { !it.isAnswered }) throw SourcesUnavailable()
+            emptyList()
         }
     }
 

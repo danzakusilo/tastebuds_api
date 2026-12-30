@@ -54,6 +54,8 @@ public class AnsweredSearch extends TableImpl<AnsweredSearchRecord> {
 
     public final TableField<AnsweredSearchRecord, String[]> KINDS = createField(DSL.name("kinds"), SQLDataType.CLOB.array().nullable(false), this, "");
 
+    public final TableField<AnsweredSearchRecord, Boolean> IS_CUT_OFF = createField(DSL.name("is_cut_off"), SQLDataType.BOOLEAN.nullable(false), this, "");
+
     public final TableField<AnsweredSearchRecord, OffsetDateTime> ANSWERED_AT = createField(DSL.name("answered_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
     private AnsweredSearch(Name alias, Table<AnsweredSearchRecord> aliased) {

@@ -1,7 +1,6 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
-import dev.danya.tastebuds.core.catalog.RequestBudget
 import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
 import tools.jackson.databind.JsonNode
@@ -12,10 +11,10 @@ import java.time.Duration
 internal class OpenLibrary(
     private val client: SourceClient,
     private val address: URI,
-    budget: RequestBudget,
 ) : MediaSource {
     override val name = "open_library"
-    override val guard = SourceGuard(parallelRequests = 3) { budget.take(name, 1, LIMIT) }
+    override val limit = RequestLimit(60, Duration.ofMinutes(1))
+    override val guard = SourceGuard(parallelRequests = 3)
 
     override fun requests(
         text: SearchText,
@@ -27,11 +26,10 @@ internal class OpenLibrary(
     override fun search(
         text: SearchText,
         kinds: Set<MediaKind>,
-    ): List<FoundMedia> =
-        client
-            .get(address.resolve("/search.json"), "q" to query(text), "limit" to "50", "fields" to FIELDS)
-            .requiredList("docs")
-            .mapNotNull(::toMedia)
+    ): Found {
+        val answer = client.get(address.resolve("/search.json"), "q" to query(text), "limit" to "$MOST", "fields" to FIELDS)
+        return Found(answer.requiredList("docs"), MOST, ::toMedia)
+    }
 
     private fun toMedia(book: JsonNode): FoundMedia? {
         val id = book.text("key")?.substringAfterLast('/')
@@ -51,9 +49,10 @@ internal class OpenLibrary(
     }
 
     private companion object {
+        const val MOST = 50
+
         /** It refuses shorter ones. */
         const val SHORTEST_QUERY = 3
-        val LIMIT = RequestLimit(60, Duration.ofMinutes(1))
 
         /** `readinglog_count`: how many people have the book on one of their lists. */
         const val FAMOUS = 30_000

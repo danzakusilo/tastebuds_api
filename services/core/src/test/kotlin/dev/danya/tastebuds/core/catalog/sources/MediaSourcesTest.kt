@@ -1,7 +1,6 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
-import dev.danya.tastebuds.core.catalog.RequestBudget
 import dev.danya.tastebuds.core.catalog.SearchText
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Answer
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.recorded
@@ -23,11 +22,10 @@ import kotlin.time.measureTimedValue
 class MediaSourcesTest {
     private val fake = FakeMediaSources()
     private val client = SourceClient("test-agent/1")
-    private val unlimited = RequestBudget { _, _, _ -> true }
-    private val wikidata = Wikidata(client, fake.wikidata, unlimited, requestsPerMinute = 10)
-    private val aniList = AniList(client, fake.aniList, unlimited)
-    private val openLibrary = OpenLibrary(client, fake.openLibrary, unlimited)
-    private val musicBrainz = MusicBrainz(client, fake.musicBrainz, unlimited)
+    private val wikidata = Wikidata(client, fake.wikidata, requestsPerMinute = 10)
+    private val aniList = AniList(client, fake.aniList)
+    private val openLibrary = OpenLibrary(client, fake.openLibrary)
+    private val musicBrainz = MusicBrainz(client, fake.musicBrainz)
     private val dune = SearchText("dune")
     private val everyKind = MediaKind.entries.toSet()
 
@@ -41,7 +39,8 @@ class MediaSourcesTest {
     fun `Wikidata's items get their kind, first year, creators and the ids of the other sources`() {
         fake.answer("wikidata", ::recordedWikidata)
 
-        val found = wikidata.search(dune, everyKind).associateBy { it.id.value }
+        val answer = wikidata.search(dune, everyKind)
+        val found = answer.media.associateBy { it.id.value }
 
         // "The Hobbit trilogy" is a series of films, which is none of our kinds.
         assertEquals(setOf("Q190192", "Q60834962", "Q155653", "Q187745", "Q186162", "Q18357077"), found.keys)
@@ -56,6 +55,7 @@ class MediaSourcesTest {
         assertEquals(listOf(MediaKind.MUSIC_TRACK, "Bohemian Rhapsody", 1975, listOf("Queen")), found.getValue("Q187745").summary())
         assertEquals(listOf(MediaKind.MUSIC_WORK, "La traviata", 1853, listOf("Giuseppe Verdi")), found.getValue("Q186162").summary())
         assertEquals(listOf(MediaKind.PODCAST, "Serial", 2014, listOf("Sarah Koenig")), found.getValue("Q18357077").summary())
+        assertFalse(answer.isCutOff)
         assertTrue(novel.popularity > found.getValue("Q18357077").popularity)
     }
 
@@ -63,7 +63,7 @@ class MediaSourcesTest {
     fun `Wikidata's logos are the covers of podcasts, but not of books, which have covers elsewhere`() {
         fake.answer("wikidata", ::recordedWikidata)
 
-        val covers = wikidata.search(dune, everyKind).associate { it.title to it.coverUrl }
+        val covers = wikidata.search(dune, everyKind).media.associate { it.title to it.coverUrl }
 
         // This address was tried on 2026-12-30.
         val logo = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Serial_podcast_logo.png/250px-Serial_podcast_logo.png"
@@ -83,7 +83,7 @@ class MediaSourcesTest {
             Answer(if ("action=query" in request) """{"query": {"pages": [${pages.joinToString()}]}}""" else """{"entities": {}}""")
         }
 
-        wikidata.search(dune, everyKind)
+        assertTrue(wikidata.search(dune, everyKind).isCutOff)
 
         val asked =
             fake.received
@@ -99,7 +99,7 @@ class MediaSourcesTest {
     fun `an anime film does not take the MusicBrainz id of its music`() {
         fake.answer("wikidata", ::recordedWikidata)
 
-        val film = wikidata.search(dune, everyKind).single { it.title == "Spirited Away" }
+        val film = wikidata.search(dune, everyKind).media.single { it.title == "Spirited Away" }
 
         assertEquals(MediaKind.ANIME, film.kind)
         assertEquals(
@@ -132,7 +132,7 @@ class MediaSourcesTest {
     fun `AniList's anime keep their titles in every language and the tags that say something`() {
         fake.answer("anilist", recorded("anilist"))
 
-        val anime = aniList.search(SearchText("Spirited: Away"), setOf(MediaKind.ANIME)).single()
+        val anime = aniList.search(SearchText("Spirited: Away"), setOf(MediaKind.ANIME)).media.single()
 
         assertEquals(listOf(MediaKind.ANIME, "Spirited Away", 2001, listOf("Studio Ghibli")), anime.summary())
         assertContains(anime.otherTitles, "千と千尋の神隠し")
@@ -147,7 +147,7 @@ class MediaSourcesTest {
         val description = "<".repeat(500_000)
         fake.answer("anilist", FakeMediaSources.aniListPage("""{"id": 1, "title": {"english": "Slow"}, "description": "$description"}"""))
 
-        val (anime, time) = measureTimedValue { aniList.search(dune, setOf(MediaKind.ANIME)).single() }
+        val (anime, time) = measureTimedValue { aniList.search(dune, setOf(MediaKind.ANIME)).media.single() }
 
         assertEquals("Slow", anime.title)
         assertTrue(time < 2.seconds, "took $time")
@@ -157,7 +157,7 @@ class MediaSourcesTest {
     fun `Open Library's books have their first year, authors and covers`() {
         fake.answer("openlibrary", recorded("open-library"))
 
-        val sparrow = openLibrary.search(SearchText("the sparrow"), setOf(MediaKind.BOOK)).first()
+        val sparrow = openLibrary.search(SearchText("the sparrow"), setOf(MediaKind.BOOK)).media.first()
 
         assertEquals(ExternalId(ExternalIdType.OPEN_LIBRARY_WORK, "OL2732491W"), sparrow.id)
         assertEquals(listOf(MediaKind.BOOK, "The Sparrow", 1996, listOf("Mary Doria Russell")), sparrow.summary())
@@ -183,7 +183,7 @@ class MediaSourcesTest {
     fun `MusicBrainz's albums have their artists and the tags that people agree on`() {
         fake.answer("musicbrainz", recorded("musicbrainz-albums"))
 
-        val album = musicBrainz.search(SearchText("nevermind nirvana"), setOf(MediaKind.MUSIC_ALBUM)).first()
+        val album = musicBrainz.search(SearchText("nevermind nirvana"), setOf(MediaKind.MUSIC_ALBUM)).media.first()
 
         assertEquals(listOf(MediaKind.MUSIC_ALBUM, "Nevermind", 1991, listOf("Nirvana")), album.summary())
         assertEquals("https://coverartarchive.org/release-group/1b022e01-4da6-387b-8658-8678046e4cef/front-250", album.coverUrl)
@@ -199,7 +199,7 @@ class MediaSourcesTest {
     fun `MusicBrainz's works are songs or compositions, and only the wanted ones are asked for`() {
         fake.answer("musicbrainz", recorded("musicbrainz-works"))
 
-        val works = musicBrainz.search(SearchText("it"), setOf(MediaKind.MUSIC_TRACK, MediaKind.MUSIC_WORK))
+        val works = musicBrainz.search(SearchText("it"), setOf(MediaKind.MUSIC_TRACK, MediaKind.MUSIC_WORK)).media
         musicBrainz.search(SearchText("it"), setOf(MediaKind.MUSIC_TRACK))
         musicBrainz.search(SearchText("it"), setOf(MediaKind.MUSIC_WORK))
 
@@ -230,7 +230,7 @@ class MediaSourcesTest {
         val odd = """{"id": "1"}, {"id": 2}, {"id": 3, "title": {"english": 7}}, 4, null"""
         fake.answer("anilist", FakeMediaSources.aniListPage(odd, FakeMediaSources.anime(5, "Fine")))
 
-        assertEquals(listOf("Fine"), aniList.search(dune, setOf(MediaKind.ANIME)).map { it.title })
+        assertEquals(listOf("Fine"), aniList.search(dune, setOf(MediaKind.ANIME)).media.map { it.title })
     }
 
     @Test

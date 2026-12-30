@@ -23,7 +23,7 @@ object JooqClasses {
         DockerImageName.parse("pgvector/pgvector:0.8.7-pg17").asCompatibleSubstituteFor("postgres")
 
     /** A module owns its tables: their classes live inside its package, out of reach of the other modules. */
-    private val tablesByModule = mapOf("catalog" to "media|media_external_id|answered_search")
+    private val tablesByModule = mapOf("catalog" to "media|media_entry|media_mention|answered_search")
 
     fun generate(sourceDirectory: Path) {
         PostgreSQLContainer(POSTGRES_IMAGE)

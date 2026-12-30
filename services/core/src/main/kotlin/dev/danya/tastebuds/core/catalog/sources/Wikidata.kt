@@ -1,7 +1,6 @@
 package dev.danya.tastebuds.core.catalog.sources
 
 import dev.danya.tastebuds.core.catalog.MediaKind
-import dev.danya.tastebuds.core.catalog.RequestBudget
 import dev.danya.tastebuds.core.catalog.RequestLimit
 import dev.danya.tastebuds.core.catalog.SearchText
 import dev.danya.tastebuds.core.catalog.searchForm
@@ -20,16 +19,14 @@ import java.util.HexFormat
 internal class Wikidata(
     private val client: SourceClient,
     private val address: URI,
-    budget: RequestBudget,
     requestsPerMinute: Int,
 ) : MediaSource {
     override val name = "wikidata"
 
     /** Wikimedia asks for at most 3 at once. */
-    override val guard =
-        SourceGuard(parallelRequests = 3) {
-            budget.take(name, REQUESTS_PER_SEARCH, RequestLimit(requestsPerMinute, Duration.ofMinutes(1)))
-        }
+    override val guard = SourceGuard(parallelRequests = 3)
+    override val limit = RequestLimit(requestsPerMinute, Duration.ofMinutes(1))
+    override val requestsPerSearch = REQUESTS_PER_SEARCH
 
     override fun requests(
         text: SearchText,
@@ -39,26 +36,22 @@ internal class Wikidata(
     override fun search(
         text: SearchText,
         kinds: Set<MediaKind>,
-    ): List<FoundMedia> {
-        val matches = bestMatches(text, kinds)
-        if (matches.isEmpty()) return emptyList()
+    ): Found {
+        val all = matches(text, kinds)
+        if (all.isEmpty()) return Found(emptyList(), isCutOff = false)
+        val matches = bestOf(all, text)
         val items =
             entities(matches.keys, "labels|aliases|descriptions|claims").mapNotNull { entity ->
                 kindOf(entity)?.let { Item(entity, it, matches[entity.text("id")] ?: 0) }
             }
         val names = namesOf(items)
-        return items.mapNotNull { it.toMedia(names) }
+        return Found(items.mapNotNull { it.toMedia(names) }, isCutOff = all.size > matches.size)
     }
 
-    /**
-     * The ids of the best matches, with the number of Wikipedia languages and sister projects that cover them. Up to half
-     * of them have exactly this title, because for a common word 50 works with longer titles can be better known. A name that
-     * is the same in all languages is not in this answer, so an item without a name can have this title too.
-     */
-    private fun bestMatches(
+    private fun matches(
         text: SearchText,
         kinds: Set<MediaKind>,
-    ): Map<String, Int> {
+    ): List<JsonNode> {
         val words = text.words.joinToString(" ") + if (text.lastWordMayContinue) "*" else ""
         val answer =
             client.get(
@@ -77,12 +70,19 @@ internal class Wikidata(
         if (answer.has("error") || !(answer.has("query") || answer.has("batchcomplete"))) {
             throw SourceFailure("reported ${answer.path("error").text("code")?.takeIf(PROBLEM_CODE::matches) ?: "a problem"}")
         }
-        val pages =
-            answer
-                .path("query")
-                .path("pages")
-                .sortedBy { it.int("index") ?: Int.MAX_VALUE }
-                .sortedByDescending { it.links() }
+        return answer.path("query").path("pages").toList()
+    }
+
+    /**
+     * The ids of the best matches, with the number of Wikipedia languages and sister projects that cover them. Up to half
+     * of them have exactly this title, because for a common word 50 works with longer titles can be better known. A name that
+     * is the same in all languages is not in the answer, so an item without a name can have this title too.
+     */
+    private fun bestOf(
+        matches: List<JsonNode>,
+        text: SearchText,
+    ): Map<String, Int> {
+        val pages = matches.sortedBy { it.int("index") ?: Int.MAX_VALUE }.sortedByDescending { it.links() }
         val sameTitle =
             pages.filter { page ->
                 val names = page.path("entityterms").texts("label")

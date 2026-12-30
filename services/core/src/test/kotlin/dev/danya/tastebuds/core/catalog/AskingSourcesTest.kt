@@ -3,6 +3,7 @@ package dev.danya.tastebuds.core.catalog
 import dev.danya.tastebuds.core.TestcontainersConfiguration
 import dev.danya.tastebuds.core.catalog.sources.ExternalId
 import dev.danya.tastebuds.core.catalog.sources.ExternalIdType
+import dev.danya.tastebuds.core.catalog.sources.Found
 import dev.danya.tastebuds.core.catalog.sources.FoundMedia
 import dev.danya.tastebuds.core.catalog.sources.MediaSource
 import dev.danya.tastebuds.core.catalog.sources.SourceGuard
@@ -11,10 +12,12 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpHeaders
 import org.springframework.test.context.ActiveProfiles
 import java.time.Duration
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -26,6 +29,7 @@ internal class AskingSourcesTest(
         override val name: String,
         private val find: () -> List<FoundMedia>,
     ) : MediaSource {
+        override val limit = RequestLimit(20, Duration.ofMinutes(1))
         override val guard = SourceGuard(1)
 
         override fun requests(
@@ -36,21 +40,66 @@ internal class AskingSourcesTest(
         override fun search(
             text: SearchText,
             kinds: Set<MediaKind>,
-        ) = find()
+        ) = Found(find(), isCutOff = false)
+    }
+
+    private val nothing = Source("empty") { emptyList() }
+    private val broken = Source("broken") { throw StackOverflowError() }
+
+    private fun search(
+        text: String,
+        vararg sources: MediaSource,
+        budget: RequestBudget = RequestBudget { _, _ -> BudgetAnswer.Granted },
+    ) = MediaSources(sources.toList(), store, budget, Duration.ofSeconds(5), ObservationRegistry.NOOP).use {
+        MediaSearch(it, store).search(SearchText(text), setOf(MediaKind.ANIME), null, SearchCaller(UUID.randomUUID(), "ip"))
     }
 
     @Test
     fun `even an error in one source leaves the search with the others`() {
-        val found =
-            FoundMedia(ExternalId(ExternalIdType.ANILIST, "asking-1"), MediaKind.ANIME, "Unharmed", null, emptyList(), popularity = 0)
-        val sources =
-            listOf(Source("broken") { throw StackOverflowError() }, Source("fine") { listOf(found) }, Source("odd") { error("unexpected") })
+        val id = ExternalId(ExternalIdType.ANILIST, "asking-1")
+        val fine = Source("fine") { listOf(FoundMedia(id, MediaKind.ANIME, "Unharmed", null, emptyList(), popularity = 0)) }
 
-        val page =
-            MediaSources(sources, store, { _, _, _ -> true }, Duration.ofSeconds(5), ObservationRegistry.NOOP).use {
-                MediaSearch(it, store).search(SearchText("unharmed"), setOf(MediaKind.ANIME), null, SearchCaller(UUID.randomUUID(), "ip"))
-            }
+        val page = search("unharmed", broken, fine, Source("odd") { error("unexpected") })
 
         assertEquals(listOf("Unharmed"), page.items.map { it.title })
+    }
+
+    @Test
+    fun `nothing is found only when every source has said so`() {
+        assertEquals(emptyList(), search("nowhere to be found", nothing).items)
+
+        assertFailsWith<SourcesUnavailable> { search("nowhere to be found", nothing, broken) }
+        // It is remembered that this source has nothing, but the others can't be asked now.
+        assertFailsWith<SourcesUnavailable> {
+            search("nowhere to be found", nothing, broken, budget = {
+                _,
+                _,
+                ->
+                BudgetAnswer.Unavailable
+            })
+        }
+        assertEquals(emptyList(), search("nowhere to be found", nothing, budget = { _, _ -> BudgetAnswer.Unavailable }).items)
+    }
+
+    @Test
+    fun `one address gets half of what a source allows, and is told when it can ask again`() {
+        val limits = mutableMapOf<String, RequestLimit>()
+        val budget =
+            RequestBudget { _, asked ->
+                limits += asked
+                if ("address:ip:empty" in
+                    asked
+                ) {
+                    BudgetAnswer.Refused("address:ip:empty", Duration.ofMillis(4_200))
+                } else {
+                    BudgetAnswer.Granted
+                }
+            }
+
+        val refusal = assertFailsWith<TooManySearches> { search("half of it", nothing, budget = budget) }
+
+        assertEquals("5", refusal.headers.getFirst(HttpHeaders.RETRY_AFTER))
+        assertEquals(RequestLimit(10, Duration.ofMinutes(1)), limits["address:ip:empty"])
+        assertEquals(nothing.limit, limits["empty"])
     }
 }

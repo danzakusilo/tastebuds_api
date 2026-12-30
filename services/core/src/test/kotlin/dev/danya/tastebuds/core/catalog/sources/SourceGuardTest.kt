@@ -10,12 +10,12 @@ import kotlin.test.assertEquals
 class SourceGuardTest {
     private var now = 0L
 
-    private fun guard(
-        parallelRequests: Int = 1,
-        mayStart: () -> Boolean = { true },
-    ) = SourceGuard(parallelRequests, nanoTime = { now }, mayStart = mayStart)
+    private val nothing = Found(emptyList(), isCutOff = false)
+    private val busy = SourceAnswer(SourceOutcome.BUSY)
 
-    private fun SourceGuard.answers() = ask { emptyList() }.outcome
+    private fun guard(parallelRequests: Int = 1) = SourceGuard(parallelRequests, nanoTime = { now })
+
+    private fun SourceGuard.answers() = ask { nothing }.outcome
 
     private fun SourceGuard.fails(error: Exception = IOException()) = ask { throw error }.outcome
 
@@ -31,7 +31,7 @@ class SourceGuardTest {
                         .ask {
                             started.countDown()
                             finish.await()
-                            emptyList()
+                            nothing
                         }.outcome
                 }
             started.await()
@@ -45,11 +45,10 @@ class SourceGuardTest {
     }
 
     @Test
-    fun `without permission to start the source is not asked and the place is free again`() {
-        val permissions = ArrayDeque(listOf(false, true))
-        val guard = guard(mayStart = permissions::removeFirst)
+    fun `a refusal is the answer, and the place is free again`() {
+        val guard = guard()
 
-        assertEquals(SourceOutcome.BUSY, guard.answers())
+        assertEquals(busy, guard.ask({ busy }) { error("must not be asked") })
         assertEquals(SourceOutcome.ANSWERED, guard.answers())
     }
 
@@ -88,9 +87,9 @@ class SourceGuardTest {
 
     @Test
     fun `a patient search tries again until the source is free`() {
-        val permissions = ArrayDeque(listOf(false, false, true))
+        val refusals = ArrayDeque(listOf(busy, busy, null))
 
-        assertEquals(SourceOutcome.ANSWERED, guard(mayStart = permissions::removeFirst).askWhenFree { emptyList() }.outcome)
+        assertEquals(SourceOutcome.ANSWERED, guard().askWhenFree(refusals::removeFirst) { nothing }.outcome)
     }
 
     @Test

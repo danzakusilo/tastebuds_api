@@ -3,6 +3,7 @@ package dev.danya.tastebuds.core.catalog
 import dev.danya.tastebuds.core.TestcontainersConfiguration
 import dev.danya.tastebuds.core.catalog.sources.ExternalId
 import dev.danya.tastebuds.core.catalog.sources.ExternalIdType
+import dev.danya.tastebuds.core.catalog.sources.Found
 import dev.danya.tastebuds.core.catalog.sources.FoundMedia
 import dev.danya.tastebuds.core.catalog.sources.MediaSource
 import dev.danya.tastebuds.core.catalog.sources.SourceGuard
@@ -13,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.context.ActiveProfiles
+import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -31,6 +33,7 @@ internal class MediaStoreTest(
 ) {
     private object AnySource : MediaSource {
         override val name = "any"
+        override val limit = RequestLimit(1, Duration.ofMinutes(1))
         override val guard = SourceGuard(1)
 
         override fun requests(
@@ -41,19 +44,25 @@ internal class MediaStoreTest(
         override fun search(
             text: SearchText,
             kinds: Set<MediaKind>,
-        ) = emptyList<FoundMedia>()
+        ) = nothing
+    }
+
+    private companion object {
+        val nothing = Found(emptyList(), isCutOff = false)
     }
 
     private val everyKind = MediaKind.entries.toSet()
 
     @BeforeEach
     fun clear() {
-        jdbc.sql("delete from media_external_id").update()
+        jdbc.sql("delete from media_entry").update()
+        jdbc.sql("delete from media_mention").update()
         jdbc.sql("delete from media").update()
         jdbc.sql("delete from answered_search").update()
     }
 
-    private fun save(vararg found: FoundMedia) = store.save(SourceRequest(AnySource, everyKind, SearchText("any")), found.toList())
+    private fun save(vararg found: FoundMedia) =
+        store.save(SourceRequest(AnySource, everyKind, SearchText("any")), Found(found.toList(), isCutOff = false))
 
     private fun search(text: String) = store.search(SearchText(text), everyKind, after = null, size = 100).map { it.media }
 
@@ -81,7 +90,7 @@ internal class MediaStoreTest(
     /** The title of the work that a source gave each of its ids to. */
     private fun titlesByGivenId() =
         jdbc
-            .sql("select e.external_id, m.title from media_external_id e join media m on m.id = e.media_id where not e.is_mention")
+            .sql("select e.external_id, m.title from media_entry e join media m on m.id = e.media_id")
             .query { row, _ -> row.getString(1) to row.getString(2) }
             .list()
             .toMap()
@@ -189,7 +198,26 @@ internal class MediaStoreTest(
     }
 
     @Test
-    fun `joining fills what is empty and changes nothing that is there`() {
+    fun `an item with the ids and titles of many works doesn't collect them when they arrive later`() {
+        val books = (1..30).map { book(openLibrary("OL${it}W"), "Book $it", 1900 + it) }
+        save(
+            book(
+                wikidata("Q666"),
+                "Collects everything",
+                1965,
+                *books.map { it.id }.toTypedArray(),
+            ).copy(otherTitles = books.map { it.title }),
+        )
+
+        books.forEach { save(it) }
+
+        assertEquals(30, titlesByGivenId().filterKeys { it.startsWith("OL") }.size)
+        // One of them can be the same work as the item, for all we know. The others are not.
+        assertEquals(29, titlesByGivenId().values.count { it.startsWith("Book") })
+    }
+
+    @Test
+    fun `another source fills what is empty and changes nothing that is there`() {
         save(book(openLibrary("OL1W"), "Dune", year = null).copy(tags = listOf("sand")))
         val before = search("dune").single()
 
@@ -206,6 +234,36 @@ internal class MediaStoreTest(
         assertEquals(before.copy(year = 1965), search("дюна").single())
         val stored = jdbc.sql("select description, tags::text as tags from media").query { row, _ -> row.getString(1) to row.getString(2) }
         assertEquals("A novel" to "{sand}", stored.single())
+    }
+
+    @Test
+    fun `the source that describes a work can correct everything but its kind`() {
+        val wrong =
+            book(
+                openLibrary("OL1W"),
+                "Doon",
+                1956,
+            ).copy(otherTitles = listOf("Sandworms"), popularity = 90, tags = listOf("cooking"))
+        save(wrong)
+        save(book(wikidata("Q1"), "Doon", 1965, openLibrary("OL1W")).copy(otherTitles = listOf("Дюна"), popularity = 20))
+        val id = search("sandworms").single().id
+
+        val right =
+            book(openLibrary("OL1W"), "Dune", 1965).copy(
+                kind = MediaKind.MUSIC_WORK,
+                creators = listOf("F. Herbert"),
+                popularity = 50,
+                tags = listOf("deserts"),
+                coverUrl = "https://covers.openlibrary.org/b/id/1-M.jpg",
+            )
+        save(right)
+
+        val corrected = search("dune").single()
+        assertEquals(MediaSummary(id, MediaKind.BOOK, "Dune", 1965, listOf("F. Herbert"), right.coverUrl), corrected)
+        assertEquals(emptyList(), search("sandworms"), "its old titles are gone")
+        assertEquals(listOf(corrected), search("дюна"), "those of the other source are not")
+        val stored = jdbc.sql("select popularity, tags::text from media").query { row, _ -> row.getInt(1) to row.getString(2) }
+        assertEquals(50 to "{deserts}", stored.single())
     }
 
     @Test
@@ -278,11 +336,13 @@ internal class MediaStoreTest(
     }
 
     @Test
-    fun `a common word shows the best known of its many works`() {
+    fun `a common word shows the best known of its many works, and those with exactly this title`() {
         val works = (1..1_100).map { media("Common $it", popularity = if (it == 1_100) 90 else it % 50) }
         save(*works.toTypedArray())
 
-        assertEquals("Common 1100", search("common").first().title)
+        save(media("Common", popularity = 0))
+
+        assertEquals(listOf("Common 1100", "Common"), titles("common").take(2))
     }
 
     @Test
@@ -304,13 +364,17 @@ internal class MediaStoreTest(
     }
 
     @Test
-    fun `an answered search is remembered for a day, for its kinds or fewer`() {
+    fun `an answered search is remembered for a day, and for fewer kinds only when it was complete`() {
         val request = SourceRequest(AnySource, everyKind, SearchText("old"))
-        store.save(request, emptyList())
+        store.save(request, nothing)
         assertEquals(setOf(request), store.answered(listOf(request)))
         val fewerKinds = SourceRequest(AnySource, setOf(MediaKind.FILM), SearchText("Old!"))
         assertEquals(setOf(fewerKinds), store.answered(listOf(fewerKinds, SourceRequest(AnySource, everyKind, SearchText("older")))))
-        store.save(SourceRequest(AnySource, setOf(MediaKind.FILM), SearchText("film")), emptyList())
+        val cutOff = SourceRequest(AnySource, everyKind, SearchText("love"))
+        store.save(cutOff, Found(emptyList(), isCutOff = true))
+        val films = SourceRequest(AnySource, setOf(MediaKind.FILM), SearchText("love"))
+        assertEquals(setOf(cutOff), store.answered(listOf(cutOff, films)))
+        store.save(SourceRequest(AnySource, setOf(MediaKind.FILM), SearchText("film")), nothing)
         assertEquals(emptySet(), store.answered(listOf(SourceRequest(AnySource, everyKind, SearchText("film")))))
 
         jdbc.sql("update answered_search set answered_at = now() - interval '25 hours'").update()
