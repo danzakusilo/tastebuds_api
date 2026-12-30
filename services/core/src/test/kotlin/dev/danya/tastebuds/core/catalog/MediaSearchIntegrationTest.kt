@@ -256,7 +256,7 @@ class MediaSearchIntegrationTest(
 
         assertEquals(503, failed.status)
         assertContains(failed.contentType, MediaType.APPLICATION_PROBLEM_JSON_VALUE)
-        assertContains(failed.body.path("detail").asString(), "media sources can't be reached")
+        assertContains(failed.body.path("detail").asString(), "not all media sources answered")
         fake.reset()
         fake.answer("anilist", aniListPage(anime(1, "Unreachable")))
         assertEquals(listOf("Unreachable"), search("q" to "unreachable", "kind" to "ANIME").titles)

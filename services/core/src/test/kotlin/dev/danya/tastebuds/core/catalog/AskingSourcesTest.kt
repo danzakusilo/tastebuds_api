@@ -31,7 +31,8 @@ internal class AskingSourcesTest(
         override val name: String,
         private val find: () -> List<FoundMedia>,
     ) : MediaSource {
-        override val limit = RequestLimit(20, Duration.ofMinutes(1))
+        override val limit = RequestLimit(10, Duration.ofMinutes(1))
+        override val requestsPerSearch = 3
         override val guard = SourceGuard(1)
 
         override fun requests(
@@ -84,13 +85,13 @@ internal class AskingSourcesTest(
     }
 
     @Test
-    fun `one address gets half of what a source allows, and is told when it can ask again`() {
+    fun `one address gets half of what a source allows, in whole searches, and is told when it can ask again`() {
         val budget = RefusingBudget("address:ip:empty")
 
         val refusal = assertFailsWith<TooManySearches> { search("half of it", nothing, budget = budget) }
 
         assertEquals("5", refusal.headers.getFirst(HttpHeaders.RETRY_AFTER))
-        assertEquals(RequestLimit(10, Duration.ofMinutes(1)), budget.limits["address:ip:empty"])
+        assertEquals(RequestLimit(6, Duration.ofMinutes(1)), budget.limits["address:ip:empty"])
         assertEquals(nothing.limit, budget.limits["empty"])
     }
 
