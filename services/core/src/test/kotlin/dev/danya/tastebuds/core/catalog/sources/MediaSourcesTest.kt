@@ -60,15 +60,15 @@ class MediaSourcesTest {
     }
 
     @Test
-    fun `Wikidata's logos are the covers of podcasts, but not of books, which have covers elsewhere`() {
-        fake.answer("wikidata", ::recordedWikidata)
+    fun `a poster in Wikidata is the cover of a film, and a logo is not`() {
+        val film = """"P31": [${statement("""{"id": "Q11424"}""")}], "P154": [${statement(""""Rashomon logo.svg"""")}]"""
+        val poster = """"P3383": [${statement(""""Rashomon poster.jpg"""")}]"""
 
-        val covers = wikidata.search(dune, everyKind).media.associate { it.title to it.coverUrl }
+        assertEquals(null, onlyWork(film).coverUrl)
 
-        // This address was tried on 2026-12-30.
-        val logo = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ed/Serial_podcast_logo.png/250px-Serial_podcast_logo.png"
-        assertEquals(logo, covers["Serial"])
-        assertEquals(null, covers["Dune"])
+        // The starter file has the same address, which was tried on 2026-12-30.
+        val address = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/Rashomon_poster.jpg/250px-Rashomon_poster.jpg"
+        assertEquals(address, onlyWork("$film, $poster").coverUrl)
     }
 
     @Test
@@ -97,23 +97,14 @@ class MediaSourcesTest {
 
     @Test
     fun `Wikidata's preferred statements count alone, but the first year is among all that are not wrong`() {
-        fun statement(
-            value: String,
-            rank: String,
-        ) = """{"rank": "$rank", "mainsnak": {"datavalue": {"value": $value}}}"""
         val claims =
             """
-            "P31": [${statement("""{"id": "Q8261"}""", "normal")}, ${statement("""{"id": "Q7366"}""", "preferred")}],
-            "P577": [${statement(""""+1953-01-01"""", "deprecated")}, ${statement(""""+1954-01-01"""", "normal")},
+            "P31": [${statement("""{"id": "Q8261"}""")}, ${statement("""{"id": "Q7366"}""", "preferred")}],
+            "P577": [${statement(""""+1953-01-01"""", "deprecated")}, ${statement(""""+1954-01-01"""")},
                      ${statement(""""+1956-01-01"""", "preferred")}]
             """
-        fake.answer("wikidata") { request ->
-            val isSearch = "action=query" in request
-            val entity = """"id": "Q1", "labels": {"en": {"value": "Fly Me to the Moon"}}, "claims": {$claims}"""
-            Answer(if (isSearch) """{"query": {"pages": [{"title": "Q1"}]}}""" else """{"entities": {"Q1": {$entity}}}""")
-        }
 
-        val song = wikidata.search(dune, everyKind).media.single()
+        val song = onlyWork(claims)
 
         assertEquals(MediaKind.MUSIC_TRACK to 1954, song.kind to song.year)
     }
@@ -297,6 +288,21 @@ class MediaSourcesTest {
 
         assertTrue(request.join(Duration.ofSeconds(5)))
         assertEquals("test-agent/1", fake.received.single().userAgent)
+    }
+
+    private fun statement(
+        value: String,
+        rank: String = "normal",
+    ) = """{"rank": "$rank", "mainsnak": {"datavalue": {"value": $value}}}"""
+
+    /** What Wikidata finds when it knows a single item, with these claims. */
+    private fun onlyWork(claims: String): FoundMedia {
+        fake.answer("wikidata") { request ->
+            val isSearch = "action=query" in request
+            val entity = """"id": "Q1", "labels": {"en": {"value": "A title"}}, "claims": {$claims}"""
+            Answer(if (isSearch) """{"query": {"pages": [{"title": "Q1"}]}}""" else """{"entities": {"Q1": {$entity}}}""")
+        }
+        return wikidata.search(dune, everyKind).media.single()
     }
 
     private fun FoundMedia.summary() = listOf(kind, title, year, creators)

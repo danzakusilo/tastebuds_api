@@ -99,14 +99,14 @@ OTHER_IDS = {
     "MUSIC_TRACK": {"P435": "MUSICBRAINZ_WORK"},
     "MUSIC_WORK": {"P435": "MUSICBRAINZ_WORK"},
 }
-POSTER, LOGO = "P3383", "P154"
+POSTER = "P3383"
 CLASS, PART_OF, TITLE = "P31", "P361", "P1476"
 GENRE, MOVEMENT = "P136", "P135"
 RECORDED = "performers whose recording has a year"
 FIRST_SHOWN, WRITTEN = ("P577", "P580", "P1191"), "P571"
 
 # What we ask about each work
-FACTS = [CLASS, PART_OF, TITLE, POSTER, LOGO, *TAGS, *sum(CREATORS.values(), []), *sum(map(list, OTHER_IDS.values()), [])]
+FACTS = [CLASS, PART_OF, TITLE, POSTER, *TAGS, *sum(CREATORS.values(), []), *sum(map(list, OTHER_IDS.values()), [])]
 
 # A work that came out this many years after it was written is known for the year when it was written, like "Für Elise". Often
 # the later year is just that of an edition.
@@ -351,7 +351,7 @@ def line(identifier, kind, links, work, tags, year, creators, text, known_names)
         ids["OPEN_LIBRARY_WORK"] = [i for i in ids["OPEN_LIBRARY_WORK"] if i.endswith("W")]
     cover = None
     if kind in ("FILM", "TV", "GAME", "PODCAST"):
-        cover = next(filter(None, map(commons_thumbnail, work[POSTER] + work[LOGO])), None)
+        cover = next(filter(None, map(commons_thumbnail, work[POSTER])), None)
     result = {
         "id": identifier,
         "kind": kind,
