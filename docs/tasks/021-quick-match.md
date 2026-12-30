@@ -1,0 +1,53 @@
+# 021: "Find my people" gives real picks
+
+- **Status:** BUILDING
+- **Serves:** Phase 3, "Quick match (overlap-IDF) … partial reveal for anon" and "Computed cross-media vibe links" (docs/PLAN.md §11)
+
+## Why
+This is what Tastebuds is for: someone names what they love, and gets what people with a similar feeling love. The app shows it
+already, but only with made-up answers.
+
+## What will be different
+- `POST /v1/matches/quick` `{mediaIds}` answers within a second with picks in three tiers, each with a reason, up to a few vibe
+  words and the number of people behind it. `GET /v1/matches/{id}` returns the same match again, with an ETag.
+- When nobody loves the same things yet, the picks are works with a similar feel, and the answer says `fallback: true`.
+
+## Decisions
+- **Two signals, as in docs/PLAN.md §5.4.** People: others who rated a favourite 4 or more, where sharing a rare work counts
+  more than sharing a famous one; their other favourites are the candidates. Feel: how close a work is to the favourites on the 16 axes of §5.1.
+- **The feel of a work comes from its genres, tags and facts for now**, through a table of words and axis values in the repository.
+  It costs nothing and is there as soon as a work is stored, which the quick match needs anyway. Works about which we know
+  too little have no vibe and are never picked for their feel. The language model improves this in a later task.
+- **The axes are a draft.** The plan asks for a check of the axes before Phase 3, and that needs the model and ratings by a
+  person. Decided by the main session, not by the user: matching is built before that check, and the check follows once there
+  is a key. So that this costs little, the table has a version that every vibe and match stores. Other axes then mean
+  computing again, not migrating people's data.
+- **Tiers:** safe = several people and a close feel; likely = fewer people or a looser fit; possible = another kind of media
+  than the favourites with a close feel, also without people. Well-known works don't win just because everybody loves them.
+- **Reasons are sentences of ours**, built from the axes that the pick shares with the favourites. Nothing that a person wrote is
+  ever shown to someone else, and nothing says who they are: no ids, dates or handles.
+- **A match belongs to its session**, is stored with it and is deleted with it. Favourites are never among the picks, nor is
+  what the session has rated 2.5 or less.
+- **When a favourite has a text**, the status is `SKIPPED` until the reading of texts exists (022). The app then says that it couldn't read the note.
+- **Local runs can start with made-up people**, so that picks from people can be tried. They exist only in the test sources, never in the image.
+
+## Not in this change
+Reading what people wrote (022), the model's view of a work and embeddings (023), links on media pages, feedback on picks.
+
+## Allowed paths
+- `docs/tasks/README.md`
+- `docs/PLAN.md`
+- `docs/matching/**`
+- `docs/observability/**`
+- `docs/security/**`
+- `README.md`
+- `deploy/helm/**`
+- `services/core/**`
+
+## How we know it works
+- A small made-up world with known answers: the expected works come first, a rare shared favourite beats a famous one, a hated
+  work never appears, and one very active person doesn't decide everything.
+- For ten well-known works of different kinds, the picks by feel make sense to a reader. The list is in the pull request.
+- Refused: no session, 0 or 4 ids, the same id twice, an id without a take of this session, someone else's match (404).
+- The same request gives the same picks while nothing has changed. With 100,000 takes and 10,000 works it stays under 500 ms.
+- No text, title or id of a favourite is in a log, event or trace.
