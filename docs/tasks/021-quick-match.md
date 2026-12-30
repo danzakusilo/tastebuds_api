@@ -25,8 +25,9 @@ already, but only with made-up answers.
 - **People don't take all places.** Among the likely picks, at least 2 of the 5 places go to the works that feel closest, when
   there are such works. If one side has too few, the other fills up.
 - **Every favourite has its say.** With several favourites, the places by feel are given in turns: the closest to the first, to
-  the second, to the third, and again. For each of them, a work that is close to others too comes before one that is close
-  only to it.
+  the second, to the third, and again. A work that is close to more than one of them gets a small bonus.
+  It decides between works that are about equally close, but doesn't lift one that is only just close to two above one that is
+  very close to one.
 - **Tiers:** safe = several people and a close feel; likely = fewer people or a looser fit; possible = another kind of media
   than the favourites with a close feel, also without people. Well-known works don't win just because everybody loves them.
 - **Reasons are sentences of ours**, built from the axes that the pick shares with the favourites. Nothing that a person wrote is

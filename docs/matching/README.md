@@ -93,7 +93,9 @@ into words.
 - **Every favourite has its say.** Close works are given in turns: the best for the first favourite, for the second, for the third,
   and again. Otherwise two favourites that are alike would leave nothing for a third one. The turns go on from tier to
   tier, so a favourite that got nothing in one comes first in the next.
-- For each favourite, a work that is close to others too comes before one that is close only to it.
+- For every further favourite that a work is close to, 0.05 is added to its closeness. That decides between works that are about
+  equally close. More would let a work that is only just close to two favourites win against one that is very close to one: with
+  0.15, "The Matrix" would come before "The Butterfly Effect" for somebody who loves "Arrival" and "Dune".
 
 A match has at most 2 of one creator, and in `POSSIBLE` 2 of one kind. Never picked are the favourites, works with
 the title of a favourite (the film of the book), and what the session rated 2.5 or less. Compositions share titles by accident

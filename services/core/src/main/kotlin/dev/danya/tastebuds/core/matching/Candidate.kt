@@ -35,7 +35,7 @@ internal class Candidate(
 
     private val strength = loved?.strength ?: 0.0
 
-    /** How good a pick this is for somebody who loves only this one [favourite]. */
+    /** How good a pick this is when it is the turn of this [favourite]. */
     fun scoreFor(favourite: Int): Double = score(closeness[favourite])
 
     /** How good a pick this is for the favourite that it is closest to. */
@@ -45,7 +45,10 @@ internal class Candidate(
      * Many people count more than a feel that was computed from a few words, and a few people less. Being well known only decides
      * between works that are about equally good otherwise.
      */
-    private fun score(closeness: Double) = strength + closeness.coerceAtLeast(0.0) * FEEL + vibe.popularity * FAME
+    private fun score(closeness: Double): Double {
+        val bonus = (closeTo.size - 1).coerceAtLeast(0) * BONUS
+        return strength + (closeness.coerceAtLeast(0.0) + bonus) * FEEL + vibe.popularity * FAME
+    }
 
     /** Null for a work that has nobody behind it and doesn't feel close either. */
     val tier: Tier? =
@@ -59,6 +62,12 @@ internal class Candidate(
     companion object {
         /** How close a work has to be to a favourite to count as similar. */
         const val CLOSE = 0.7
+
+        /**
+         * Added to the closeness for every further favourite that a work is close to. It decides between works that are about equally
+         * close. With 0.15, works that are only just close to two favourites win against those that are very close to one.
+         */
+        const val BONUS = 0.05
         private const val FEEL = 0.8
         private const val FAME = 0.001
     }

@@ -32,6 +32,7 @@ internal class VibeStore(
     fun near(
         feels: List<Feel>,
         atLeast: Double,
+        bonus: Double,
         perKind: Int,
         version: TableVersion,
     ): List<WorkVibe> {
@@ -45,14 +46,12 @@ internal class VibeStore(
                 )
             }
         val closest = DSL.greatest(closeness.first(), *closeness.drop(1).toTypedArray())
-        val closeTo = closeness.map { DSL.`when`(it.ge(atLeast), 1).otherwise(0) }
-        val alsoCloseToOthers = closeTo.reduce<Field<Int>, Field<Int>> { all, one -> all.plus(one) }
+        val bonusFor: List<Field<Double>> = closeness.map { DSL.`when`(it.ge(atLeast), bonus).otherwise(0.0) }
+        val bonuses = bonusFor.reduce { all, one -> all.plus(one) }
         val places =
-            closeness.zip(closeTo) { its, isClose ->
-                val order = its.plus(MEDIA_VIBE.POPULARITY.mul(DSL.inline(FAME)))
-                DSL.rowNumber().over(
-                    partitionBy(MEDIA_VIBE.KIND).orderBy(isClose.desc(), alsoCloseToOthers.desc(), order.desc(), MEDIA_VIBE.MEDIA_ID),
-                )
+            closeness.map {
+                val order = it.plus(bonuses).plus(MEDIA_VIBE.POPULARITY.mul(DSL.inline(FAME)))
+                DSL.rowNumber().over(partitionBy(MEDIA_VIBE.KIND).orderBy(order.desc(), MEDIA_VIBE.MEDIA_ID))
             }
         val place = DSL.least(places.first(), *places.drop(1).toTypedArray()).`as`("place")
         val placed =

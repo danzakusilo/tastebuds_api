@@ -417,12 +417,16 @@ internal class QuickMatchIntegrationTest(
     }
 
     @Test
-    fun `a work that is close to two favourites comes before one that is closer, but only to one`() {
+    fun `being close to two favourites counts a little more, but less than being much closer to one`() {
         val favourites = arrayOf(jdbc.addMedia("A", BOOK, listOf("mystery")), jdbc.addMedia("B", BOOK, listOf("surrealism")))
-        jdbc.addMedia("Only like A", BOOK, listOf("mystery"), popularity = 90)
-        jdbc.addMedia("A bit of both", BOOK, listOf("mystery", "surrealism"))
+        jdbc.addMedia("Exactly like A", BOOK, listOf("mystery"))
+        jdbc.addMedia("Exactly like B", BOOK, listOf("surrealism"))
+        jdbc.addMedia("Like A and B", BOOK, listOf("mystery", "surrealism"))
+        jdbc.addMedia("As much like A, and better known", BOOK, listOf("mystery", "espionage"), popularity = 20)
 
-        assertEquals(listOf("A bit of both", "Only like A"), match(*favourites).picks().titles())
+        // A has the first and the third turn.
+        val expected = listOf("Exactly like A", "Exactly like B", "Like A and B", "As much like A, and better known")
+        assertEquals(expected, match(*favourites).picks().titles())
     }
 
     @Test

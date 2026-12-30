@@ -10,7 +10,7 @@ internal class ShortList(
 ) {
     val byFeel: List<List<Candidate>> =
         favourites.feels.indices.map { favourite ->
-            val best = compareByDescending<Candidate> { it.closeTo.size }.thenByDescending { it.scoreFor(favourite) }
+            val best = compareByDescending<Candidate> { it.scoreFor(favourite) }
             candidates.filter { favourite in it.closeTo }.sortedWith(best.thenBy { it.vibe.mediaId }).take(LENGTH)
         }
 
