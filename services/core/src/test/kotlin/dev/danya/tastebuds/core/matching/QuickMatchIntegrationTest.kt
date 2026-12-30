@@ -14,6 +14,7 @@ import io.opentelemetry.sdk.trace.ReadWriteSpan
 import io.opentelemetry.sdk.trace.ReadableSpan
 import io.opentelemetry.sdk.trace.SpanProcessor
 import io.opentelemetry.sdk.trace.data.SpanData
+import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -61,6 +62,7 @@ internal class QuickMatchIntegrationTest(
     @Autowired private val vibesJob: VibesJob,
     @Autowired private val matches: QuickMatchStore,
     @Autowired private val places: MatchPlaces,
+    @Autowired private val flyway: Flyway,
 ) {
     @TestConfiguration(proxyBeanMethods = false)
     class Spans {
@@ -89,7 +91,8 @@ internal class QuickMatchIntegrationTest(
 
     @BeforeEach
     fun startWithNothing() {
-        listOf("quick_match", "take", "media_entry", "media_mention", "media").forEach { jdbc.sql("delete from $it").update() }
+        // Also the starter catalogue. A delete would look through all takes, also deleted ones, for each of up to 10,000 works.
+        JdbcClient.create(flyway.configuration.dataSource).sql("truncate core.quick_match, core.media cascade").update()
         me = newSession()
     }
 
