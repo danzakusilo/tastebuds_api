@@ -5,6 +5,7 @@ import dev.danya.tastebuds.core.catalog.MediaSummary
 import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
 import dev.danya.tastebuds.core.platform.Role
+import dev.danya.tastebuds.core.platform.SecretHash
 import dev.danya.tastebuds.core.takes.Tastes
 import dev.danya.tastebuds.observability.WideEvent
 import org.springframework.http.CacheControl
@@ -54,6 +55,7 @@ internal class QuickMatchController(
     private val places: MatchPlaces,
     private val matches: QuickMatchStore,
     private val tastes: Tastes,
+    private val secrets: SecretHash,
     private val catalog: MediaCatalog,
     private val json: JsonMapper,
 ) {
@@ -73,11 +75,12 @@ internal class QuickMatchController(
         ids: List<UUID>,
         session: AnonSessionPrincipal,
     ): QuickMatchResponse {
-        val hasText = tastes.takesOf(session, ids)
-        if (hasText.size < ids.size) throw MatchRefused("You have no take on one of these items. Save one first.")
+        val takes = tastes.takesOf(session, ids)
+        if (takes.size < ids.size) throw MatchRefused("You have no take on one of these items. Save one first.")
+        val lot = secrets.hash("choose people", ids.sorted().joinToString().toByteArray())
         // The first favourite has the first turn, and the database gives them back in any order.
-        val picks = finder.find(catalog.works(ids).sortedBy { ids.indexOf(it.summary.id) }, session)
-        val status = if (hasText.containsValue(true)) MatchStatus.SKIPPED else MatchStatus.QUICK
+        val picks = finder.find(catalog.works(ids).sortedBy { ids.indexOf(it.summary.id) }, session, lot)
+        val status = if (takes.any { it.text != null }) MatchStatus.SKIPPED else MatchStatus.QUICK
         val fallback = picks.none { it.supporterCount > 0 }
         report(ids.size, picks, fallback)
         return respond(matches.save(session, status, fallback, finder.version, picks))

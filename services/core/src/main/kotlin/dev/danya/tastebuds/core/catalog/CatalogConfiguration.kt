@@ -6,6 +6,7 @@ import dev.danya.tastebuds.core.catalog.sources.OpenLibrary
 import dev.danya.tastebuds.core.catalog.sources.SourceClient
 import dev.danya.tastebuds.core.catalog.sources.Wikidata
 import dev.danya.tastebuds.core.platform.ConditionalOnRole
+import dev.danya.tastebuds.core.platform.RedisRequestBudget
 import dev.danya.tastebuds.core.platform.Role
 import io.micrometer.observation.ObservationRegistry
 import org.jooq.DSLContext
@@ -44,7 +45,7 @@ internal class CatalogConfiguration {
         return MediaSources(
             sources,
             store,
-            RedisRequestBudget(redis),
+            RedisRequestBudget(redis, "catalog"),
             RedisSearchesUnderWay(redis),
             properties.newSearchesPerAddressAndDay,
             properties.sourcesTimeout,

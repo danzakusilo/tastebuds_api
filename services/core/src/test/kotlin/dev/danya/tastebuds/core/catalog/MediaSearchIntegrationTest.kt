@@ -8,6 +8,8 @@ import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Answer
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.aniListPage
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.anime
 import dev.danya.tastebuds.core.catalog.sources.FakeMediaSources.Companion.recorded
+import dev.danya.tastebuds.core.platform.RedisRequestBudget
+import dev.danya.tastebuds.core.platform.RequestLimit
 import dev.danya.tastebuds.core.platform.ratelimit.RateLimitProperties
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
@@ -376,7 +378,7 @@ class MediaSearchIntegrationTest(
     @Test
     fun `what the networks of one IPv6 customer have used up is refused to each of them, but not to others`() {
         fake.answer("anilist", aniListPage(anime(1, "Something else")))
-        val budget = RedisRequestBudget(redis)
+        val budget = RedisRequestBudget(redis, "catalog")
         val network = "ip6:2001:db8:1::/48"
 
         fun search(

@@ -8,7 +8,10 @@ import dev.danya.tastebuds.core.catalog.sources.Found
 import dev.danya.tastebuds.core.catalog.sources.FoundMedia
 import dev.danya.tastebuds.core.catalog.sources.MediaSource
 import dev.danya.tastebuds.core.catalog.sources.SourceGuard
+import dev.danya.tastebuds.core.platform.BudgetAnswer
 import dev.danya.tastebuds.core.platform.ClientAddress
+import dev.danya.tastebuds.core.platform.RequestBudget
+import dev.danya.tastebuds.core.platform.RequestLimit
 import io.micrometer.observation.ObservationRegistry
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired

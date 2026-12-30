@@ -1,9 +1,6 @@
 package dev.danya.tastebuds.core.takes
 
 import dev.danya.tastebuds.core.platform.AnonSessionPrincipal
-import dev.danya.tastebuds.core.platform.ConditionalOnRole
-import dev.danya.tastebuds.core.platform.Role
-import dev.danya.tastebuds.core.platform.SecretHash
 import dev.danya.tastebuds.core.takes.db.Tables.TAKE
 import org.jooq.CommonTableExpression
 import org.jooq.Condition
@@ -31,23 +28,28 @@ class AlsoLoved(
     val people: Int,
 )
 
-/** What other modules can ask about the takes. Nothing that it answers says who has written or rated something. */
+/** A take, for somebody who may know whose it is. Not a data class, because its toString would show the text. */
+class OwnTake(
+    val id: UUID,
+    val mediaId: UUID,
+    val text: String?,
+)
+
+/** What other modules can ask about the takes. What it says about other people never says who they are. */
 @Component
-@ConditionalOnRole(Role.API)
 class Tastes(
     private val database: DSLContext,
-    private val secrets: SecretHash,
 ) {
-    /** Those of [mediaIds] that [owner] has a take on. The value says whether the take has a text. */
+    /** The takes of [owner] on those of [mediaIds] that they have one on. */
     fun takesOf(
         owner: AnonSessionPrincipal,
         mediaIds: Collection<UUID>,
-    ): Map<UUID, Boolean> =
+    ): List<OwnTake> =
         database
-            .select(TAKE.MEDIA_ID, TAKE.TEXT.isNotNull)
+            .select(TAKE.ID, TAKE.MEDIA_ID, TAKE.TEXT)
             .from(TAKE)
             .where(isOf(owner, mediaIds))
-            .fetchMap({ it.value1() }, { it.value2() })
+            .fetch { OwnTake(it.value1(), it.value2(), it.value3()) }
 
     /** Those of [mediaIds] that [owner] doesn't like. */
     fun dislikedBy(
@@ -69,7 +71,8 @@ class Tastes(
     /**
      * The other works that at least [FEWEST] people love who love some of the [favourites], the most telling ones first.
      * Whatever fewer of them love is left out before anything is compared or counted, so that nobody can read off what a single
-     * person loves. [except] is the one who asks. It counts more when
+     * person loves. [except] is the one who asks. When there are too many people, [lot] decides who counts. It has to be a secret:
+     * otherwise somebody could throw sessions away until an id fits. A work counts more when
      * - somebody shares a favourite that few people love,
      * - and somebody loves only a few things, so that nobody who loves everything decides the result,
      * - and a work is loved mostly by these people, not by everybody.
@@ -77,24 +80,23 @@ class Tastes(
     fun alsoLoved(
         favourites: Collection<UUID>,
         except: AnonSessionPrincipal,
+        lot: ByteArray,
     ): List<AlsoLoved> {
-        val chance = secrets.hash("choose people", favourites.sorted().joinToString().toByteArray())
-        val fans = fans(favourites, except, UUID.nameUUIDFromBytes(chance))
+        val fans = fans(favourites, except, UUID.nameUUIDFromBytes(lot))
         val fanMedia = fans.field(0, UUID::class.java)!!
         val fan = fans.field(1, UUID::class.java)!!
         val rarity = DSL.one().div(DSL.ln(count().over(partitionBy(fanMedia)).plus(Math.E)))
         val weighted = name("weighted").fields("fan", "weight").`as`(database.select(fan, rarity).from(fans))
         val weightedFan = weighted.field("fan", UUID::class.java)!!
         val closeness = sum(weighted.field("weight", Double::class.java))
-        // When there are too many, a secret decides who counts. Otherwise somebody could throw sessions away until an id fits.
-        val lot = DSL.field("sha256({0} || uuid_send({1}))", ByteArray::class.java, DSL.value(chance), weightedFan)
+        val lotOfFan = DSL.field("sha256({0} || uuid_send({1}))", ByteArray::class.java, DSL.value(lot), weightedFan)
         val people =
             name("people").fields("person", "closeness").`as`(
                 database
                     .select(weightedFan, closeness)
                     .from(weighted)
                     .groupBy(weightedFan)
-                    .orderBy(closeness.desc(), lot)
+                    .orderBy(closeness.desc(), lotOfFan)
                     .limit(MAX_PEOPLE),
             )
         return rank(fans, weighted, people, votes(people, favourites))
