@@ -37,3 +37,10 @@ tastebuds:
       music-brainz: http://localhost:1
       ani-list: http://localhost:1
       wikidata: http://localhost:1
+  covers:
+    interval: 1h # a test that needs the job runs it itself
+  tmdb:
+    url: http://localhost:1
+  igdb:
+    url: http://localhost:1
+    token-url: http://localhost:1

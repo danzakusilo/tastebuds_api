@@ -10,13 +10,14 @@ import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
-/** The four media sources on one local server. Each finds nothing until a test says what it answers. */
+/** The media sources, TMDB and IGDB on one local server. Each finds nothing until a test says what it answers. */
 class FakeMediaSources : AutoCloseable {
     /** A request that a source got, with its address and body in readable form. */
     data class Received(
         val source: String,
         val text: String,
         val userAgent: String?,
+        val authorization: String?,
     )
 
     class Answer(
@@ -32,6 +33,9 @@ class FakeMediaSources : AutoCloseable {
             "anilist" to """{"data": {"Page": {"media": []}}}""",
             "openlibrary" to """{"docs": []}""",
             "musicbrainz" to """{"release-groups": [], "works": []}""",
+            "tmdb" to """{"poster_path": null}""",
+            "igdb" to "[]",
+            "twitch" to """{"access_token": "igdb-token", "expires_in": 5011271, "token_type": "bearer"}""",
         )
 
     @Volatile
@@ -50,6 +54,9 @@ class FakeMediaSources : AutoCloseable {
     val aniList: URI = URI("$root/anilist")
     val openLibrary: URI = URI(root)
     val musicBrainz: URI = URI(root)
+    val tmdb: URI = URI(root)
+    val igdb: URI = URI(root)
+    val twitch: URI = URI("$root/oauth2/token")
 
     /** Lets [source] answer from now on. [answer] gets the readable address and body of the request. */
     fun answer(
@@ -75,11 +82,15 @@ class FakeMediaSources : AutoCloseable {
             when {
                 path.startsWith("/ws/2/") -> "musicbrainz"
                 path == "/search.json" -> "openlibrary"
+                path.startsWith("/3/") -> "tmdb"
+                path == "/v4/games" -> "igdb"
+                path == "/oauth2/token" -> "twitch"
                 else -> path.removePrefix("/")
             }
         val address = path + "?" + URLDecoder.decode(exchange.requestURI.rawQuery.orEmpty(), Charsets.UTF_8)
         val text = address + "\n" + exchange.requestBody.readBytes().decodeToString()
-        received += Received(source, text, exchange.requestHeaders.getFirst("User-Agent"))
+        val headers = exchange.requestHeaders
+        received += Received(source, text, headers.getFirst("User-Agent"), headers.getFirst("Authorization"))
         val answer = answers[source]?.invoke(text) ?: Answer(nothing.getValue(source))
         Thread.sleep(answer.delay)
         val body = answer.body.toByteArray()

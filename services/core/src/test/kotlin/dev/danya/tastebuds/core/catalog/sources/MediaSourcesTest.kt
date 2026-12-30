@@ -72,6 +72,28 @@ class MediaSourcesTest {
     }
 
     @Test
+    fun `a film or series has the id of its poster, a game that of its first edition, and an id of another form doesn't count`() {
+        fun coverIdOf(
+            kind: String,
+            vararg ids: Pair<String, List<String>>,
+        ) = onlyWork(
+            (ids.toList() + ("P31" to listOf(kind))).joinToString { (property, values) ->
+                """"$property": [${values.joinToString { statement(if (it == kind) """{"id": "$it"}""" else "\"$it\"") }}]"""
+            },
+        ).coverId?.value
+        val (film, series, game) = listOf("Q11424", "Q5398426", "Q7889")
+
+        assertEquals("movie/603", coverIdOf(film, "P4983" to listOf("7"), "P4947" to listOf("603")))
+        assertEquals("tv/1396", coverIdOf(series, "P4983" to listOf("1396"), "P4947" to listOf("5")))
+        assertEquals("movie/5", coverIdOf(series, "P4947" to listOf("5")), "a special that TMDB has as a film")
+        assertEquals("pac-man", coverIdOf(game, "P5794" to listOf("pac-man--12", "pac-man", "pac-man--5")))
+        assertEquals(null, coverIdOf("Q8261", "P4947" to listOf("603")), "a novel")
+        val odd = listOf("0", "603?api_key=x", "../list/1", "6 3", "", "12345678901")
+        assertEquals(null, coverIdOf(film, "P4947" to odd))
+        assertEquals(null, coverIdOf(game, "P5794" to listOf("Pac-Man", "x); fields *; where id = (1", "-a", "a".repeat(101))))
+    }
+
+    @Test
     fun `Wikidata's details are asked for the works that can have exactly this title and for the best known others`() {
         val pages =
             (1..50).map {

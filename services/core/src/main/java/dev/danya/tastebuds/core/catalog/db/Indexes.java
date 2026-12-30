@@ -5,6 +5,7 @@ package dev.danya.tastebuds.core.catalog.db;
 
 
 import dev.danya.tastebuds.core.catalog.db.tables.AnsweredSearch;
+import dev.danya.tastebuds.core.catalog.db.tables.CoverLookup;
 import dev.danya.tastebuds.core.catalog.db.tables.Media;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaEntry;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaMention;
@@ -23,6 +24,8 @@ public class Indexes {
     // -------------------------------------------------------------------------
 
     public static final Index ANSWERED_SEARCH_ANSWERED_AT_IDX = Internal.createIndex(DSL.name("answered_search_answered_at_idx"), AnsweredSearch.ANSWERED_SEARCH, new OrderField[] { AnsweredSearch.ANSWERED_SEARCH.ANSWERED_AT }, false);
+    public static final Index COVER_LOOKUP_DUE_AT_IDX = Internal.createIndex(DSL.name("cover_lookup_due_at_idx"), CoverLookup.COVER_LOOKUP, new OrderField[] { CoverLookup.COVER_LOOKUP.SERVICE, CoverLookup.COVER_LOOKUP.DUE_AT }, false);
+    public static final Index COVER_LOOKUP_RECEIVED_AT_IDX = Internal.createIndex(DSL.name("cover_lookup_received_at_idx"), CoverLookup.COVER_LOOKUP, new OrderField[] { CoverLookup.COVER_LOOKUP.SERVICE, CoverLookup.COVER_LOOKUP.RECEIVED_AT }, false);
     public static final Index MEDIA_DETAILS_IDX = Internal.createIndex(DSL.name("media_details_idx"), Media.MEDIA, new OrderField[] { Media.MEDIA.SEARCH_TITLE, Media.MEDIA.KIND, Media.MEDIA.YEAR }, false);
     public static final Index MEDIA_ENTRY_MEDIA_ID_IDX = Internal.createIndex(DSL.name("media_entry_media_id_idx"), MediaEntry.MEDIA_ENTRY, new OrderField[] { MediaEntry.MEDIA_ENTRY.MEDIA_ID }, false);
     public static final Index MEDIA_MENTION_MEDIA_ID_IDX = Internal.createIndex(DSL.name("media_mention_media_id_idx"), MediaMention.MEDIA_MENTION, new OrderField[] { MediaMention.MEDIA_MENTION.MEDIA_ID }, false);

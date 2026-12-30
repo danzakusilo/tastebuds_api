@@ -25,7 +25,7 @@ object JooqClasses {
     /** A module owns its tables: their classes live inside its package, out of reach of the other modules. */
     private val tablesByModule =
         mapOf(
-            "catalog" to "media|media_entry|media_mention|answered_search|starter_catalog",
+            "catalog" to "media|media_entry|media_mention|answered_search|starter_catalog|cover_lookup|cover_service",
             "takes" to "take",
             "vibes" to "media_vibe|llm_month|llm_call|note_reading|take_reading",
             "matching" to "quick_match",

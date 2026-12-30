@@ -5,6 +5,8 @@ package dev.danya.tastebuds.core.catalog.db;
 
 
 import dev.danya.tastebuds.core.catalog.db.tables.AnsweredSearch;
+import dev.danya.tastebuds.core.catalog.db.tables.CoverLookup;
+import dev.danya.tastebuds.core.catalog.db.tables.CoverService;
 import dev.danya.tastebuds.core.catalog.db.tables.Media;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaEntry;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaMention;
@@ -28,6 +30,10 @@ public class Core extends SchemaImpl {
 
     public final AnsweredSearch ANSWERED_SEARCH = AnsweredSearch.ANSWERED_SEARCH;
 
+    public final CoverLookup COVER_LOOKUP = CoverLookup.COVER_LOOKUP;
+
+    public final CoverService COVER_SERVICE = CoverService.COVER_SERVICE;
+
     public final Media MEDIA = Media.MEDIA;
 
     public final MediaEntry MEDIA_ENTRY = MediaEntry.MEDIA_ENTRY;
@@ -50,6 +56,8 @@ public class Core extends SchemaImpl {
     public final List<Table<?>> getTables() {
         return Arrays.asList(
             AnsweredSearch.ANSWERED_SEARCH,
+            CoverLookup.COVER_LOOKUP,
+            CoverService.COVER_SERVICE,
             Media.MEDIA,
             MediaEntry.MEDIA_ENTRY,
             MediaMention.MEDIA_MENTION,

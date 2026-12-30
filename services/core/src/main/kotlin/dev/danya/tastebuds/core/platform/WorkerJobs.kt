@@ -15,7 +15,10 @@ class WorkerJobs(
     private val sink: WideEventSink,
     private val enrichers: List<WideEventEnricher>,
 ) {
-    /** Repeats [step] until it finds nothing more to do, and counts as [counter] what it says it has done. */
+    /**
+     * Repeats [step] until it finds nothing more to do, and counts as [counter] what it says it has done. The event is the
+     * current one meanwhile, so a step can add to it.
+     */
     fun runInSteps(
         name: String,
         counter: String,

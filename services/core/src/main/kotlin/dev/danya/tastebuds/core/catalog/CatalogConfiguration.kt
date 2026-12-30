@@ -15,11 +15,15 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.data.redis.core.StringRedisTemplate
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnRole(Role.API)
-internal class CatalogConfiguration {
+internal class SourceClientConfiguration {
+    /** For the searches of the api and for the covers that the worker fetches. */
     @Bean
     fun sourceClient(properties: CatalogProperties) = SourceClient(properties.userAgent)
+}
 
+@Configuration(proxyBeanMethods = false)
+@ConditionalOnRole(Role.API)
+internal class CatalogConfiguration {
     @Bean
     fun starterCatalog() = StarterCatalog()
 

@@ -5,6 +5,8 @@ package dev.danya.tastebuds.core.catalog.db;
 
 
 import dev.danya.tastebuds.core.catalog.db.tables.AnsweredSearch;
+import dev.danya.tastebuds.core.catalog.db.tables.CoverLookup;
+import dev.danya.tastebuds.core.catalog.db.tables.CoverService;
 import dev.danya.tastebuds.core.catalog.db.tables.Media;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaEntry;
 import dev.danya.tastebuds.core.catalog.db.tables.MediaMention;
@@ -15,6 +17,10 @@ import dev.danya.tastebuds.core.catalog.db.tables.StarterCatalog;
 public class Tables {
 
     public static final AnsweredSearch ANSWERED_SEARCH = AnsweredSearch.ANSWERED_SEARCH;
+
+    public static final CoverLookup COVER_LOOKUP = CoverLookup.COVER_LOOKUP;
+
+    public static final CoverService COVER_SERVICE = CoverService.COVER_SERVICE;
 
     public static final Media MEDIA = Media.MEDIA;
 

@@ -99,6 +99,13 @@ OTHER_IDS = {
     "MUSIC_TRACK": {"P435": "MUSICBRAINZ_WORK"},
     "MUSIC_WORK": {"P435": "MUSICBRAINZ_WORK"},
 }
+# Where TMDB and IGDB, which need a key, have a picture of the work. The first property that has a value counts, as in Wikidata.kt.
+COVER_IDS = {
+    "FILM": ("tmdb", {"P4947": "movie/", "P4983": "tv/"}),
+    "TV": ("tmdb", {"P4983": "tv/", "P4947": "movie/"}),
+    "GAME": ("igdb", {"P5794": ""}),
+}
+COVER_ID_FORMS = {"tmdb": re.compile(r"(movie|tv)/[1-9][0-9]{0,8}"), "igdb": re.compile(r"[a-z0-9][a-z0-9$~-]{0,99}")}
 POSTER = "P3383"
 CLASS, PART_OF, TITLE = "P31", "P361", "P1476"
 GENRE, MOVEMENT = "P136", "P135"
@@ -325,6 +332,15 @@ def commons_thumbnail(address: str) -> str | None:
     return f"https://upload.wikimedia.org/wikipedia/commons/thumb/{digest[0]}/{digest[:2]}/{encoded}/{thumbnail}"
 
 
+def cover_id(kind: str, work: dict[str, list[str]]) -> dict[str, str]:
+    """The shortest id, because later editions of a game have longer ones. That is the first in the order of facts()."""
+    if kind not in COVER_IDS:
+        return {}
+    service, properties = COVER_IDS[kind]
+    ids = [start + value for prop, start in properties.items() for value in work[prop]]
+    return {service: i for i in list(filter(COVER_ID_FORMS[service].fullmatch, ids))[:1]}
+
+
 def distinct(items) -> list[str]:
     seen = {}
     for item in items:
@@ -362,6 +378,7 @@ def line(identifier, kind, links, work, tags, year, creators, text, known_names)
         "description": description_of(text),
         "tags": distinct(known_names[i] for i in tags if i in known_names and not EXACT_DATE.fullmatch(known_names[i])),
         "ids": {source: found for source, found in ids.items() if found},
+        **cover_id(kind, work),
         "cover": cover,
         "titles": [t for t in distinct([title, *others]) if t != title],
     }
@@ -385,6 +402,10 @@ def main():
         kind = kinds[identifier]
         if not is_unwanted(identifier, work[identifier]) and len(by_kind[kind]) < KINDS[kind].number:
             by_kind[kind].append(identifier)
+    chosen = [i for kind in COVER_IDS for i in by_kind[kind]]
+    properties = [p for _, properties in COVER_IDS.values() for p in properties]
+    for identifier, found in facts(wikidata, batches(chosen, WORKS_PER_QUERY), properties).items():
+        work[identifier].update(found)
     # Asking about all candidates, not only the chosen ones, keeps the kept answers useful when choices.py changes.
     dates = years(wikidata, groups)
     text = texts(wikidata, groups)
