@@ -4,6 +4,11 @@
     "reason": "HTTP only: the scan talks to the api inside the cluster. TLS ends at the ingress, which the local cluster doesn't have. ZAP names any one endpoint for it."
   },
   {
+    "ids": ["6-5"],
+    "on": "GET /v1/media/search",
+    "reason": "False alarm: ZAP searches for \"search\", the last word of the address, and gets 200, because works like \"The Searchers\" match. A made-up word gets an error, because the media sources are switched off. ZAP takes the difference for a file that was found. Its tests with real files are 6-1 to 6-4."
+  },
+  {
     "ids": [
       "missing-header:cache-control",
       "missing-header:content-security-policy",

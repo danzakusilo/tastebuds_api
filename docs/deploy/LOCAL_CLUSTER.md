@@ -7,7 +7,7 @@ code, `bootTestRun` is enough.
 ```bash
 scripts/k8s/up.sh             # create everything, or resume and update it; safe to run again at any time
 scripts/k8s/smoke.sh          # check that it works
-scripts/security/scan.sh      # attack it with a security scanner; empties the catalog and the takes
+scripts/security/scan.sh      # attack it with a security scanner
 scripts/k8s/port-forward.sh   # open the API and Grafana on this machine
 scripts/k8s/cluster-down.sh   # delete it with all its data
 ```

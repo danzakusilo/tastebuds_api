@@ -8,7 +8,7 @@
     {"type": "passiveScan-wait"},
     {
       "type": "activeScan-config",
-      "parameters": {"threadPerHost": 4},
+      "parameters": {"threadPerHost": 1},
       "inputVectors": {"urlPath": true, "httpHeaders": {"enabled": true}}
     },
     {
