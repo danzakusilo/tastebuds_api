@@ -27,6 +27,9 @@ CREATE ROLE app_rw NOLOGIN;
 CREATE ROLE tastebuds_app LOGIN PASSWORD '<from your secret store>' IN ROLE app_rw;
 ```
 
+`pg_trgm` (search index of the catalog, V3) needs no preparation: it is a trusted extension, so `migrator` creates it as
+the owner of the database.
+
 ## Extension upgrades
 
 `vector` belongs to the superuser that created it, so `migrator` cannot update it
@@ -48,6 +51,13 @@ is the Gradle project version (`version` in `gradle.properties`, for example `0.
 `./gradlew :services:core:bootJar` builds the jar. The exit code is 0 or 1. It writes one wide event (`work.kind=job`)
 to the console. In Kubernetes a Helm pre-install/pre-upgrade Job (task 009) runs it before new pods start, and
 api/worker pods set `SPRING_FLYWAY_ENABLED=false`. It fails loudly when `app_rw` is missing (V2) or Flyway is disabled.
+
+## Generated classes
+
+The jOOQ classes in `services/core/src/main/java` are generated from the migrations and committed, so that compiling
+needs no database. After a new migration run `./gradlew :services:core:generateJooqClasses` (needs Docker) and commit
+the result. `JooqClassesTest` fails when they don't match. A module's classes live in its own `db` package; a table of
+a new module needs an entry in `JooqClasses.kt`.
 
 ## Rule for migrations
 
