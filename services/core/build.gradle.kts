@@ -31,6 +31,10 @@ dependencies {
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
     runtimeOnly("org.springframework.modulith:spring-modulith-events-kafka")
+    constraints {
+        runtimeOnly(libs.findLibrary("lz4-java").get())
+        runtimeOnly(libs.findLibrary("snappy-java").get())
+    }
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
@@ -63,6 +67,8 @@ tasks.register<JavaExec>("generateJooqClasses") {
 }
 
 tasks.test {
+    // Spring keeps the service running for every combination of settings that a test asks for, which are about 20.
+    maxHeapSize = "1g"
     // JooqClassesTest compares these files with the migrations.
     inputs.dir(generatedJavaSources).withPathSensitivity(PathSensitivity.RELATIVE)
 }

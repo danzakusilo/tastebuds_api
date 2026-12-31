@@ -11,6 +11,9 @@ otel-instrumentation = "2.28.0-alpha"
 # Build-logic override: Kover 0.9.11 brings 2.3.32 (CVE-2026-84939). Drop once Kover ships >= 2.3.35.
 freemarker = "2.3.35"
 bucket4j = "8.22.0"
+# kafka-clients brings 1.11.2 (CVE-2026-106451) and 1.1.10.7 (CVE-2026-108106 and others). Drop once it brings the fixed ones.
+lz4-java = "1.11.4"
+snappy-java = "1.1.10.9"
 
 [libraries]
 # build-logic plugin classpath
@@ -32,6 +35,10 @@ otel-logback-appender = { module = "io.opentelemetry.instrumentation:opentelemet
 # rate limiting
 bucket4j-core = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "bucket4j" }
 bucket4j-lettuce = { module = "com.bucket4j:bucket4j_jdk17-lettuce", version.ref = "bucket4j" }
+
+# messages
+lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
+snappy-java = { module = "org.xerial.snappy:snappy-java", version.ref = "snappy-java" }
 
 # test
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
