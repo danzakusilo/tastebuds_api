@@ -1,6 +1,6 @@
 # 022: The picks take into account what someone wrote
 
-- **Status:** HANDOFF
+- **Status:** DONE
 - **Serves:** Phase 3, "LLM extraction", "cost meter + circuit breaker", and Phase 1, "Kafka + event externalization" (docs/PLAN.md §11)
 
 ## Why
