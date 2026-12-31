@@ -44,6 +44,7 @@ The model's view of works, embeddings and crowd vibes (023); showing what was un
 - `SECURITY.md`
 - `deploy/**`
 - `scripts/k8s/**`
+- `scripts/security/remove.sql`
 - `gradle/libs.versions.toml`
 - `services/core/**`
 
