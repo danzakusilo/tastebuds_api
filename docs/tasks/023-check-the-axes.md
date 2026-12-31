@@ -1,6 +1,6 @@
 # 023: One can check whether the 16 axes say how a work feels
 
-- **Status:** HANDOFF
+- **Status:** DONE
 - **Serves:** the entry gate of Phase 3, "vibe-axis validation" in `docs/PLAN.md` §11
 
 ## Why

@@ -1,6 +1,6 @@
 # 026: CI starts the real service and attacks it from outside
 
-- **Status:** HANDOFF
+- **Status:** DONE
 - **Serves:** Phase 1, "ZAP baseline in CI" (docs/PLAN.md §8.6 and §11). This finishes Phase 1 apart from Kafka, which comes with its first use (022).
 
 ## Why

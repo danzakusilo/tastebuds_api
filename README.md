@@ -67,7 +67,7 @@ export TASTEBUDS_TMDB_ACCESSTOKEN TASTEBUDS_IGDB_CLIENTID TASTEBUDS_IGDB_CLIENTS
 ```
 One of the two is enough to start with. The pictures of the starter catalogue are there after about three minutes, the best
 known works first. We use only pictures, and send only ids that Wikidata lists. **TMDB wants to be named with its logo in an app that shows its
-posters,** and the app doesn't do that yet, so don't use a key where the public can see it.
+posters.** Ours does that on the page "Where our data comes from".
 
 ### Run on Kubernetes (k3d)
 Requirements: Docker, JDK 21, jq, and about 6 GB of free memory. This runs the Helm chart with Postgres, Redis, Kafka and Grafana

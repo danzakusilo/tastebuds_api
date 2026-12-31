@@ -26,12 +26,12 @@ has no "Decisions" section, the design notes hold the decisions, and they are fi
 | [015](015-agentic-scripts-hardening.md) | Agentic scope scripts: fail-closed hook (EXIT trap, path checks, stale active-task hint), review-log text that cannot change spec structure, tested git listings | 1 | DONE |
 | [016](016-ci-and-test-hygiene.md) | Pin GitHub Actions to commits, Boot security test starter so `@WithMockUser` works, un-ignore `docs/build/` | 1 | DONE |
 | [017](017-catalog-search.md) | Someone can search for films, books, music, games and more | 2 | DONE |
-| [018](018-posters.md) | Films, series and games have their posters | 2 | HANDOFF |
+| [018](018-posters.md) | Films, series and games have their posters | 2 | DONE |
 | [019](019-takes.md) | Someone without an account can save what they love about an item | 2 | DONE |
 | [020](020-starter-catalog.md) | Well-known works are there before anyone searches | 2 | DONE |
-| [021](021-quick-match.md) | "Find my people" gives real picks | 3 | HANDOFF |
-| [022](022-reading-notes.md) | The picks take into account what someone wrote | 3 | HANDOFF |
-| [023](023-check-the-axes.md) | One can check whether the 16 axes say how a work feels | 3 | HANDOFF |
+| [021](021-quick-match.md) | "Find my people" gives real picks | 3 | DONE |
+| [022](022-reading-notes.md) | The picks take into account what someone wrote | 3 | DONE |
+| [023](023-check-the-axes.md) | One can check whether the 16 axes say how a work feels | 3 | DONE |
 | [024](024-who-may-do-what.md) | Threat model, and a test that asks every endpoint whose data it hands out | 1 | DONE |
 | [025](025-limits-and-traces.md) | Limits hold for people with many addresses, and traces don't say what someone loves | 1 | DONE |
-| [026](026-scan-from-outside.md) | CI starts the real service and scans it from outside | 1 | HANDOFF |
+| [026](026-scan-from-outside.md) | CI starts the real service and scans it from outside | 1 | DONE |

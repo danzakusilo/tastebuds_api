@@ -1,6 +1,6 @@
 # 018: Films, series and games have their posters
 
-- **Status:** HANDOFF
+- **Status:** DONE
 - **Serves:** Phase 2, "Providers: … TMDB, IGDB (task 018)" in `docs/PLAN.md` §11
 
 ## Why

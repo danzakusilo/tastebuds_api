@@ -1,6 +1,6 @@
 # 021: "Find my people" gives real picks
 
-- **Status:** HANDOFF
+- **Status:** DONE
 - **Serves:** Phase 3, "Quick match (overlap-IDF) … partial reveal for anon" and "Computed cross-media vibe links" (docs/PLAN.md §11)
 
 ## Why
