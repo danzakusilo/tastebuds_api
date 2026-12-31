@@ -42,6 +42,10 @@ let state = {
   done: [],
 };
 let canStore = true;
+// What was entered about a work stays when it is unticked, but doesn't count until it is ticked again.
+const isKnown = id => state.known.includes(id);
+const asked = () => state.asked.filter(isKnown);
+const groups = () => state.groups.filter(group => [group.work, ...group.shown].every(isKnown));
 try {
   state = JSON.parse(localStorage.getItem(STORED)) || state;
 } catch { canStore = false; }
@@ -67,29 +71,32 @@ const about = work => work.kind + (work.about ? ", " + work.about : "");
 
 /* The next known work that isn't used yet, of the kind that had the fewest turns, so that films don't take all places. */
 function nextWork(used, isPossible) {
-  const turns = kind => used.filter(id => byId.get(id).kind === kind).length;
-  const open = DATA.works.filter(work => state.known.includes(work.id) && !used.includes(work.id) && isPossible(work));
+  const turns = kind => used.filter(id => isKnown(id) && byId.get(id).kind === kind).length;
+  const open = DATA.works.filter(work => isKnown(work.id) && !used.includes(work.id) && isPossible(work));
   return open.reduce((best, work) => best && turns(best.kind) <= turns(work.kind) ? best : work, null);
 }
 
 function openFeel() {
   for (;;) {
-    for (const id of state.asked) {
+    for (const id of asked()) {
       const axis = byId.get(id).axes.find(name => !(name in (state.feel[id] || {})));
       if (axis) return { work: byId.get(id), axis };
     }
-    const next = state.asked.length < state.feelGoal && nextWork(state.asked, () => true);
+    const next = asked().length < state.feelGoal && nextWork(state.asked, () => true);
     if (!next) return null;
     state.asked.push(next.id);
   }
 }
 
-const candidates = work => work.lists[0].filter(id => state.known.includes(id));
+const candidates = work => work.lists[0].filter(isKnown);
+/* Those whose groups all still count. */
+const grouped = () => state.grouped.filter(id => state.groups.every(group => group.work !== id || groups().includes(group)));
 
 /* The same work comes back only after all others, and a group that two lists share is asked once. */
 function addGroups() {
   const added = [];
-  while (state.grouped.length < state.groupGoal) {
+  let missing = state.groupGoal - grouped().length;
+  while (missing-- > 0) {
     const work = nextWork(state.grouped, work => work.lists && candidates(work).length >= FEWEST_CANDIDATES);
     if (!work) break;
     state.grouped.push(work.id);
@@ -98,7 +105,7 @@ function addGroups() {
   const first = state.groups.length;
   for (let list = 0; list < 3; list++) {
     for (const work of added) {
-      const shown = work.lists[list].filter(id => state.known.includes(id)).slice(0, SHOWN);
+      const shown = work.lists[list].filter(isKnown).slice(0, SHOWN);
       const same = state.groups.slice(first).find(group => group.work === work.id && shown.every(id => group.shown.includes(id)));
       if (same) same.lists.push(list);
       else state.groups.push({ work: work.id, lists: [list], shown });
@@ -116,17 +123,20 @@ function answerGroup(index, fit) {
   state.done.push({ group: index });
   show();
 }
-function forget(id) {
+function untick(id) {
   state.known = state.known.filter(known => known !== id);
-  state.asked = state.asked.filter(asked => asked !== id);
-  delete state.feel[id];
-  state.done = state.done.filter(done => done.work !== id);
 }
 function back() {
-  const last = state.done.pop();
+  const counts = done => "group" in done ? groups().includes(state.groups[done.group]) : "unticked" in done ? !isKnown(done.unticked) : isKnown(done.work);
+  const index = state.done.findLastIndex(counts);
+  const [last] = index < 0 ? [] : state.done.splice(index, 1);
   if (!last) state.part = "pick";
   else if ("group" in last) delete state.groups[last.group].fit;
-  else delete state.feel[last.work][last.axis];
+  else if ("unticked" in last) {
+    state.known.push(last.unticked);
+    // Without the work that came in its place.
+    state.asked = state.asked.filter(id => id === last.unticked || Object.keys(state.feel[id] || {}).length);
+  } else delete state.feel[last.work][last.axis];
   show();
 }
 
@@ -157,9 +167,9 @@ function showPick() {
     for (const work of works) {
       const box = element("input");
       box.type = "checkbox";
-      box.checked = state.known.includes(work.id);
+      box.checked = isKnown(work.id);
       box.onchange = () => {
-        if (box.checked) state.known.push(work.id); else forget(work.id);
+        if (box.checked) state.known.push(work.id); else untick(work.id);
         update();
         store();
       };
@@ -175,19 +185,23 @@ function showQuestion() {
   const open = openFeel();
   if (open) return showFeel(open);
   addGroups();
-  const group = state.groups.findIndex(group => !("fit" in group));
-  if (group >= 0) return showGroup(group);
+  const group = groups().find(group => !("fit" in group));
+  if (group) return showGroup(state.groups.indexOf(group));
   showEnd();
 }
 
 function showFeel(question) {
   const { work, axis } = question;
-  progress(`Part 1 of 2: work ${state.asked.indexOf(work.id) + 1} of ${state.feelGoal}, question ${work.axes.indexOf(axis) + 1} of ${work.axes.length}`);
+  progress(`Part 1 of 2: work ${asked().indexOf(work.id) + 1} of ${Math.max(state.feelGoal, asked().length)}, question ${work.axes.indexOf(axis) + 1} of ${work.axes.length}`);
   const choose = value => () => answerFeel(question, value);
   const { low, high } = DATA.axes[axis];
   const choices = element("div", "", button(low, "← or 1", choose(-1)), button("neither, or both", "↓ or 2", choose(0)), button(high, "→ or 3", choose(1)));
   choices.className = "choices";
-  const unknown = () => { forget(work.id); show(); };
+  const unknown = () => {
+    untick(work.id);
+    state.done.push({ unticked: work.id });
+    show();
+  };
   heading(work);
   main.append(element("p", "How does it feel to you?"), choices, others(button("I don't know this well enough", "X", unknown)));
   Object.assign(keys, { ArrowLeft: choose(-1), 1: choose(-1), ArrowDown: choose(0), 2: choose(0), ArrowRight: choose(1), 3: choose(1), x: unknown });
@@ -195,7 +209,7 @@ function showFeel(question) {
 
 function showGroup(index) {
   const group = state.groups[index];
-  progress(`Part 2 of 2: group ${index + 1} of ${state.groups.length}`);
+  progress(`Part 2 of 2: group ${groups().indexOf(group) + 1} of ${groups().length}`);
   heading(byId.get(group.work));
   const list = element("ul");
   list.className = "near";
@@ -215,12 +229,12 @@ function showGroup(index) {
 
 function showEnd() {
   progress("Done");
-  const more = () => { state.feelGoal = state.asked.length + 5; state.groupGoal = state.grouped.length + 5; show(); };
+  const more = () => { state.feelGoal = asked().length + 5; state.groupGoal = grouped().length + 5; show(); };
   main.append(
     element("h1", "Thank you, that is enough."),
-    element("p", `You described ${state.asked.length} works and judged ${state.groups.length} groups. Save it to a file now, and give that file`
-      + " to scripts/vibes/report.py."));
-  if (!state.groups.length) {
+    element("p", `You described ${asked().length} works and judged ${groups().length} groups. Save it to a file now. scripts/vibes/report.py`
+      + " takes the newest one from your download folder."));
+  if (!groups().length) {
     main.append(element("p", "There were no groups of works to compare, because that needs more works of different kinds that you know."
       + " You can tick more."));
   }
@@ -248,14 +262,26 @@ document.addEventListener("keydown", event => {
 });
 
 document.getElementById("save").onclick = () => {
-  const { page, feel, groups } = state;
-  const judged = groups.filter(group => "fit" in group);
+  const saved = new Date().toLocaleString("sv");
+  const judgement = {
+    page: state.page,
+    saved,
+    feel: Object.fromEntries(Object.entries(state.feel).filter(([id, answers]) => isKnown(id) && Object.keys(answers).length)),
+    groups: groups().filter(group => "fit" in group),
+  };
   const link = element("a");
-  link.href = URL.createObjectURL(new Blob([JSON.stringify({ page, feel, groups: judged }, null, 1)], { type: "application/json" }));
-  link.download = "vibe-judgement.json";
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(judgement, null, 1)], { type: "application/json" }));
+  link.download = `vibe-judgement-${saved.replace(/\D/g, "-")}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 };
+
+// Another tab with this page has gone on.
+addEventListener("storage", event => {
+  if (event.key !== STORED || !event.newValue) return;
+  state = JSON.parse(event.newValue);
+  show();
+});
 
 show();
 </script>

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Writes the report about the 16 axes, from the answers of the model and the judgement of a person.
 
-    scripts/vibes/report.py ~/Downloads/vibe-judgement.json
+    scripts/vibes/report.py
 
-The page of ask.py saves that file. Without it, the report only says whether the model answers the same every time and which axes
-say the same. The report goes to docs/research/vibe-axes/report.md and has numbers, but nothing about single works, so it doesn't
+Takes the newest judgement that the page of ask.py has saved in the download folder, and says which one that is. When the browser
+saves elsewhere, give it the file: scripts/vibes/report.py <file>. Without a judgement, the report only says whether the model
+answers the same every time and which axes say the same. The report goes to docs/research/vibe-axes/report.md and has numbers, but nothing about single works, so it doesn't
 show what the person said.
 """
 
@@ -16,9 +17,24 @@ from typing import NamedTuple
 
 import page
 from ask import MODEL, Answers
-from axes import AXES, FOLDER, FULL, SOURCES, feels_by_model, feels_by_table, sources_of
+from axes import AXES, FOLDER, FULL, SOURCES, feels_by_model, feels_by_table, sources_of, works
 from measures import Measured, correlation, redraw, reliability, right_order
-from thresholds import AGREES, FEWEST_AXES, FEWEST_GROUPS, FEWEST_OTHERS, FEWEST_WORKS, FITS, SAME, STABLE, SURE
+from thresholds import (
+    AGREES,
+    FEWEST_AXES,
+    FEWEST_DESCRIBED,
+    FEWEST_GROUPS,
+    FEWEST_KEPT,
+    FEWEST_OTHERS,
+    FEWEST_WORKS,
+    FITS,
+    SAME,
+    STABLE,
+    SURE,
+)
+
+DOWNLOADS = pathlib.Path.home() / "Downloads"
+NOTHING_JUDGED = {"feel": {}, "groups": []}
 
 CHANCE = 0.5
 """How often guessing puts two works in the right order."""
@@ -120,13 +136,17 @@ def compare(items: list, model, other) -> Comparison:
     return Comparison(redraw(items, model), redraw(items, other), redraw(items, difference))
 
 
+def fitting(judgement: dict) -> list[dict]:
+    """The groups about which the person could say something."""
+    return [group for group in judgement["groups"] if group["fit"] is not None]
+
+
 def fits_by_work(groups: list[dict]) -> dict[str, dict[str, float]]:
     """The share of the neighbours that fit, by work and source."""
     fits = {}
     for group in groups:
-        if group["fit"] is not None:
-            for place in group["lists"]:
-                fits.setdefault(group["work"], {})[sources_of(group["work"])[place]] = group["fit"] / GROUP
+        for place in group["lists"]:
+            fits.setdefault(group["work"], {})[sources_of(group["work"])[place]] = group["fit"] / GROUP
     return fits
 
 
@@ -157,7 +177,9 @@ def is_sensible(chance: Comparison | None) -> bool:
 
 
 def conclusion(axes: list[Axis], orders, table, chance) -> list[str]:
-    left = [axis for axis in axes if axis.advice in ("KEEP", "UNCLEAR")]
+    kept = [axis.name for axis in axes if axis.advice == "KEEP"]
+    unclear = [axis.name for axis in axes if axis.advice == "UNCLEAR"]
+    left = kept + unclear
     if len(left) < FEWEST_AXES.value:
         return [
             f"**Don't pay for describing all works yet.** Only {len(left)} of the 16 axes are left after dropping and merging, and we want at"
@@ -169,9 +191,16 @@ def conclusion(axes: list[Axis], orders, table, chance) -> list[str]:
         reason = "The table of words, which costs nothing, does better." if -1 in against_table else "Its neighbours don't feel alike to the person."
         return [f"**Don't let the model describe all works like this.** {reason}"]
     if 1 in against_table and is_sensible(chance):
+        still = f" We can't say yet whether these mean anything, so show no reasons from them: {', '.join(unclear)}." if unclear else ""
+        if len(kept) < FEWEST_KEPT.value:
+            return [
+                "**Not yet.** The model does better than the table of words that the service uses now, and its neighbours feel alike to the person."
+                f" But only {len(kept)} axes are stable and agree with the person, and we want at least {FEWEST_KEPT.value}. Go on with the page, which"
+                f" offers more works at its end, and make this report again.{still}"
+            ]
         return [
             "**The model can describe all works.** It is better than the table of words that the service uses now, and its neighbours feel alike"
-            f" to the person. Use the {len(left)} axes that aren't dropped or merged."
+            f" to the person. These {len(kept)} axes are stable and agree with the person: {', '.join(kept)}.{still}"
         ]
     return [
         "**Too few judgements to say whether the model is better than the table of words that we have.** Go on with the page, which offers"
@@ -228,7 +257,7 @@ def write(answers: dict[str, list[list[int]]], judgement: dict) -> str:
     }
     axes = judge_axes(answers, feels, judged)
     orders = compare_orders(feel, model, table, [axis.name for axis in axes if axis.agrees])
-    fits = fits_by_work(judgement["groups"])
+    fits = fits_by_work(fitting(judgement))
     against_table, against_chance = compare_neighbours(fits, "table"), compare_neighbours(fits, "chance")
     pairs, independent = same_axes(feels)
     unknown = len(answers) - len(feels)
@@ -239,7 +268,12 @@ def write(answers: dict[str, list[list[int]]], judgement: dict) -> str:
         "Tastebuds compares how works feel, as values on 16 axes such as energy or warmth. Before a language model describes all works of the"
         f" catalogue, this check asks whether its values mean anything. The model `{MODEL}` described {len(answers)} well-known works three times"
         f" each, and it got only their kind, title, year and creators. "
-        + (f"One person said how {len(feel)} of them feel to them, without knowing what the model said." if feel else "Nobody has judged them yet."),
+        + (
+            f"One person said how {len(feel)} of them feel to them and judged {len(fitting(judgement))} groups of neighbours, without knowing what"
+            f" the model said. That was saved on {judgement['saved']}."
+            if judgement is not NOTHING_JUDGED
+            else "Nobody has judged them yet."
+        ),
         "",
         "## What follows",
         "",
@@ -290,6 +324,8 @@ def write(answers: dict[str, list[list[int]]], judgement: dict) -> str:
         "## What this check can't say",
         "",
         "- One person judged. Others can feel differently, and we don't know how often two people agree.",
+        "- Agreement and neighbours use the average of the model's three answers. The service would ask only once per work, and a single answer is"
+        " less exact, so these numbers flatter the model a little.",
         "- The works are famous. The model has read much about them, and it will know less about the others in the catalogue.",
         "- Only works that the person knows were judged, and only those that both the model and the table of words can describe have neighbours.",
         "",
@@ -305,6 +341,8 @@ def write(answers: dict[str, list[list[int]]], judgement: dict) -> str:
         f"- **Of these, works with another answer than the most frequent one: {FEWEST_OTHERS.value}.** {FEWEST_OTHERS.reason}",
         f"- **Works whose neighbours have to be judged: {FEWEST_GROUPS.value}.** {FEWEST_GROUPS.reason}",
         f"- **Axes that have to be left: {FEWEST_AXES.value}.** {FEWEST_AXES.reason}",
+        f"- **Axes that have to be stable and agree with the person before we say yes: {FEWEST_KEPT.value}.** {FEWEST_KEPT.reason}",
+        f"- **Works that the model has to be able to describe: {FEWEST_DESCRIBED.value}.** {FEWEST_DESCRIBED.reason}",
         f"- **How sure we want to be: {SURE.value * 100:.0f} of 100.** {SURE.reason}",
         "",
         "How to repeat this: [scripts/vibes](../../../scripts/vibes/README.md).",
@@ -339,20 +377,40 @@ def complete(fits) -> int:
     return sum(found.keys() == set(SOURCES) for found in fits.values())
 
 
+def newest_judgement() -> pathlib.Path | None:
+    """By the time that the page wrote into it, because copying a file or saving it again changes everything else."""
+    found = DOWNLOADS.glob("vibe-judgement*.json")
+    return max(found, key=lambda path: json.loads(path.read_text())["saved"], default=None)
+
+
+def read_judgement(path: pathlib.Path | None, current_page: str) -> dict:
+    if path is None:
+        print(f"There is no vibe-judgement file in {DOWNLOADS}, so this report is only about the model.")
+        return NOTHING_JUDGED
+    judgement = json.loads(path.read_text())
+    if judgement["page"] != current_page:
+        sys.exit(f"{path} was entered on another page, so the groups in it aren't those of these answers. Delete it, or name another file.")
+    print(f"Read {len(judgement['feel'])} works and {len(fitting(judgement))} groups, saved on {judgement['saved']}, from {path}")
+    return judgement
+
+
 def main():
     answers = Answers(FOLDER)
     by_work = answers.by_work()
+    todo = len(answers.open_questions())
     answers.close()
-    if not by_work:
-        sys.exit("The model hasn't answered yet. Run scripts/vibes/ask.py first.")
-    judgement = {"feel": {}, "groups": []}
-    if len(sys.argv) > 1:
-        judgement = json.loads(pathlib.Path(sys.argv[1]).read_text())
-        if judgement["page"] != page.content(by_work)["page"]:
-            sys.exit("This judgement was entered on another page, so the groups in it aren't those of these answers.")
+    if todo:
+        sys.exit(f"The model hasn't answered {todo} questions yet. Run scripts/vibes/ask.py first. It goes on where it stopped.")
+    described = len(feels_by_model(by_work))
+    if described < FEWEST_DESCRIBED.value:
+        sys.exit(
+            f"The model could describe {described or 'none'} of the {len(works())} works, and this check needs {FEWEST_DESCRIBED.value}."
+            f" {FEWEST_DESCRIBED.reason} So don't pay for that, and look at the rubric or at another model."
+        )
+    judgement = read_judgement(pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else newest_judgement(), page.content(by_work)["page"])
     path = FOLDER / "report.md"
     path.write_text(write(by_work, judgement))
-    print(path)
+    print(f"The report is in {path}")
 
 
 if __name__ == "__main__":

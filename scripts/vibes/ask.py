@@ -200,6 +200,11 @@ class Answers:
     def is_open(self, question: str) -> bool:
         return question not in self.read and self.unusable.get(question, 0) < MOST_UNUSABLE
 
+    def open_questions(self) -> list[tuple[str, bytes]]:
+        """Their names and requests, first one about every work, so that the rounds are apart from each other."""
+        questions = [(name(work, number), work) for number in range(ROUNDS) for work in works()]
+        return [(question, request(work)) for question, work in questions if self.is_open(question)]
+
     def by_work(self) -> dict[str, list[list[int]]]:
         """Only works with all of their answers, so that every work counts the same."""
         found = {work["id"]: [self.read.get(name(work, number)) for number in range(ROUNDS)] for work in works()}
@@ -217,10 +222,9 @@ def dollars(amount: int) -> str:
     return f"${amount / DOLLAR:.2f}"
 
 
-def ask_all(answers: Answers, key: str) -> None:
+def ask_all(answers: Answers, todo: list[tuple[str, bytes]], key: str) -> None:
     """One question after the other, so that the model finds the rubric in its cache and the limit is easy to hold."""
     failures = 0
-    todo = [(name(work, number), request(work)) for number in range(ROUNDS) for work in works()]
     for place, (question, body) in enumerate(todo, 1):
         while answers.is_open(question):
             highest = max(highest_price(body), answers.dearest)
@@ -260,15 +264,16 @@ def read_key() -> str:
 
 def main():
     answers = Answers(FOLDER)
-    bodies = [request(work) for number in range(ROUNDS) for work in works() if answers.is_open(name(work, number))]
-    if bodies:
+    todo = answers.open_questions()
+    if todo:
         key = read_key()
-        print(f"{len(bodies)} questions for {MODEL}. They cost {dollars(sum(map(highest_price, bodies)))} at most, and probably much less.")
+        highest = sum(highest_price(body) for _, body in todo)
+        print(f"{len(todo)} questions for {MODEL}. They cost {dollars(highest)} at most, and probably much less.")
         print(f"When some have to be repeated it can be more, but it stops before {dollars(LIMIT)}. Spent until now: {dollars(answers.spent)}.")
         if input('Type "yes" to go on: ').strip().lower() != "yes":
             sys.exit("Nothing was asked.")
         try:
-            ask_all(answers, key)
+            ask_all(answers, todo, key)
         except KeyboardInterrupt:
             sys.exit("\nStopped. Run this again to go on. What is answered already won't be paid again.")
     by_work = answers.by_work()

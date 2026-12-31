@@ -32,7 +32,7 @@ class WithModel(unittest.TestCase):
             mock.patch.multiple(ask, FOLDER=self.folder, ADDRESS=self.model.address),
             mock.patch.object(ask.time, "sleep", self.pauses.append),
             mock.patch.object(ask.os, "fsync"),
-            mock.patch.object(report, "FOLDER", self.folder),
+            mock.patch.multiple(report, FOLDER=self.folder, DOWNLOADS=self.folder),
             mock.patch.object(measures, "DRAWS", 100),
             mock.patch.dict(ask.os.environ, {ask.KEY: SECRET}),
         ):
@@ -50,14 +50,16 @@ class WithModel(unittest.TestCase):
         return printed.getvalue()
 
     def report(self, judgement: dict | None = None) -> str:
-        arguments = ["report.py"]
         if judgement:
-            path = self.folder / "judgement.json"
-            path.write_text(json.dumps(judgement))
-            arguments.append(str(path))
-        with mock.patch("sys.argv", arguments), contextlib.redirect_stdout(io.StringIO()):
-            report.main()
+            (self.folder / "vibe-judgement.json").write_text(json.dumps(judgement))
+        self.run_report()
         return (self.folder / "report.md").read_text()
+
+    def run_report(self) -> str:
+        printed = io.StringIO()
+        with mock.patch("sys.argv", ["report.py"]), contextlib.redirect_stdout(printed):
+            report.main()
+        return printed.getvalue()
 
     def answers(self) -> ask.Answers:
         answers = ask.Answers(self.folder)
@@ -85,6 +87,7 @@ class TheWholeWay(WithModel):
         self.assertIn("melancholy and nostalgia: 1.00", text)
         self.assertIn("Keep.", advice["melancholy"])
         self.assertIn("**The model can describe all works.**", text)
+        self.assertNotIn("We can't say yet", text)
 
     def test_without_a_person_the_report_says_that_it_does_not_know(self):
         self.run_ask()
@@ -106,6 +109,38 @@ class TheWholeWay(WithModel):
         text = self.report(made_up.judgement(self.content(), 60, 20, words))
         self.assertIn("**Don't pay for describing all works yet.**", text)
         self.assertEqual(text.count("The model is worse."), 2)
+
+    def test_a_yes_needs_enough_axes_that_could_be_checked(self):
+        self.run_ask()
+        judgement = made_up.judgement(self.content(), 60, 20)
+        for checked, expected in ((15, "**The model can describe all works.**"), (3, "**Not yet.**")):
+            for feel in judgement["feel"].values():
+                for axis in list(AXES)[checked:]:
+                    feel.pop(axis, None)
+            text = self.report(judgement)
+            self.assertIn(expected, text)
+            self.assertRegex(text, r"show no reasons from them: .*craft\.\n")
+
+    def test_the_newest_judgement_counts_and_the_report_says_which_one_that_is(self):
+        self.run_ask()
+        for name, saved, number in (("", "2026-12-31 18:00:00", 14), ("-2", "2026-12-31 09:00:00", 13), (" (1)", "2026-12-30 23:00:00", 12)):
+            judgement = {**made_up.judgement(self.content(), number, 2), "saved": saved}
+            (self.folder / f"vibe-judgement{name}.json").write_text(json.dumps(judgement))
+        self.assertIn("Read 14 works and 6 groups, saved on 2026-12-31 18:00:00", self.run_report())
+        self.assertIn("how 14 of them feel to them and judged 6 groups", (self.folder / "report.md").read_text())
+
+    def test_there_is_no_report_while_questions_are_open(self):
+        with mock.patch.object(ask, "LIMIT", ask.DOLLAR // 25):
+            self.run_ask()
+        self.assertGreater(len(self.answers().by_work()), 0)
+        with self.assertRaisesRegex(SystemExit, r"hasn't answered \d+ questions yet"):
+            self.run_report()
+
+    def test_a_model_that_knows_no_work_is_a_result_too(self):
+        with mock.patch.object(made_up.Model, "answer", lambda model, _: model.message(dict.fromkeys(AXES, 0))):
+            self.run_ask()
+        with self.assertRaisesRegex(SystemExit, "could describe none of the 150 works"):
+            self.run_report()
 
     def test_the_judgement_of_another_page_is_refused(self):
         self.run_ask()
