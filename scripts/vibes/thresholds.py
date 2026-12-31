@@ -1,4 +1,4 @@
-"""What counts as good enough. This was written down on 2026-12-30, before anybody had seen an answer of the model or a judgement, so
+"""What counts as good enough. This was written down on 2026-12-30 and 31, before anybody had seen an answer of the model or a judgement, so
 that nobody can choose the limits that fit the result. The report prints the reasons."""
 
 from typing import NamedTuple
@@ -42,6 +42,15 @@ FEWEST_AXES = Threshold(
     8,
     "When fewer than half of the 16 axes are left after dropping and merging, the description for the model is at fault, and it has to be"
     " written again before 4,000 works are paid for.",
+)
+FEWEST_KEPT = Threshold(
+    8,
+    "An axis that nobody could check yet is no reason to say yes. Describing all works is paid for on the word of this report, so at"
+    " least half of the 16 axes have to be stable and agree with the person.",
+)
+FEWEST_DESCRIBED = Threshold(
+    100,
+    "All 150 works are famous. When the model can't describe a third of them, it can't describe a catalogue of 4,000 that are known less.",
 )
 SURE = Threshold(
     0.95,

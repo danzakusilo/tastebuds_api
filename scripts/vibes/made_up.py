@@ -85,6 +85,7 @@ def judgement(content: dict, number: int, groups: int, feels: dict[str, dict[str
     chosen = [work for work in content["works"] if work["lists"]]
     return {
         "page": content["page"],
+        "saved": "2026-12-31 10:00:00",
         "feel": {work["id"]: {axis: side(value) for axis, value in feels[work["id"]].items()} for work in chosen[:number]},
         "groups": [
             {"work": work["id"], "lists": [place], "shown": found[:3], "fit": sum(alike(work["id"], other) for other in found[:3])}

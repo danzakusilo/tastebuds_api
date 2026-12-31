@@ -19,9 +19,10 @@ It needs Python 3.10 or newer, and nothing else.
    you enter. At the end, click "Save to a file".
 3. Write the report:
    ```bash
-   scripts/vibes/report.py ~/Downloads/vibe-judgement.json
+   scripts/vibes/report.py
    ```
-   It is `docs/research/vibe-axes/report.md`. Read "What follows" first.
+   It takes the newest file that the page has saved in `~/Downloads`, and says which one, from when, and how much is in it. When your
+   browser saves elsewhere, write the file behind the command. The report is `docs/research/vibe-axes/report.md`. Read "What follows" first.
 4. Commit `answers.jsonl` and `report.md`. The page isn't committed, because it can be made again for free. The file with the judgement
    says what one person knows and feels, so keep it to yourself.
 
